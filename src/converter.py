@@ -318,6 +318,23 @@ class VideoConverter:
         Returns:
             ConversionResult object
         """
+        # HDR sources: HandBrake cannot tone map, so they go through ffmpeg (see hdr.py)
+        if Config.VIDEO_HDR_MODE != "off":
+            from .audio_tracks import probe_media_file
+            from .hdr import HdrConverter
+
+            probe = probe_media_file(input_file)
+            if probe.hdr_kind or probe.dv_profile == 5:
+                return HdrConverter.convert(
+                    input_file,
+                    output_file,
+                    category,
+                    probe,
+                    progress_callback=progress_callback,
+                    process_handle=process_handle,
+                    audio_tracks=audio_tracks,
+                )
+
         if not cls.is_handbrake_available():
             return ConversionResult(
                 success=False,

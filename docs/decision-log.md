@@ -31,3 +31,12 @@
 - **Context i opcions:** mantenir `config.yaml` ignorat a l’arrel lligava la configuració al clon i al directori de treball; XDG permet separar-la del codi.
 - **Decisió:** cercar el YAML a XDG per defecte i acceptar `TRANSMUTATOR_CONFIG` com a ruta explícita amb prioritat. No consultar l’antic fitxer de l’arrel.
 - **Conseqüències:** instal·lacions anteriors han de seguir la [guia de migració](guides/install-and-run.md#migrar-una-configuració-existent). Els informes i la gestió de credencials tenen un abast separat.
+
+## D004 — Tone mapping d’HDR amb ffmpeg en lloc de HandBrake
+
+- **Data:** 2026-12-13.
+- **Estat:** proposada.
+- **Context i opcions:** HandBrake no fa tone mapping HDR→SDR; una font HDR10/HLG convertida amb el preset (x264, 8 bit, BT.709) surt apagada. Opcions: etiquetar-la a mà, passar per un intermedi HEVC amb HandBrake, o fer un sol pas amb ffmpeg per als fitxers HDR.
+- **Decisió:** detectar HDR amb ffprobe (`color_transfer` = `smpte2084` o `arib-std-b67`) i convertir aquests fitxers amb un sol ffmpeg (retall, escalat en llum lineal, tone mapping, BT.709, libx264 per CPU), amb els paràmetres de vídeo i àudio del mateix preset de HandBrake. Dolby Vision perfil 5 es rebutja. `video.hdr_mode: off` desactiva la branca.
+- **Conseqüències:** sense intermedis ni codificació doble. No es replica el 30 fps cfr del preset, ni subtítols, ni el DRC (hi ha un limitador després del guany). El tone mapping és estàtic (HDR10+ i Dolby Vision dinàmics s’ignoren) i va per CPU, així que el 4K és lent.
+

@@ -244,6 +244,9 @@ class Config:
     VIDEO_PRESET_MOVIES = _video.get("preset_movies", "4Xmovie")
     VIDEO_PRESET_SERIES = _video.get("preset_series", "4Xseries")
     VIDEO_TARGET_RESOLUTION = _video.get("target_resolution", "1080p")
+    # HDR sources are tone mapped to SDR through ffmpeg instead of HandBrake ("off" disables it)
+    VIDEO_HDR_MODE = "off" if str(_video.get("hdr_mode", "tonemap")).strip().lower() == "off" else "tonemap"
+    VIDEO_HDR_TONEMAP = str(_video.get("hdr_tonemap", "hable")).strip().lower()
     
     # Audio settings
     AUDIO_EXTENSIONS = {".mp3", ".flac", ".wav", ".ogg", ".aiff", ".m4a", ".aac"}

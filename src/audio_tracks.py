@@ -176,6 +176,24 @@ class MediaProbeResult:
     video_codec: str = ""
     audio_tracks: List[AudioTrackInfo] = field(default_factory=list)
     probe_error: Optional[str] = None
+    # Color / HDR metadata of the first (non-cover) video stream
+    pix_fmt: str = ""
+    color_transfer: str = ""
+    color_primaries: str = ""
+    color_space: str = ""
+    color_range: str = ""
+    dv_profile: Optional[int] = None  # Dolby Vision profile, if signalled
+    duration_seconds: Optional[float] = None
+
+    @property
+    def hdr_kind(self) -> Optional[str]:
+        """'pq' (HDR10/HDR10+/DV with HDR10 base), 'hlg' or None for SDR/unknown."""
+        transfer = (self.color_transfer or "").lower()
+        if transfer == "smpte2084":
+            return "pq"
+        if transfer == "arib-std-b67":
+            return "hlg"
+        return None
 
 
 @dataclass
@@ -211,6 +229,8 @@ def parse_ffprobe_payload(payload: Dict[str, Any]) -> MediaProbeResult:
     width: Optional[int] = None
     height: Optional[int] = None
     video_codec = ""
+    video_meta: Dict[str, Any] = {}
+    dv_profile: Optional[int] = None
     audio_tracks: List[AudioTrackInfo] = []
     hb_idx = 0
 
@@ -225,6 +245,13 @@ def parse_ffprobe_payload(payload: Dict[str, Any]) -> MediaProbeResult:
                 width = int(stream["width"])
                 height = int(stream.get("height") or 0) or None
                 video_codec = str(stream.get("codec_name") or "")
+                video_meta = stream
+                for side in stream.get("side_data_list") or []:
+                    if isinstance(side, dict) and "dv_profile" in side:
+                        try:
+                            dv_profile = int(side["dv_profile"])
+                        except (TypeError, ValueError):
+                            pass
             continue
 
         if codec_type != "audio":
@@ -276,11 +303,26 @@ def parse_ffprobe_payload(payload: Dict[str, Any]) -> MediaProbeResult:
             )
         )
 
+    duration_seconds: Optional[float] = None
+    fmt = payload.get("format")
+    raw_duration = fmt.get("duration") if isinstance(fmt, dict) else None
+    try:
+        duration_seconds = float(raw_duration) if raw_duration is not None else None
+    except (TypeError, ValueError):
+        duration_seconds = None
+
     return MediaProbeResult(
         width=width,
         height=height,
         video_codec=video_codec,
         audio_tracks=audio_tracks,
+        pix_fmt=str(video_meta.get("pix_fmt") or ""),
+        color_transfer=str(video_meta.get("color_transfer") or ""),
+        color_primaries=str(video_meta.get("color_primaries") or ""),
+        color_space=str(video_meta.get("color_space") or ""),
+        color_range=str(video_meta.get("color_range") or ""),
+        dv_profile=dv_profile,
+        duration_seconds=duration_seconds,
     )
 
 
@@ -301,6 +343,7 @@ def probe_media_file(file_path: Path, ffprobe_bin: Optional[str] = None) -> Medi
                 "-print_format",
                 "json",
                 "-show_streams",
+                "-show_format",
                 str(file_path),
             ],
             capture_output=True,

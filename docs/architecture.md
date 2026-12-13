@@ -21,7 +21,7 @@ flowchart LR
 ## Flux i efectes sobre els fitxers
 
 1. **Importar** copia l’origen al staging local. El fitxer d’origen es conserva per al *seeding*.
-2. **Convertir** llegeix del staging i escriu a la sortida. El vídeo es processa amb HandBrake i presets; el perfil de l’exemple apunta a 1080p, però el preset determina la conversió efectiva. La música sense pèrdua compatible es converteix amb FFmpeg (MP3 a 320 kbit/s amb els valors de l’exemple); els formats classificats com a compressió amb pèrdua es copien. Es poden eliminar còpies del staging després d’una conversió reeixida.
+2. **Convertir** llegeix del staging i escriu a la sortida. El vídeo es processa amb HandBrake i presets, excepte les fonts HDR, que passen per un sol ffmpeg amb tone mapping a SDR ([`src/hdr.py`](../src/hdr.py)); el perfil de l’exemple apunta a 1080p, però el preset determina la conversió efectiva. La música sense pèrdua compatible es converteix amb FFmpeg (MP3 a 320 kbit/s amb els valors de l’exemple); els formats classificats com a compressió amb pèrdua es copien. Es poden eliminar còpies del staging després d’una conversió reeixida.
 3. **Enviar** transfereix el resultat a la biblioteca i retira la còpia de sortida transferida. S’utilitza `rsync` si està disponible; altrament, es fan servir les operacions de còpia o moviment de Python. El lot no és una transacció: una aturada o un error pot deixar parts completades.
 
 Radarr i Sonarr poden aportar metadades de versió original (`VO`) al pla web. Sense una correspondència útil, es consideren marques explícites al contenidor; no s’endevina la VO per descart. qBittorrent es pot configurar perquè canviï la categoria de torrents processats; això modifica l’estat del client i no s’ha de confondre amb l’esborrament de torrents.

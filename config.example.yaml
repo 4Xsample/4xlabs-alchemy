@@ -43,6 +43,9 @@ video:
   preset_movies: "4Xmovie"
   preset_series: "4Xseries"
   target_resolution: "1080p"
+  # Fonts HDR10/HLG: tone mapping a SDR (BT.709) amb ffmpeg + x264 per CPU. "off" per usar només HandBrake.
+  hdr_mode: "tonemap"
+  hdr_tonemap: "hable"  # hable | mobius | reinhard | clip
 
 # Configuració d'àudio
 audio:

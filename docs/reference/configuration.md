@@ -12,6 +12,7 @@ El punt de partida és [`config.example.yaml`](../../config.example.yaml). La co
 ## Vídeo, àudio i eines
 
 - `video.preset_movies`, `video.preset_series`: noms de presets de HandBrake; cal que els pugui trobar a la instal·lació o al fitxer de presets configurat. `video.target_resolution`: cadena de resolució objectiu (l’exemple fa servir `1080p`).
+- `video.hdr_mode`: `tonemap` (per defecte) converteix les fonts HDR10/HLG a SDR BT.709 amb ffmpeg i x264 per CPU, fent servir els paràmetres del preset de HandBrake; `off` les deixa a HandBrake. `video.hdr_tonemap`: `hable` (per defecte), `mobius`, `reinhard` o `clip`. Cal un ffmpeg amb `zscale` (libzimg). Dolby Vision perfil 5 es rebutja amb un error.
 - `audio.target_bitrate`, `audio.target_format`: cadenes de taxa i format de conversió d’àudio; l’exemple configura `320k` (320 kbit/s) i `mp3`. `audio.priority`: llista ordenada per al pla web; els valors inicials són `cat`, `spa`, `vo`.
 - `tools.handbrake_cli`, `tools.ffmpeg`, `tools.ffprobe`: noms d’executables al `PATH` o rutes. `tools.handbrake_presets_path`: ruta al fitxer JSON de presets de HandBrake.
 

@@ -4,6 +4,13 @@ Tots els canvis notables del projecte es documenten aquí.
 
 El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Sense publicar]
+
+### Afegit
+
+- **Tone mapping HDR→SDR** per a fonts HDR10/HLG: un sol ffmpeg (retall automàtic, escalat en llum lineal, tone mapping, BT.709, libx264 per CPU) amb els paràmetres del preset de HandBrake i un limitador d’àudio després del guany. Opcions `video.hdr_mode` i `video.hdr_tonemap`. Vegeu D004.
+- El probe d’ffprobe llegeix ara la informació de color, el perfil Dolby Vision i la durada.
+
 ## [0.8.0] - 2026-02-06
 
 ### Afegit
