@@ -212,6 +212,9 @@ def build_video_filter(
         f"tonemap=tonemap={tm}:desat=0",
         "zscale=t=bt709:m=bt709:r=limited",
         "format=yuv420p",
+        # Tag the frames themselves: recent ffmpeg versions let frame properties win over the
+        # -color_* output options, which can leave the file untagged (observed with ffmpeg 9.1).
+        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
     ]
     return ",".join(chain)
 

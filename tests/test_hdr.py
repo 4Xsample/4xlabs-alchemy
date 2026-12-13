@@ -74,7 +74,8 @@ def test_video_filter_chain_for_pq_and_hlg():
     assert chain.startswith("crop=3840:1600:0:280,zscale=tin=smpte2084")
     assert "w=1920:h=800" in chain
     assert "tonemap=tonemap=hable:desat=0" in chain
-    assert chain.endswith("zscale=t=bt709:m=bt709:r=limited,format=yuv420p")
+    assert "zscale=t=bt709:m=bt709:r=limited,format=yuv420p" in chain
+    assert chain.endswith("setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv")
 
     hlg = parse_ffprobe_payload(_payload("arib-std-b67"))
     assert "tin=arib-std-b67" in hdr.build_video_filter(hlg, (1920, 1080))
@@ -243,7 +244,10 @@ def test_end_to_end_synthetic_hdr_clip(monkeypatch, tmp_path):
             "ffmpeg", "-y", "-v", "error",
             "-f", "lavfi", "-i", "testsrc2=s=640x240:r=24000/1001:d=3,format=yuv420p10le",
             "-f", "lavfi", "-i", "sine=f=220:d=3",
-            "-vf", "pad=640:360:0:60:black,format=yuv420p10le",
+            # setparams tags the frames: newer ffmpeg ignores the -color_* output options when the
+            # source frames are untagged
+            "-vf", "pad=640:360:0:60:black,format=yuv420p10le,"
+                   "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv",
             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
             "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", "-color_range", "tv",
             "-c:a", "ac3", "-ac", "6", str(src),
