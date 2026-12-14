@@ -52,7 +52,7 @@ def main(binary, client, presets):
             item, = plan["video_items"]
             assert item["selected_tracks"] == [2, 1]
             assert call("/api/audition?key=" + item["id"] + "&track=1&start=0")[:4] == b"RIFF"
-            call("/api/pipeline/start", {"pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}})
+            call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}})
             call("/api/pipeline/pause", {})
             assert call("/api/status")["pipeline"] == "paused"
             call("/api/pipeline/resume", {})
@@ -72,7 +72,7 @@ def main(binary, client, presets):
             out.unlink()
             sel["radarr"].update(importar=False, convertir=False)
             plan = call("/api/plan", {"pipeline_selection": sel})
-            call("/api/pipeline/start", {"pipeline_selection": plan["selection"]})
+            call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"]})
             wait()
             assert out.read_bytes() == original
             assert len(call("/api/report/history")["reports"]) == 2

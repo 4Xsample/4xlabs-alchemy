@@ -219,6 +219,7 @@ export default function PlanPage() {
         .filter(([, skipped]) => skipped)
         .map(([id]) => id);
       await startPipeline({
+        plan_id: plan.plan_id,
         pipeline_selection: plan.selection,
         audio_plan: selectedMap,
         excluded_ids: excludedList,
@@ -256,6 +257,10 @@ export default function PlanPage() {
       <div className="h-full min-h-0 flex flex-col p-4 overflow-hidden">
         <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2 pb-6">
           <div className="bg-[#142414] text-primary px-6 py-7 md:px-8 border-2 border-primary/45 shadow-[0_0_30px_rgba(16,255,16,0.12)] w-full font-mono relative">
+            {plan?.plan_id && <div role="status" className="mb-4 border border-primary/40 p-3 text-sm">
+              4Xlabs Alchemy · Proves amb fitxers descartables. Es conserven els originals.
+              La paritat amb HandBrake encara no està validada.
+            </div>}
             {/* Header */}
             <div className="text-center border-b border-dashed border-primary/40 pb-4 mb-5">
               <div className="text-xs tracking-[0.25em] text-primary/55 mb-1">

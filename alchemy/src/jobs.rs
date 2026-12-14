@@ -140,7 +140,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
     };
     let off = json!({"enabled":false,"online":false,"count":0,"error":""});
     Ok((
-        json!({"selection":sel,"audio_priority":cfg["audio_priority"],"services":{"radarr":off,"sonarr":off},"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
+        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":{"radarr":off,"sonarr":off},"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
         catalog,
     ))
 }
@@ -221,6 +221,10 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
     ensure!(
         body["overwrite"] != true,
         "Substitució bloquejada en proves"
+    );
+    ensure!(
+        state.plan["plan_id"].is_string() && state.plan["plan_id"] == body["plan_id"],
+        "Pla caducat: revisa la selecció"
     );
     let mut files = vec![];
     for (id, j) in state.catalog.as_object_mut().unwrap() {

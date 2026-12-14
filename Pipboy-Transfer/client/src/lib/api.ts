@@ -97,6 +97,7 @@ export interface PlanVideoItem {
 }
 
 export interface ExecutionPlan {
+  plan_id?: string;
   disc_errors?: string[];
   selection: Record<BackendCategory, PipelineSelection>;
   audio_priority: string[];
@@ -318,6 +319,7 @@ export async function fetchExecutionPlan(
 }
 
 export interface StartPipelineOptions {
+  plan_id?: string;
   pipeline_selection?: Record<BackendCategory, PipelineSelection>;
   audio_plan?: Record<string, number[]>;
   excluded_ids?: string[];
