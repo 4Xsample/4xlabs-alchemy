@@ -11,3 +11,5 @@ El treballador `--ready` entra i surt sense codificar. Sense arguments llegeix 8
 ## Límits
 
 El supervisor Linux mesura rellotge de paret i suma RSS de `/proc` cada 15 ms més el cost de mostreig; pot duplicar pàgines compartides i perdre pics. Mesura `--ready` incloent la sortida, no el temps fins al primer fotograma. Atura el grup durant l’escriptura, verifica la pausa, reprèn, comprova creixement i cancel·la. En una altra execució imposa un límit de fitxer de 64 KiB (`RLIMIT_FSIZE`, no un volum ple). Elimina parcials i torna a començar des de zero. Són controls del supervisor, no recuperació interna del motor. El banc no acredita paritat amb HandBrake, HDR, discs ni integracions. No facis servir els resultats per decidir una migració sense la fase D.
+
+[Resultats de les tres branques i reproducció de la comparació](RESULTS.md).

@@ -4,11 +4,11 @@
 
 ## Per reprendre la feina
 
-La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D012](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. El llenguatge, l’empaquetament i la migració dels identificadors no. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els tres experiments encara no tenen resultats.
+La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D012](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. El llenguatge, l’empaquetament i la migració dels identificadors no. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els [resultats de C](../bench/RESULTS.md) i les dades individuals estan disponibles. Els prototips romanen a les seves branques, fora del flux de l’alfa.
 
 **Fase A · Informes i dependències.** Base `3c095f4`: 201 proves superades. Amb el desacoblament: 204 proves superades, inclosa l’obertura i el tancament de l’informe a la TUI Textual. Totes dues suites mantenen un avís de Starlette sobre `httpx`. En entorns nous amb configuració sintètica, `pip check` passa i el perfil `--web` redueix els paquets Python fixats de 34 a 26. Sense Textual ni Rich, el servidor genera Markdown i JSON i retorna HTTP 200 a `/`, `/api/report/latest` i `/api/report/history`. Client compilat amb `npm ci`, `npm run check` i `npm run build`, obert en Chromium sobre loopback sense Node.js ni npm al PATH del servidor.
 
-**Següent increment:** C1–C3, executar els tres experiments des del mateix arbre de C0. Vegeu [el banc](../bench/README.md).
+**Següent increment:** D1, contrastar les mesures del banc i separar dependències d’instal·lació i de manteniment en condicions equivalents. No hi ha cap tecnologia escollida.
 
 Fora de l’alfa, cada fase requereix commit i push a la branca de treball i verificació del SHA a GitLab (D012). No modifiquis l’alfa (`main` ni la instal·lació en ús) sense confirmació prèvia. No facis desplegaments, reinicis, canvis de nom operatius ni migracions de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
 
@@ -44,13 +44,13 @@ L’alfa Linux és la referència de comportament, no una beta publicada. L’ob
 
 1. **A · Dependències.** La web ja no carrega la TUI i es pot instal·lar per separat. `tools/build-web.sh` genera el paquet. `tools/check-web.sh dist/transmutator-web-*.tar.gz` ha verificat la suma, la instal·lació neta (26 paquets en lloc de 34), `pip check`, HTML, JS, CSS i informe JSON sense Node.js, npm, Textual ni Rich. Cal Python 3.14 i accés als paquets Python.
 2. **B · Portabilitat.** Aïllats els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. `tools/check-parity.sh` sobre còpies temporals: 201 proves a l’alfa i 209 a B, informes JSON, Markdown i Rich idèntics per a la mostra fixa. Verificació limitada a la suite i fonts sintètiques, sense validar discs comercials ni serveis externs.
-3. **C · Experiments aprovats:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Decisió posterior als resultats. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
+3. **C · Experiments executats sobre el banc comú:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Decisió posterior als resultats. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
 4. **D · Decisió pendent dels resultats.** Fixar versions, filtres, paràmetres i fonts sintètiques. Verificar com a regressions qualitat, mida, temps, memòria, ordre de pistes, sincronització i color. Comparar també progrés, pausa, cancel·lació i recuperació. Prioritat: Arch Linux; després altres distribucions Linux si són viables. No tancar la portabilitat a Windows o macOS, però no dedicar-hi desenvolupament ni anunciar-ne suport ara.
 5. **E · Preparació de beta aprovada:** instal·lació, configuració inicial, presets, diagnòstic, credencials, actualitzacions, guies, llicències i proves en net. No implica publicar una beta ni declarar una versió 1.0.
 
 Abans d’obrir la beta, revisar les credencials, els límits de l’API, les llicències de redistribució dels còdecs i les actualitzacions de dependències natives. La migració dels informes a XDG continua sent un increment separat amb còpia de seguretat i verificació de l’historial.
 
-### Què ha de sortir de la fase C
+### Criteris del banc de la fase C
 
 Una taula reproduïble per alternativa, amb ordres, versions, requisits externs, mida instal·lada, arrencada, temps de conversió, pic de memòria del conjunt de processos, mida de sortida i proves de control de feina. Separar dues preguntes:
 
