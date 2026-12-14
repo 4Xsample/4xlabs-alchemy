@@ -83,6 +83,20 @@ pub fn update(dst: &mut V, input: &V) -> Result<()> {
     }
     Ok(())
 }
+fn validate_endpoints(cfg: &V) -> Result<()> {
+    for id in ["radarr", "sonarr", "qbittorrent"] {
+        for field in ["url", "host"] {
+            ensure!(
+                !cfg[id][field]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains(['@', '?', '#']),
+                "URL no admesa"
+            );
+        }
+    }
+    Ok(())
+}
 pub fn load() -> Result<V> {
     let mut cfg = defaults();
     let f = file()?;
@@ -90,6 +104,7 @@ pub fn load() -> Result<V> {
         let v = serde_json::from_slice(&fs::read(f)?)?;
         update(&mut cfg, &v)?;
     }
+    validate_endpoints(&cfg)?;
     Ok(cfg)
 }
 pub fn import(path: &Path) -> Result<()> {
@@ -97,6 +112,7 @@ pub fn import(path: &Path) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("YAML no vàlid"))?;
     let mut cfg = defaults();
     update(&mut cfg, &legacy)?;
+    validate_endpoints(&cfg)?;
     if let Some(a) = legacy.pointer("/audio/priority") {
         update(&mut cfg["audio_priority"], a)?;
     }

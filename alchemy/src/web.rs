@@ -36,6 +36,9 @@ async fn origin(req: Request<Body>, next: Next) -> Response {
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if req.method() != axum::http::Method::GET && !h.contains_key("origin") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let mut response = next.run(req).await;
     response
         .headers_mut()
@@ -55,10 +58,16 @@ fn api(
     let q = &app.q;
     let dir = config::base("STATE")?.join("reports");
     let cfg = config::load()?;
+    if matches!(url, "/api/audition" | "/api/dialogue") {
+        ensure!(query.len() <= 3);
+    }
     let result = match (method, url) {
         ("GET", "/api/status") => q.lock().unwrap().status.clone(),
         ("GET", "/api/config") => {
             let mut public = cfg;
+            for id in ["radarr", "sonarr", "qbittorrent"] {
+                public[id]["credential_configured"] = json!(crate::secrets::get(id).is_ok());
+            }
             public["external_credentials"] = json!(true);
             public
         }
@@ -66,6 +75,23 @@ fn api(
             let _l = app.guard.lock().unwrap();
             let mut state = q.lock().unwrap();
             ensure!(!state.active());
+            for id in ["radarr", "sonarr", "qbittorrent"] {
+                for field in ["password", "api_key"] {
+                    ensure!(
+                        body[id][field].as_str().unwrap_or("").is_empty(),
+                        "Usa credencials externes"
+                    );
+                }
+                for field in ["url", "host"] {
+                    ensure!(
+                        !body[id][field]
+                            .as_str()
+                            .unwrap_or("")
+                            .contains(['@', '?', '#']),
+                        "URL no admesa"
+                    );
+                }
+            }
             let mut c = config::load()?;
             config::update(&mut c, &body)?;
             config::write(&config::file()?, &serde_json::to_vec_pretty(&c)?, true)?;

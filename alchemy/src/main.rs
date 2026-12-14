@@ -7,6 +7,7 @@ mod probe;
 mod profiles;
 mod queue;
 mod reports;
+mod secrets;
 mod storage;
 mod verify;
 mod web;

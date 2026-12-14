@@ -28,3 +28,7 @@ E18 queda exclòs per D014: el producte Rust no inclou TUI ni Textual. `doctor`,
 ## Paquet de laboratori Arch Linux x86-64
 
 Executa `bash package.sh HEAD /ruta/buida` amb `base-devel`, npm, Node, FFmpeg i Rust. El paquet no està signat ni autoritzat per redistribuir. Extreu-lo amb `bsdtar -xf` en una carpeta buida, sense instal·lar-lo al sistema. Utilitza `usr/bin/4xlabs-alchemy doctor` i `usr/share/4xlabs-alchemy/public` com a client. `usr/share/doc/4xlabs-alchemy/SOURCE_TREE` identifica l’arbre compilat. Les biblioteques i els còdecs del sistema no s’hi inclouen.
+
+## Credencials
+
+IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadCredentialEncrypted=` i un directori de credencials de la unitat. En mode manual només s’accepten fitxers regulars 0600 del mateix usuari a `credentials/` (0700) sota el directori de configuració d’Alchemy. El servidor només indica `credential_configured`. No enviïs secrets a la web. Només s’admet loopback amb origen coincident per a escriptures; no és autenticació multiusuari. No connectis aquest candidat a serveis de producció.
