@@ -143,6 +143,9 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                     }
                     let vo = crate::adapters::original(cfg, c, &name, &mut services);
                     let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
+                    if disc["hdr10_base"] == true {
+                        info["warnings"].as_array_mut().unwrap().push(json!("Dolby Vision de doble capa: s’utilitza només la base HDR10 verificada per convertir a SDR."));
+                    }
                     info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));
                     let profile = if c == "radarr" {
                         "preset_movies"

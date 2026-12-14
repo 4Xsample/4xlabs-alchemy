@@ -28,7 +28,15 @@ int main(int argc, char **argv) {
             printf("%s{\"time\":[",j?",":"");
             for(int k=0;k<5;k++) printf("%u,",(unsigned char)c->clip_id[k]);
             printf("%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%u],\"video\":",c->start_time,c->in_time,c->out_time,c->pkt_count);
-            if(c->video_stream_count==1 && !c->still_mode && !c->dv_stream_count) stream(c->video_streams); else printf("null");
+            const BLURAY_STREAM_INFO *base = c->video_streams;
+            const int dual = c->dv_stream_count == 1 && c->video_stream_count == 1 &&
+                base->coding_type == BLURAY_STREAM_TYPE_VIDEO_HEVC &&
+                base->dynamic_range_type == BLURAY_DYNAMIC_RANGE_HDR10 &&
+                base->pid != c->dv_streams[0].pid;
+            if(c->video_stream_count == 1 && !c->still_mode && (!c->dv_stream_count || dual))
+                stream(base);
+            else printf("null");
+            if(dual) printf(",\"dv_pid\":%u", c->dv_streams[0].pid);
             printf(",\"audio\":[");
             for(int k=0;k<c->audio_stream_count;k++) {
                 if(k) printf(",");

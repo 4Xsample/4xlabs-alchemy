@@ -37,6 +37,8 @@ Segona passada amb els mateixos binaris: catàlegs sintètics carregats en bases
 
 `alchemy/compare_hdr.py BINARI CLIENT PRESETS --sample fragment.mkv` amb un vídeo PQ i dos àudios etiquetats, castellà i català o castellà i anglès. Prova sense proveïdors, amb ordre explícit. Dos fragments de discos diferents prop del minut 20, HEVC 3840×2160 BT.2020 PQ, àudio multicanal DTS i AC3. Perfil 4Xmovie, Hable contra l’arxiu Git `a8eea32`: 95/95 i 85/85 fotogrames descodificats idèntics, 1920×800 a 24000/1001, H.264 BT.709 limitat i dues pistes AAC estèreo amb ordre conservat. En el disc de doble capa només es compara la base HDR10. No és una prova de pel·lícula completa, de Dolby Vision, de sincronització labial ni de reproducció al dispositiu final.
 
+El lector excloïa tot títol amb una segona capa Dolby Vision. Ara només considera una capa base HEVC marcada HDR10, d’un sol vídeo principal i PID diferent del de millora. Comprova PQ, BT.2020 no constant i 10 bits en inspecció i després del remux; no aplica les metadades dinàmiques. Amb un disc real s’ha verificat una base 3840×2160 PQ i cinc pistes. Per repetir en lectura: definir `ALCHEMY_TEST_ISO` i `ALCHEMY_TEST_READER` amb rutes absolutes i executar `cargo test --locked inspect_dual_layer -- --ignored --nocapture` des d’`alchemy/`. La prova no extreu el títol sencer.
+
 ## Condicions pendents per a E25
 
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.

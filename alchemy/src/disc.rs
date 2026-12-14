@@ -32,16 +32,26 @@ fn group(mut rows: Vec<V>) -> Result<Vec<V>> {
             || first["video"]["sub"] != 255
             || a.iter().any(|t| t["sub"] != 255)
             || !clips.iter().all(|c| {
-                c["video"] == first["video"] && c["audio"] == first["audio"] && c["time"][0] != 0
+                c["video"] == first["video"]
+                    && c["dv_pid"] == first["dv_pid"]
+                    && c["audio"] == first["audio"]
+                    && c["time"][0] != 0
             })
         {
             continue;
         }
         let timeline = clips.iter().map(|c| &c["time"]).collect::<Vec<_>>();
-        let key = json!([timeline, r["chapters"], r["ticks"], first["video"]]).to_string();
+        let key = json!([
+            timeline,
+            r["chapters"],
+            r["ticks"],
+            first["video"],
+            first["dv_pid"]
+        ])
+        .to_string();
         let ticks = r["ticks"].as_u64().context("temps")?;
         let chapters = r["chapters"].as_array().context("capítols")?.len();
-        let d = json!({"playlist":r["playlist"],"playlists":[r["playlist"]],"duration":ticks as f64/90000.,"group":format!("{ticks}:{chapters}"),"chapters":chapters,"clips":clips.len(),"hdr":first["video"]["hdr"]!=0,"pid":first["video"]["pid"],"audio":a});
+        let d = json!({"playlist":r["playlist"],"playlists":[r["playlist"]],"duration":ticks as f64/90000.,"group":format!("{ticks}:{chapters}"),"chapters":chapters,"clips":clips.len(),"hdr10_base":first["dv_pid"].is_number(),"hdr":first["video"]["hdr"]!=0,"pid":first["video"]["pid"],"audio":a});
         groups.entry(key).or_default().push(d);
     }
     let mut result = vec![];
@@ -92,6 +102,21 @@ fn input<'a>(cmd: &'a mut Command, p: &Path, d: &V) -> &'a mut Command {
         &format!("bluray:{}", p.display()),
     ])
 }
+fn check_base(d: &V, s: &V) -> Result<()> {
+    if d["hdr10_base"] == true {
+        ensure!(
+            hdr(s)?
+                && s["codec_name"] == "hevc"
+                && s["color_transfer"] == "smpte2084"
+                && s["color_primaries"] == "bt2020"
+                && s["color_space"] == "bt2020nc"
+                && s["pix_fmt"] == "yuv420p10le",
+            "Capa base HDR10 no confirmada"
+        );
+    }
+    Ok(())
+}
+
 pub fn media(p: &Path, d: &V) -> Result<V> {
     let v: V = serde_json::from_slice(&capture(
         input(&mut tool("ffprobe"), p, d).args(["-show_streams", "-of", "json"]),
@@ -112,7 +137,8 @@ pub fn media(p: &Path, d: &V) -> Result<V> {
             ensure!(s["codec_type"] == "audio");
             s["tags"]["language"] = t["language"].clone()
         } else {
-            ensure!(s["codec_type"] == "video")
+            ensure!(s["codec_type"] == "video");
+            check_base(d, &s)?;
         }
         streams.push(s);
     }
@@ -165,6 +191,7 @@ pub fn remux(q: &Shared, p: &Path, d: &V, out: &Path) -> Result<()> {
     let secs = d["duration"].as_f64().context("temps")?;
     queue::execute(q, cmd.args(["-c", "copy"]).arg(out), secs)?;
     let v = probe(out)?;
+    check_base(d, video(&v)?)?;
     ensure!(
         (duration(&v)? - secs).abs() < 0.25
             && tracks(&v, "video").count() == 1
@@ -190,6 +217,45 @@ pub fn remux(q: &Shared, p: &Path, d: &V, out: &Path) -> Result<()> {
         secs,
     )
 }
+#[test]
+#[ignore = "requires an explicitly supplied unencrypted dual-layer test disc"]
+fn inspect_dual_layer() -> Result<()> {
+    let source = std::env::var_os("ALCHEMY_TEST_ISO").context("ISO")?;
+    let p = Path::new(&source);
+    let reader = std::env::var_os("ALCHEMY_TEST_READER").context("lector")?;
+    let groups = group(serde_json::from_slice(&capture(
+        tool(reader.to_str().context("lector")?).arg(p),
+        45,
+        false,
+    )?)?)?;
+    let d = groups
+        .iter()
+        .find(|r| r["hdr10_base"] == true)
+        .context("Falta una base HDR10")?;
+    let v = media(p, d)?;
+    let s = video(&v)?;
+    let count = tracks(&v, "audio").count();
+    ensure!(count > 0 && tracks(&v, "video").count() == 1);
+    println!(
+        "PL {}: {}x{} {}, {} àudios",
+        d["playlist"], s["width"], s["height"], s["color_transfer"], count
+    );
+    Ok(())
+}
+
+#[test]
+fn dual_layer_requires_hdr10() -> Result<()> {
+    let disc = json!({"hdr10_base":true});
+    let mut s = json!({"codec_name":"hevc","color_transfer":"smpte2084","color_primaries":"bt2020","color_space":"bt2020nc","pix_fmt":"yuv420p10le"});
+    check_base(&disc, &s)?;
+    s["side_data_list"] = json!([{"dv_profile":5}]);
+    assert!(check_base(&disc, &s).is_err());
+    s["side_data_list"] = json!([]);
+    s["color_transfer"] = json!("bt709");
+    assert!(check_base(&disc, &s).is_err());
+    Ok(())
+}
+
 #[test]
 fn variants() -> Result<()> {
     let a = json!({"playlist":1,"angles":1,"ticks":90000,"chapters":[],"clips":[{"time":[48,49],"video":{"sub":255,"pid":1},"audio":[{"pid":2,"sub":255,"language":"cat"}]}]});
