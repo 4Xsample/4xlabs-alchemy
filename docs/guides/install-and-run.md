@@ -4,6 +4,18 @@ Aquesta guia és per a Linux i no necessita cap servei extern de mèdia per comp
 
 ![Pantalla inicial de la web després d’arrencar en local, amb el pipeline en repòs](../screenshots/01-web-home.png)
 
+## Revisar discs i comparar àudios
+
+Per a ISO i carpetes amb `BDMV/` cal una font Blu-ray/UHD sense xifratge, `libbluray.so.4` (ABI provada: 1.5.1) i FFmpeg amb protocol `bluray`. Comprova’l amb `ffmpeg -hide_banner -h protocol=bluray`. No cal muntar la ISO. L’absència del lector no impedeix treballar amb MKV.
+
+1. Activa la conversió de la categoria habitual i també la importació si l’origen és la carpeta de torrents. Desplega el disc al pla web. No hi ha cap playlist seleccionada inicialment. Els títols de menys de deu minuts es poden revelar amb el botó corresponent.
+2. Revisa durada, capítols i pistes. Marca només les variants que vulguis. Dona noms diferents a les edicions del mateix títol. Sense nom es conserva el número de playlist a l’etiqueta de sortida. No es decideix el muntatge a partir de la durada.
+3. Obre el `+` del títol seleccionat o d’un vídeo convencional. Escriu l’inici en segons i escolta la mateixa finestra de deu segons en diverses pistes. El salt de subtítol busca marques properes, no confirma que hi hagi diàleg. No s’importa el text. Ajusta la tria i l’ordre com sempre.
+4. El navegador desa les modificacions a `localStorage` del mateix origen i perfil. Es descarten en canviar la identitat de la font. Si esborres les dades del lloc es perden les tries. Revisar o recuperar decisions no inicia el pipeline.
+5. En confirmar, cada edició es prepara i converteix per separat. Comprova l’espai del staging i de sortida. El control previ reserva l’equivalent de la font per al remux i un marge per a la codificació, no garanteix la mida final. Si falla, revisa l’informe, corregeix l’error i torna a executar només les edicions pendents. No es reemplaça una sortida de disc existent.
+
+No s’admeten DVD ni canvis de distribució de PID entre clips. Si el lector no pot validar la playlist, omet el disc i continua amb la resta del lot.
+
 ## Preparació i arrencada
 
 1. Instal·la Python **3.14** amb `venv`, Node.js compatible amb Vite 7 (20.19+ o 22.12+ en les seves branques), npm i les eines de mèdia (`HandBrakeCLI`, `ffmpeg`, `ffprobe`; `rsync` recomanat). Des de l’arrel del repositori:

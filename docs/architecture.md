@@ -29,3 +29,11 @@ Radarr i Sonarr poden aportar metadades de versió original (`VO`) al pla web. S
 ## Límits de confiança
 
 La interfície i l’API són locals i per a entorns de confiança. La configuració i els informes poden contenir informació privada, i algunes operacions canvien fitxers o estat. El desplegament admès no requereix cap servidor Express addicional. No facis córrer dues interfícies o instàncies sobre el mateix staging alhora.
+
+## Discs al pla web
+
+[`sources.py`](../src/sources.py) diferencia la font immutable (`Source`), la playlist (`Title`) i la decisió de l’operador (`Job`). El catàleg en memòria vincula cada identificador del pla a una ruta descoberta; les peticions d’audició no accepten rutes. L’empremta combina ruta, dispositiu, inode, mida, mtime i ctime; per BDMV inclou les entrades de l’arbre. És un detector de canvis, no una comprovació criptogràfica del contingut.
+
+La còpia general exclou ISO i BDMV. [`disc_jobs.py`](../src/disc_jobs.py) llegeix la font en origen i prepara un MKV local per edició, de manera seqüencial. El directori de treball és fora de les categories escanejades. El convertidor habitual escriu a una àrea privada; només quan té èxit es publica l’MP4 mitjançant un enllaç dur sense sobreescriptura. Requereix que el directori de sortida i l’àrea privada de sortida comparteixin sistema de fitxers amb suport d’enllaços durs. La neteja no rep la ruta original del disc.
+
+En reprendre després d’una interrupció es tornen a generar els intermedis; no es reprèn una codificació al fotograma exacte. La següent feina elimina els temporals propis marcats sota bloqueig exclusiu. La recuperació del pla no equival a una ordre d’execució.

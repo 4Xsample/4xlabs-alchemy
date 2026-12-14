@@ -1,5 +1,12 @@
 # Fonts i referències externes
 
+## Fonts comprovades el 2026-12-14
+
+- libbluray 1.5.1, capçalera pública `libbluray/bluray.h`: ABI de títols, clips, capítols i pistes; `bd_get_titles`, `bd_get_title_info`, `bd_select_playlist` i `bd_seek_time`.
+- FFmpeg 9.1, `ffmpeg -h protocol=bluray` i `ffprobe`: selecció de playlist, còpia de fluxos, discontinuïtats i verificació de l’MKV.
+
+## Referències anteriors
+
 Enllaços i especificacions consultats el **2026-12-01**. La consulta és documental; no valida cap instància de viu.
 
 - [Radarr — especificació OpenAPI v3](https://raw.githubusercontent.com/Radarr/Radarr/develop/src/Radarr.Api.V3/openapi.json) i [Sonarr — especificació OpenAPI v3](https://raw.githubusercontent.com/Sonarr/Sonarr/develop/src/Sonarr.Api.V3/openapi.json): rutes de *status*, cua, interpretació de noms de llançament i catàleg per a la resolució de metadades. Les especificacions enllacen a les branques de desenvolupament; el contracte d’una instància concreta pot variar.

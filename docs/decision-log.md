@@ -40,3 +40,10 @@
 - **Decisió:** detectar HDR amb ffprobe (`color_transfer` = `smpte2084` o `arib-std-b67`) i convertir aquests fitxers amb un sol ffmpeg (retall, escalat en llum lineal, tone mapping, BT.709, libx264 per CPU), amb els paràmetres de vídeo i àudio del mateix preset de HandBrake. Dolby Vision perfil 5 es rebutja. `video.hdr_mode: off` desactiva la branca.
 - **Conseqüències:** sense intermedis ni codificació doble. No es replica el 30 fps cfr del preset, ni subtítols, ni el DRC (hi ha un limitador després del guany). El tone mapping és estàtic (HDR10+ i Dolby Vision dinàmics s’ignoren) i va per CPU, així que el 4K és lent.
 
+## D006 — Preparar les edicions al pre-flight, no en una cua paral·lela
+
+- **Data:** 2026-12-14.
+- **Estat:** adoptada a la branca de desenvolupament.
+- **Context i opcions:** una ISO pot contenir més d’un muntatge, variants regionals i menús. Una cua separada duplica la revisió d’àudio; escollir el títol més llarg pot seleccionar contingut aliè a la pel·lícula.
+- **Decisió:** permetre zero o més playlists explícites dins el pla habitual. El remux local substitueix la còpia íntegra de la ISO de D001; l’original es conserva. No inferir una edició ni una VO. L’audició és compartida amb els fitxers normals.
+- **Conseqüències:** cal tenir accés a la font durant l’extracció, reservar espai i distingir l’èxit de cada edició del lliurament del conjunt. L’omissió d’un disc no impedeix convertir la resta.
