@@ -1,4 +1,5 @@
 mod config;
+mod engine;
 mod probe;
 mod profiles;
 mod queue;
