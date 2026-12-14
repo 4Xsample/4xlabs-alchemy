@@ -1,5 +1,10 @@
 # Fonts i referències externes
 
+## Adaptadors experimentals · 2026-12-14
+
+- [Radarr API](https://radarr.video/docs/api/) i [Sonarr API](https://sonarr.tv/docs/api/): cua i parseig amb metadades explícites. El candidat només cobreix la família v3, no pressuposa compatibilitat amb Sonarr v5.
+- [qBittorrent Web API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-5.0)): sessió, llistat i canvi de categoria amb comprovació posterior.
+
 ## Fonts comprovades el 2026-12-14
 
 - libbluray 1.5.1, capçalera pública `libbluray/bluray.h`: ABI de títols, clips, capítols i pistes; `bd_get_titles`, `bd_get_title_info`, `bd_select_playlist` i `bd_seek_time`.

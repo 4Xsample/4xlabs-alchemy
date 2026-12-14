@@ -174,7 +174,17 @@ fn api(
                 Err(_) => return Ok(StatusCode::NOT_FOUND.into_response()),
             }
         }
-        ("POST", "/api/qbittorrent/test" | "/api/arr/test") => bail!("Integració no configurada"),
+        ("POST", "/api/qbittorrent/test" | "/api/arr/test") => {
+            let id = if url.contains("qbittorrent") {
+                "qbittorrent"
+            } else {
+                body["service"].as_str().context("Servei absent")?
+            };
+            if body["url"].as_str().is_some_and(|x| x != cfg[id]["url"]) {
+                bail!("Desa i autoritza localment la URL abans de provar-la");
+            }
+            crate::adapters::test(&cfg, id)?
+        }
         _ => return Ok(StatusCode::NOT_FOUND.into_response()),
     };
     Ok(Json(result).into_response())

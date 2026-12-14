@@ -39,6 +39,10 @@ IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadC
 2. En un directori privat descartable amb `.alchemy-test`, conserva cada versió a `releases/<SHA-arbre>/usr`. `bash release.sh /arrel/absoluta SHA-arbre` comprova identitat i diagnòstic, i canvia l’enllaç `current` atòmicament. No instal·la ni inicia serveis.
 3. Per a cada arrencada manual, fixa les bases XDG a directoris independents de `profiles/<SHA-arbre>/` per a configuració, dades, cache i estat. Importa una còpia del YAML sense secrets i els perfils. No comparteixis l’estat modificable entre versions. Per tornar enrere selecciona l’arbre anterior i les seves bases XDG. No es migren informes ni es desfan els efectes d’un lliurament. L’actualització del sistema i la migració real no estan autoritzades.
 
+## Adaptadors de prova
+
+`providers.json` defineix el format 1 i els vincles. Es pot substituir al directori de configuració XDG. A `endpoints.json`, autoritza localment les URL exactes per identificador (`radarr`, `sonarr`, `qbittorrent`); la web no pot canviar aquesta llista. Només calen si s’activen les integracions. Usa HTTPS fora d’un simulador local. ARR v3 consulta cua i parser; no s’infereix la VO quan no hi ha evidència. La recategorització requereix activació explícita, importació, conversió i lliurament reeixits i un únic torrent acabat amb ruta exacta. No s’aplica a paquets, discs ni reenviaments. No utilitzis serveis reals en aquesta fase.
+
 ## Redistribució pendent
 
 Després de `npm ci` i de compilar Rust, `python3 notices.py ../Pipboy-Transfer /ruta/nova/THIRD-PARTY.txt` inventaria biblioteques Cargo del destí Linux i paquets npm instal·lats no marcats com a desenvolupament. El paquet de prova inclou l’inventari. Cerca `REVIEW` i contrasta’l amb el contingut efectiu del JS i del binari: no és una llista exacta de codi enllaçat. Revisar també fonts externes, imatges, dependències natives i llicències de còdecs abans de distribuir. No hi ha autorització per publicar aquesta beta.

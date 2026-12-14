@@ -1,3 +1,4 @@
+mod adapters;
 mod audio;
 mod config;
 mod delivery;

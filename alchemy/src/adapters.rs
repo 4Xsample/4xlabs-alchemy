@@ -1,0 +1,250 @@
+//! Network access is optional and is pinned independently of browser configuration.
+use crate::{config, providers, secrets};
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::{
+    Url,
+    blocking::{Client, RequestBuilder, Response},
+    redirect::Policy,
+};
+use serde_json::{Value as V, json};
+use std::{io::Read, time::Duration};
+fn request(r: RequestBuilder) -> Result<Response> {
+    let res = r.send().map_err(|_| anyhow::anyhow!("Error de xarxa"))?;
+    match res.status().as_u16() {
+        200..=299 => Ok(res),
+        401 | 403 => bail!("Accés denegat"),
+        _ => bail!("Resposta HTTP no vàlida"),
+    }
+}
+fn data(r: RequestBuilder) -> Result<V> {
+    let mut buf = Vec::new();
+    request(r)?.take(4_194_305).read_to_end(&mut buf)?;
+    ensure!(buf.len() <= 4_194_304);
+    serde_json::from_slice(&buf).map_err(|_| anyhow::anyhow!("JSON no vàlid"))
+}
+struct Instance {
+    http: Client,
+    origin: String,
+    key: String,
+}
+impl Instance {
+    fn new(url: &str, key: String) -> Result<Self> {
+        let u = Url::parse(url).map_err(|_| anyhow::anyhow!("URL no vàlida"))?;
+        ensure!(
+            matches!(u.scheme(), "http" | "https")
+                && u.host_str().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+                && u.fragment().is_none()
+                && u.query().is_none()
+        );
+        Ok(Self {
+            origin: url.trim_end_matches('/').to_owned(),
+            key,
+            http: Client::builder()
+                .connect_timeout(Duration::from_secs(3))
+                .timeout(Duration::from_secs(8))
+                .redirect(Policy::none())
+                .no_proxy()
+                .build()?,
+        })
+    }
+    fn pinned(cfg: &V, id: &str) -> Result<Self> {
+        let path = config::base("CONFIG")?.join("endpoints.json");
+        let allowed: V =
+            serde_json::from_slice(&std::fs::read(path).context("Cal configurar endpoints.json")?)?;
+        let url = cfg[id]["url"].as_str().context("Falta URL")?;
+        ensure!(
+            !url.is_empty() && allowed[id] == url,
+            "URL no autoritzada localment"
+        );
+        Self::new(
+            url,
+            secrets::get(id).map_err(|_| anyhow::anyhow!("Credencial absent"))?,
+        )
+    }
+    fn arr(&self, path: &str) -> RequestBuilder {
+        self.http
+            .get(format!("{}/api/v3/{path}", self.origin))
+            .header("X-Api-Key", &self.key)
+    }
+    fn login(&self, user: &str) -> Result<String> {
+        let mut r = request(
+            self.http
+                .post(format!("{}/api/v2/auth/login", self.origin))
+                .header("Referer", &self.origin)
+                .form(&[("username", user), ("password", self.key.as_str())]),
+        )?;
+        let cookie = r
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|s| s.to_str().ok()?.split(';').next())
+            .find(|s| s.starts_with("SID=") && s.len() > 4)
+            .context("Sessió no concedida")?
+            .to_owned();
+        let mut reply = String::new();
+        r.by_ref().take(128).read_to_string(&mut reply)?;
+        ensure!(reply.trim() == "Ok.", "Autenticació fallida");
+        Ok(cookie)
+    }
+    fn torrents(&self, sid: &str, cat: &str) -> Result<V> {
+        data(
+            self.http
+                .get(format!("{}/api/v2/torrents/info", self.origin))
+                .header("Cookie", sid)
+                .query(&[("category", cat)]),
+        )
+    }
+    fn parse(&self, spec: &V, title: &str) -> Result<Option<String>> {
+        let item = spec["item"].as_str().context("Tipus de contingut")?;
+        let include = if item == "movie" {
+            "includeMovie"
+        } else {
+            "includeSeries"
+        };
+        for page in 1..=50 {
+            let q = data(self.arr("queue").query(&[
+                (include, "true"),
+                ("page", &page.to_string()),
+                ("pageSize", "100"),
+            ]))?;
+            let rows = q["records"].as_array().context("Cua no vàlida")?;
+            for row in rows {
+                if row["title"] == title {
+                    if let Some(code) = language(&row[item]) {
+                        return Ok(Some(code));
+                    }
+                }
+            }
+            if rows.len() < 100 || q["totalRecords"].as_u64().unwrap_or(0) <= page * 100 {
+                break;
+            }
+        }
+        let p = data(self.arr("parse").query(&[("title", title)]))?;
+        Ok(language(&p[item]))
+    }
+}
+fn language(v: &V) -> Option<String> {
+    let name = v["originalLanguage"]["name"].as_str()?.to_ascii_lowercase();
+    let lang = match name.as_str() {
+        "catalan" => "cat",
+        "spanish" => "spa",
+        "english" => "eng",
+        "japanese" => "jpn",
+        "korean" => "kor",
+        "german" => "deu",
+        "french" => "fra",
+        "italian" => "ita",
+        "chinese" => "zho",
+        "portuguese" => "por",
+        "russian" => "rus",
+        "hindi" => "hin",
+        _ => return None,
+    };
+    Some(lang.to_owned())
+}
+pub fn original(cfg: &V, cat: &str, title: &str, services: &mut V) -> Option<String> {
+    let doc = providers::manifest().ok()?;
+    let (id, spec) = providers::binding(&doc, cat)?;
+    if cfg[id]["enabled"] != true {
+        return None;
+    }
+    services[id]["enabled"] = json!(true);
+    match Instance::pinned(cfg, id).and_then(|i| i.parse(spec, title)) {
+        Ok(code) => {
+            services[id]["online"] = json!(true);
+            code
+        }
+        Err(_) => {
+            services[id]["error"] = json!("Metadades externes no disponibles");
+            None
+        }
+    }
+}
+pub fn test(cfg: &V, id: &str) -> Result<V> {
+    ensure!(matches!(id, "radarr" | "sonarr" | "qbittorrent"));
+    let i = Instance::pinned(cfg, id)?;
+    if id == "qbittorrent" {
+        let sid = i.login(cfg[id]["username"].as_str().unwrap_or(""))?;
+        let cats = data(
+            i.http
+                .get(format!("{}/api/v2/torrents/categories", i.origin))
+                .header("Cookie", sid),
+        )?;
+        let keys: Vec<_> = cats
+            .as_object()
+            .context("Categories no disponibles")?
+            .keys()
+            .collect();
+        return Ok(
+            json!({"success":true,"url":i.origin,"categories":keys,"categories_count":keys.len()}),
+        );
+    }
+    let s = data(i.arr("system/status"))?;
+    Ok(
+        json!({"success":true,"service":id,"url":i.origin,"app_name":s["appName"],"version":s["version"]}),
+    )
+}
+// Do not match by display name or recategorize entire packs after only one file.
+pub fn confirm(cfg: &V, j: &V) -> Result<bool> {
+    let doc = providers::manifest()?;
+    let Some((id, _)) = providers::binding(&doc, "delivery") else {
+        return Ok(false);
+    };
+    let q = &cfg[id];
+    if q["enabled"] != true
+        || q["modify_torrent_category"] != true
+        || j["load"] != true
+        || j["import"] != true
+        || j["convert"] != true
+        || j.get("disc").is_some()
+    {
+        return Ok(false);
+    }
+    let i = Instance::pinned(cfg, id)?;
+    let sid = i.login(q["username"].as_str().context("Usuari")?)?;
+    let cat = q["categories"][j["category"].as_str().context("Categoria")?]
+        .as_str()
+        .context("Categoria")?;
+    let dest = q["processed_category"].as_str().context("Destí")?;
+    ensure!(!cat.is_empty() && !dest.is_empty() && cat != dest);
+    let list = i.torrents(&sid, cat)?;
+    let found: Vec<_> = list
+        .as_array()
+        .context("Torrents")?
+        .iter()
+        .filter(|x| {
+            x["content_path"] == j["path"]
+                && x["category"] == cat
+                && x["progress"].as_f64() == Some(1.)
+        })
+        .collect();
+    ensure!(found.len() == 1, "Torrent no identificat inequívocament");
+    let hash = found[0]["hash"].as_str().context("Hash")?;
+    ensure!(matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+    request(
+        i.http
+            .post(format!("{}/api/v2/torrents/setCategory", i.origin))
+            .header("Cookie", &sid)
+            .header("Referer", &i.origin)
+            .form(&[("hashes", hash), ("category", dest)]),
+    )?;
+    let check = i.torrents(&sid, dest)?;
+    ensure!(
+        check.as_array().is_some_and(|rows| rows
+            .iter()
+            .any(|r| r["hash"] == hash && r["category"] == dest)),
+        "Canvi no confirmat"
+    );
+    Ok(true)
+}
+#[test]
+fn no_guess() {
+    assert_eq!(
+        language(&json!({"originalLanguage":{"name":"Korean"}})).as_deref(),
+        Some("kor")
+    );
+    assert_eq!(language(&V::Null), None);
+    assert!(Instance::new("file:///data", String::new()).is_err());
+}

@@ -29,6 +29,8 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
     }
     let mut catalog = json!({});
     let mut items = vec![];
+    let offline = json!({"enabled":false,"online":false,"count":0,"error":""});
+    let mut services = json!({"radarr":offline,"sonarr":offline});
     let mut music = 0;
     let mut lossless = 0;
     let mut errors = vec![];
@@ -98,7 +100,8 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                 let media = probe::probe(p)?;
                 let v = probe::video(&media)?;
                 probe::hdr(v)?;
-                let mut info = audio::plan(&media, &cfg["audio_priority"], None);
+                let vo = crate::adapters::original(cfg, c, &name, &mut services);
+                let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
                 info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));
                 let profile = if c == "radarr" {
                     "preset_movies"
@@ -138,9 +141,8 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
             .filter(|c| sel[*c][field] == true)
             .collect::<Vec<_>>()
     };
-    let off = json!({"enabled":false,"online":false,"count":0,"error":""});
     Ok((
-        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":{"radarr":off,"sonarr":off},"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
+        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":services,"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
         catalog,
     ))
 }
@@ -279,7 +281,23 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             };
             let before = Instant::now();
             let out = process(&q, &cfg, &scope, &j);
+            let action = if out.is_ok() && checkpoint(&q).is_ok() {
+                crate::adapters::confirm(&cfg, &j)
+            } else {
+                Ok(false)
+            };
             let mut s = q.lock().unwrap();
+            if !matches!(action, Ok(false)) {
+                let a = &mut s.status["qbittorrent"];
+                a["enabled"] = json!(true);
+                let count = if action.is_ok() {
+                    "successes"
+                } else {
+                    "failures"
+                };
+                a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
+                a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
+            }
             let key = if out.is_ok() { "ok" } else { "fail" };
             s.status["results"][key] = json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
             let err = out.as_ref().err().map(|e| e.to_string());
