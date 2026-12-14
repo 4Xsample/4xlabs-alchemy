@@ -59,7 +59,7 @@ def collect_diagnostics() -> Dict[str, object]:
     if not frontend_dist.exists():
         warnings.append("Frontend web no buildat encara (falta dist/public/index.html).")
     for name, (ok, _) in module_results.items():
-        if not ok:
+        if not ok and name not in {"textual", "rich"}:
             warnings.append(f"Modul Python no disponible: {name}.")
     if tools["HandBrakeCLI"] is None:
         warnings.append("HandBrakeCLI no trobat al PATH.")
@@ -98,6 +98,8 @@ def render_diagnostics() -> str:
 
     for name, (ok, detail) in data["module_results"].items():
         status = "OK" if ok else "MISSING"
+        if not ok and name in {"textual", "rich"}:
+            status = "OPCIONAL (TUI)"
         lines.append(f"  - {name:<10} {status}  {detail}")
 
     lines.append("")

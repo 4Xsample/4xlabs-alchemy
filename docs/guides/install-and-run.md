@@ -26,7 +26,7 @@ No s’admeten DVD ni canvis de distribució de PID entre clips. Si el lector no
    test -s Pipboy-Transfer/dist/public/index.html
    ```
 
-   `setup_venv.sh` instal·la les dependències Python d’execució des de `requirements.lock.txt`, amb verificació de hashes. Per instal·lar també les dependències de prova de `requirements-dev.lock.txt`, executa `./setup_venv.sh --dev`.
+   `setup_venv.sh` instal·la les dependències Python d’execució des de `requirements.lock.txt`, amb verificació de hashes. Per instal·lar només la web, substitueix l’ordre d’instal·lació per `./setup_venv.sh --web` en una còpia sense `venv`. Utilitza `requirements-web.lock.txt` i no necessita Textual ni Rich. `doctor` els indica com a opcionals. Aquesta opció no elimina paquets ja instal·lats ni compila el client. Per afegir la TUI després, executa `./setup_venv.sh` sense opcions. Per instal·lar també les dependències de prova de `requirements-dev.lock.txt`, executa `./setup_venv.sh --dev`.
 
 2. Crea la configuració local sense sobreescriure'n cap d’existent:
 

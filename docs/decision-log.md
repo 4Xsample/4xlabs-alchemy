@@ -99,7 +99,7 @@
 
 - **Data:** 2026-12-14. **Estat:** adoptada.
 - **Context i opcions:** un únic canvi al final dificultaria detectar regressions; un repositori nou separaria el projecte dels seus orígens. Conservar l’historial i una alfa utilitzable mentre s’avalua la nova arquitectura.
-- **Decisió:** GitLab és l’única font de veritat. Els worktrees, les còpies locals i les converses no substitueixen els commits publicats. Comprovar la branca i el SHA remot després de cada push. Publicar una branca no és desplegar ni publicar una beta.
+- **Decisió:** GitLab és l’única font de veritat. Els worktrees, les còpies locals i les converses no substitueixen els commits publicats. Fora de l’alfa, fer commit i push a la branca de treball a cada fase. Comprovar la branca i el SHA remot després de cada push. Qualsevol modificació de l’alfa, tant a `main` com a la instal·lació en ús, requereix confirmació prèvia de l’operador. Publicar una branca no és desplegar ni publicar una beta.
 
 | Branca | Flux de treball |
 | --- | --- |

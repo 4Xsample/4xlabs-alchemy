@@ -6,9 +6,11 @@
 
 La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D012](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. El llenguatge, l’empaquetament i la migració dels identificadors no. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els tres experiments encara no tenen resultats.
 
-**Primer increment:** comprova branca i canvis locals. Reprodueix la base de proves en una còpia aïllada seguint la [guia de verificació](guides/install-and-run.md), amb `HOME` temporal, `TRANSMUTATOR_CONFIG` absolut i sintètic, sense serveis ni fonts reals. Separa les utilitats compartides d’informes de la TUI. Demostra que la web genera un informe sense Textual instal·lat i que la TUI continua funcionant amb Textual. Executa la suite completa i registra resultats i pendents abans de passar als prototips.
+**Fase A · Informes i dependències.** Base `3c095f4`: 201 proves superades. Amb el desacoblament: 204 proves superades, inclosa l’obertura i el tancament de l’informe a la TUI Textual. Totes dues suites mantenen un avís de Starlette sobre `httpx`. En entorns nous amb configuració sintètica, `pip check` passa i el perfil `--web` redueix els paquets Python fixats de 34 a 26. Sense Textual ni Rich, el servidor genera Markdown i JSON i retorna HTTP 200 a `/`, `/api/report/latest` i `/api/report/history`. Client compilat amb `npm ci`, `npm run check` i `npm run build`, obert en Chromium sobre loopback sense Node.js ni npm al PATH del servidor.
 
-No facis push, desplegament, reinici, canvi de nom operatiu ni migració de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
+**Següent increment:** preparar i verificar la distribució del client compilat. La prova anterior copia `dist/public` manualment: encara no hi ha un artefacte distribuïble verificat. No avançar als prototips sense revisar la portabilitat de la fase B.
+
+Fora de l’alfa, cada fase requereix commit i push a la branca de treball i verificació del SHA a GitLab (D012). No modifiquis l’alfa (`main` ni la instal·lació en ús) sense confirmació prèvia. No facis desplegaments, reinicis, canvis de nom operatius ni migracions de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
 
 ## Estat actual
 
@@ -40,7 +42,7 @@ Conservar Radarr, Sonarr, qBittorrent i el lliurament a la carpeta de Plex (no p
 
 L’alfa Linux és la referència de comportament, no una beta publicada. L’objectiu és reduir tant els requisits que instal·la l’usuari com les dependències mantingudes pel projecte. Mesura’ls per separat: empaquetar un binari no elimina el seu manteniment. No s’ha decidit migrar de llenguatge.
 
-1. **A · Dependències.** Desacoblar la web de la TUI: `report.py` importa `widgets.py` i carrega Textual fins i tot en mode web. Preservar les dues interfícies i separar els requisits opcionals. Distribuir el client compilat sense exigir Node.js ni npm a l’usuari final.
+1. **A · Dependències.** La web ja no carrega la TUI i es pot instal·lar per separat. Distribuir el client compilat sense exigir Node.js ni npm a l’usuari final.
 2. **B · Portabilitat.** Aïllar els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. Aquest últim no és necessàriament un intèrpret dins d’un paquet autocontingut.
 3. **C · Experiments aprovats:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Decisió posterior als resultats. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
 4. **D · Decisió pendent dels resultats.** Fixar versions, filtres, paràmetres i fonts sintètiques. Verificar com a regressions qualitat, mida, temps, memòria, ordre de pistes, sincronització i color. Comparar també progrés, pausa, cancel·lació i recuperació. Prioritat: Arch Linux; després altres distribucions Linux si són viables. No tancar la portabilitat a Windows o macOS, però no dedicar-hi desenvolupament ni anunciar-ne suport ara.

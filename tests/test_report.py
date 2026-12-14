@@ -1,5 +1,6 @@
 """Tests for report generation (ReportData, TUI rendering, Markdown export)."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,6 @@ from src.converter import ConversionResult
 from src.file_detector import MediaFile, MediaType
 from src.report import (
     ReportData,
-    build_report_tui,
     fmt_duration,
     generate_report_markdown,
     list_reports,
@@ -16,6 +16,23 @@ from src.report import (
     save_report,
     save_report_json,
 )
+from src.report_tui import build_report_tui
+
+
+def test_tui_report_screen():
+    from src.app import TransmutatorApp
+    from src.widgets import ReportScreen
+
+    async def show_report():
+        app = TransmutatorApp()
+        async with app.run_test() as pilot:
+            selection = app.screen
+            await app.push_screen(ReportScreen(build_report_tui(ReportData(results=[]))))
+            assert app.screen.query_one("#report-body").is_mounted
+            await pilot.press("escape")
+            assert app.screen is selection
+
+    asyncio.run(show_report())
 
 
 # ── Fixtures ─────────────────────────────────────────────────────────

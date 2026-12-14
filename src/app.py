@@ -23,7 +23,8 @@ from .converter import ConversionResult, MediaConverter, ProcessHandle
 from .file_detector import FileDetector, MediaFile, MediaType
 from .hacker import generate_animation
 from .pipeline import ExtractPhase, LoadPhase, check_disk_space, format_size
-from .report import ReportData, build_report_tui, save_report, fmt_duration
+from .report import ReportData, save_report, fmt_duration
+from .report_tui import build_report_tui
 from .selection_screen import SelectionScreen
 from .widgets import (
     BRIGHT,

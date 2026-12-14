@@ -16,6 +16,7 @@ flowchart LR
 - [`src/web_server.py`](../src/web_server.py) serveix l’API i el build estàtic del client React, a `Pipboy-Transfer/dist/public`. Les rutes web del client retornen `index.html`; el client crida l’API del mateix origen.
 - [`src/runtime_pipeline.py`](../src/runtime_pipeline.py) construeix el pla i coordina una execució web alhora per procés. Manté l’estat actiu en memòria i desa els informes del web al disc. El pla previ inspecciona el lot, però no reserva els fitxers: l’arrencada torna a escanejar.
 - [`src/app.py`](../src/app.py) orquestra la TUI per separat; comparteix peces de detecció, còpia, conversió i informes, però no el mateix estat d’execució ni tot el contracte del web.
+- [`src/report.py`](../src/report.py) comparteix dades i exportació Markdown i JSON sense importar la TUI. [`src/report_tui.py`](../src/report_tui.py) construeix la vista de terminal i comparteix amb els widgets la paleta i les funcions de text de [`src/report_style.py`](../src/report_style.py).
 - [`src/pipeline.py`](../src/pipeline.py), [`src/converter.py`](../src/converter.py) i [`src/audio_tracks.py`](../src/audio_tracks.py) s’encarreguen de les transferències, els subprocessos de conversió i l’anàlisi de pistes. [`src/config.py`](../src/config.py) llegeix la configuració local.
 
 ## Flux i efectes sobre els fitxers
