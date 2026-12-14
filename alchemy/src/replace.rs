@@ -12,6 +12,31 @@ use std::{
     path::Path,
 };
 
+const JOURNAL: &str = ".alchemy-replacement.json";
+
+// A journal is evidence, never authority to delete or resume. Do not follow its paths.
+pub fn pending(dir: &Path) -> Result<Option<String>> {
+    let p = dir.join(JOURNAL);
+    if !p.is_symlink() && !p.try_exists()? {
+        return Ok(None);
+    }
+    let phase = if !p.is_symlink() && p.is_file() && p.metadata()?.len() <= 16384 {
+        let v: Value = serde_json::from_slice(&fs::read(&p)?).unwrap_or(Value::Null);
+        match v["phase"].as_str() {
+            Some("prepared") => "preparada: comprova la font i la possible publicació",
+            Some("published") => "publicada: comprova les dues còpies abans de retirar-ne cap",
+            Some("done") => "finalitzada: comprova el resultat abans d’arxivar el diari",
+            _ => "diari no vàlid",
+        }
+    } else {
+        "diari no vàlid"
+    };
+    Ok(Some(format!(
+        "Substitució pendent de revisió ({phase}). Carpeta omesa: {}",
+        dir.display()
+    )))
+}
+
 pub fn publish(
     q: &Shared,
     src: &Path,
@@ -27,6 +52,7 @@ pub fn publish(
             && parent.metadata()?.mode() & 0o077 == 0,
         "Cal una carpeta privada 0700"
     );
+    ensure!(pending(parent)?.is_none(), "Substitució pendent de revisió");
     let lock = fs::File::open(parent)?;
     fs2::FileExt::try_lock_exclusive(&lock)?;
     let input = fs::OpenOptions::new()
@@ -81,7 +107,7 @@ pub fn publish(
         "Sortida incompatible amb el perfil"
     );
     storage::sync(&part)?;
-    let journal = parent.join(".alchemy-replacement.json");
+    let journal = parent.join(JOURNAL);
     let record = |phase: &str| {
         config::write(
             &journal,

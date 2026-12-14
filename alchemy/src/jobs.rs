@@ -55,7 +55,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
         if !dir.try_exists()? {
             continue;
         }
-        let walk = walkdir::WalkDir::new(&dir)
+        let mut walk = walkdir::WalkDir::new(&dir)
             .sort_by_file_name()
             .into_iter()
             .filter_entry(|e| {
@@ -63,9 +63,16 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                     && !e.file_type().is_symlink()
                     && e.file_name() != "BDMV"
             });
-        for entry in walk {
+        while let Some(entry) = walk.next() {
             let entry = entry?;
             let p = entry.path();
+            if entry.file_type().is_dir()
+                && let Some(message) = crate::replace::pending(p)?
+            {
+                errors.push(message);
+                walk.skip_current_dir();
+                continue;
+            }
             let bdmv = p.is_dir() && p.join("BDMV").is_dir() && p != dir;
             if !p.is_file() && !bdmv {
                 continue;

@@ -101,6 +101,17 @@ def main(binary, client, presets, video_case=None):
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
             if replace:
                 sel['radarr'].update(importar=False, enviar=False)
+            if replace:
+                journal = src.parent / '.alchemy-replacement.json'
+                for phase in ('prepared','published','done','broken'):
+                    journal.write_text(json.dumps({'phase':phase}) if phase!='broken' else '{')
+                    before = journal.read_bytes()
+                    blocked = call('/api/plan', {'pipeline_selection':sel})
+                    assert not blocked['video_items'] and len(blocked['disc_errors'])==1, blocked
+                    assert 'pendent de revisió' in blocked['disc_errors'][0]
+                    assert before == journal.read_bytes() and hashlib.sha256(src.read_bytes()).digest()==digest
+                    journal.unlink()  # only the disposable fixture created above
+                print('OK: pending journals block the directory without changing the source')
             plan = call("/api/plan", {"pipeline_selection": sel})
             item, = plan["video_items"]
             assert item["selected_tracks"] == [2, 1]
