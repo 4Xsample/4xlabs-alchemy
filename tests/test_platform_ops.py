@@ -28,3 +28,14 @@ def test_publish_conflict_preserves_first_writer(tmp_path):
         ops.publish_new(second, final)
     assert final.read_bytes() == b"first"
     assert second.read_bytes() == b"second"
+
+def test_missing_bluray_is_local_to_reader(monkeypatch):
+    from src import bd_reader
+
+    def missing(name):
+        assert name == "libbluray.so.4"
+        raise OSError
+
+    monkeypatch.setattr(bd_reader.c, "CDLL", missing)
+    with pytest.raises(RuntimeError, match="ABI 4"):
+        bd_reader.load_bluray()
