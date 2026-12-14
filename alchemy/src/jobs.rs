@@ -284,7 +284,9 @@ fn phase(q: &Shared, stage: &str) -> Result<()> {
     checkpoint(q)?;
     let mut state = q.lock().unwrap();
     state.status["phase"] = json!(stage);
-    state.status["current_progress"] = json!(0);
+    state.status["transfer"] = V::Null;
+    state.status["current_eta"] = json!("");
+    crate::queue::progress(&mut state, 0.);
     state.save()
 }
 fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
@@ -308,7 +310,7 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
     } else if j["import"] == true {
         phase(q, "extract")?;
         let staging = dest("tmp_staging", &rel)?;
-        delivery::deliver(&src, &staging)?;
+        delivery::deliver(Some(q), &src, &staging)?;
         src = staging;
         increment(q, "extract_done");
     }
@@ -329,7 +331,7 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
             &rel,
         )?;
         if !video && j["lossless"] != true {
-            storage::transfer(&src, &out)?;
+            storage::transfer(Some(q), &src, &out)?;
         } else {
             let order: Vec<usize> =
                 serde_json::from_value(j.get("selected_tracks").cloned().unwrap_or(json!([])))?;
@@ -358,7 +360,7 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
     if j["load"] == true {
         phase(q, "load")?;
         let library = dest("plex_destination", &rel)?;
-        delivery::deliver(&src, &library)?;
+        delivery::deliver(Some(q), &src, &library)?;
         src = library;
         increment(q, "load_done");
     }
@@ -479,6 +481,12 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                 let id = s.ordered.remove(0);
                 let job = s.catalog[&id].clone();
                 s.status["current_file"] = job["name"].clone();
+                for row in s.status["files"].as_array_mut().unwrap() {
+                    if row["id"] == id {
+                        row["status"] = json!("running");
+                    }
+                }
+
                 job
             };
             let before = Instant::now();
@@ -532,6 +540,8 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
         });
         s.status["finished_at"] = json!(now());
         s.status["phase"] = V::Null;
+        s.status["transfer"] = V::Null;
+        s.status["current_eta"] = json!("");
         s.plan = V::Null;
         if config::base("STATE")
             .and_then(|d| reports::save(&d.join("reports"), &s.status, &rows))

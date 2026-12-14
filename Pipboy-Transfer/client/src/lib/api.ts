@@ -141,6 +141,7 @@ export interface PipelineStatus {
   current_file: string;
   current_progress: number;
   current_eta: string;
+  transfer?: { step: string; bytes: number; total: number; speed: number } | null;
   last_error: string;
   started_at: number | null;
   finished_at: number | null;

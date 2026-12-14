@@ -77,6 +77,15 @@ pub fn checkpoint(q: &Shared) -> Result<()> {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+pub fn progress(state: &mut Queue, percent: f64) {
+    state.status["current_progress"] = json!(percent);
+    if let Some(row) = state.status["files"]
+        .as_array_mut()
+        .and_then(|rows| rows.iter_mut().find(|f| f["status"] == "running"))
+    {
+        row["progress"] = json!(percent);
+    }
+}
 pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
     checkpoint(q)?;
     let mut child = {
@@ -100,7 +109,7 @@ pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
         {
             let ratio = (t / 1e6 / seconds).clamp(0., 1.);
             let mut s = q.lock().unwrap();
-            s.status["current_progress"] = json!(100. * ratio);
+            progress(&mut s, 100. * ratio);
             if ratio > 0. {
                 let eta = (start.elapsed().as_secs_f64() * (1. - ratio) / ratio) as u64;
                 s.status["current_eta"] = json!(format!("{}:{:02}", eta / 60, eta % 60));

@@ -186,8 +186,8 @@ export default function ProcessPage() {
                     {isPaused ? <><Play className="w-4 h-4 mr-2" /> Resume</> : <><Pause className="w-4 h-4 mr-2" /> Pause</>}
                   </Button>
                 ) : (
-                  <Button onClick={handleStart} disabled={busy} className="bg-primary text-black hover:bg-primary/80 font-bold uppercase tracking-wider">
-                    <Play className="w-4 h-4 mr-2" /> Initialize
+                  <Button onClick={handleStart} disabled={busy || status?.pipeline === "stopping"} className="bg-primary text-black hover:bg-primary/80 font-bold uppercase tracking-wider">
+                    <Play className="w-4 h-4 mr-2" /> {status?.pipeline === "stopping" ? "Aturant…" : "Initialize"}
                   </Button>
                 )}
                 <Button onClick={handleStop} disabled={busy || (!isRunning && !isPaused)} variant="destructive" className="bg-destructive/80 hover:bg-destructive font-bold uppercase tracking-wider">
@@ -205,10 +205,14 @@ export default function ProcessPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-4">
+          {status?.transfer && <div role="status" className="text-sm font-mono break-words">
+            {status.pipeline === "stopping" ? "Aturant…" : status.pipeline === "paused" ? "En pausa" : status.transfer.step} · {(status.transfer.bytes / 1e9).toFixed(2)} / {(status.transfer.total / 1e9).toFixed(2)} GB · {status.current_progress.toFixed(1)}%
+            {isRunning && ` · ${(status.transfer.speed / 1e6).toFixed(1)} MB/s · ETA ${status.current_eta}`}
+          </div>}
           <div className="grid grid-cols-[2fr_1fr_2fr] gap-4 text-xs uppercase tracking-widest text-primary/50 px-4 shrink-0">
-            <div>Local Origin</div>
+            <div>Origen</div>
             <div className="text-center">Throughput</div>
-            <div className="text-right">Network Target</div>
+            <div className="text-right">Destí</div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden border border-primary/20 bg-black/30 p-2 space-y-2 relative">

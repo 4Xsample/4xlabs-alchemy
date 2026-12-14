@@ -54,6 +54,7 @@ pub fn target(root: &Path, rel: &Path) -> Result<PathBuf> {
     }
     Ok(dest)
 }
+#[cfg(test)]
 pub fn digest(path: &Path) -> Result<String> {
     let mut hash = Sha256::new();
     std::io::copy(&mut fs::File::open(path)?, &mut hash)?;
@@ -63,17 +64,104 @@ pub fn sync(p: &Path) -> Result<()> {
     fs::File::open(p)?.sync_all()?;
     Ok(())
 }
-pub fn transfer(src: &Path, dest: &Path) -> Result<()> {
+fn stream(
+    q: Option<&crate::queue::Shared>,
+    src: &Path,
+    mut dest: impl std::io::Write,
+    step: &str,
+) -> Result<[u8; 32]> {
+    use std::{io::Read, time::Instant};
+    let mut file = fs::File::open(src)?;
+    let total = file.metadata()?.len();
+    let mut buf = vec![0; 1024 * 1024];
+    let mut hash = Sha256::new();
+    let mut done = 0u64;
+    let start = Instant::now();
+    let mut last = start;
+    loop {
+        if let Some(queue) = q {
+            crate::queue::checkpoint(queue)?;
+        }
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        dest.write_all(&buf[..n])?;
+        hash.update(&buf[..n]);
+        done += n as u64;
+        if let Some(queue) = q
+            && (done == n as u64 || done == total || last.elapsed().as_millis() >= 250)
+        {
+            last = Instant::now();
+            let speed = done as f64 / start.elapsed().as_secs_f64().max(0.001);
+            let eta = (total.saturating_sub(done) as f64 / speed) as u64;
+            let mut state = queue.lock().unwrap();
+            state.status["transfer"] =
+                serde_json::json!({"step":step,"bytes":done,"total":total,"speed":speed});
+            state.status["current_eta"] =
+                serde_json::json!(format!("{}:{:02}", eta / 60, eta % 60));
+            crate::queue::progress(&mut state, 100. * done as f64 / total.max(1) as f64);
+        }
+    }
+    ensure!(done == total, "Mida modificada durant la transferència");
+    Ok(hash.finalize().into())
+}
+pub fn verify_copy(q: Option<&crate::queue::Shared>, p: &Path, step: &str) -> Result<[u8; 32]> {
+    stream(q, p, std::io::sink(), step)
+}
+pub fn transfer(q: Option<&crate::queue::Shared>, src: &Path, dest: &Path) -> Result<()> {
     let initial = stamp(src)?;
     ensure!(src.is_file() && src != dest);
     let dir = dest.parent().context("Falta carpeta")?;
     mkdir(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    std::io::copy(&mut fs::File::open(src)?, &mut tmp)?;
+    let digest = stream(q, src, &mut tmp, "Còpia")?;
     tmp.as_file().sync_all()?;
-    ensure!(digest(src)? == digest(tmp.path())? && stamp(src)? == initial);
+    ensure!(
+        digest == verify_copy(q, tmp.path(), "Verificació")? && stamp(src)? == initial,
+        "La còpia no coincideix amb l’original"
+    );
+    if let Some(queue) = q {
+        crate::queue::checkpoint(queue)?;
+    }
     tmp.persist_noclobber(dest)?;
     sync(dir)
+}
+#[test]
+fn pause_stop_copy() -> Result<()> {
+    use std::{
+        sync::{Arc, Mutex},
+        thread,
+        time::Duration,
+    };
+    let dir = tempfile::tempdir()?;
+    let src = dir.path().join("source");
+    let dst = dir.path().join("dest");
+    fs::File::create(&src)?.set_len(64 * 1024 * 1024)?;
+    let q = Arc::new(Mutex::new(crate::queue::Queue::open(
+        dir.path().join("state"),
+    )?));
+    q.lock().unwrap().status =
+        serde_json::json!({"pipeline":"running","files":[{"status":"running"}]});
+    thread::scope(|s| -> Result<()> {
+        let worker = s.spawn(|| transfer(Some(&q), &src, &dst));
+        while !worker.is_finished() && q.lock().unwrap().status["transfer"].is_null() {
+            thread::sleep(Duration::from_millis(1));
+        }
+        q.lock().unwrap().control("pause")?;
+        thread::sleep(Duration::from_millis(60));
+        let paused = q.lock().unwrap().status.clone();
+        thread::sleep(Duration::from_millis(70));
+        let stable = q.lock().unwrap().status.clone();
+        q.lock().unwrap().control("stop")?;
+        assert!(worker.join().unwrap().is_err());
+        assert!(paused["files"][0]["progress"].as_f64().unwrap() > 0.);
+        assert_eq!(paused, stable);
+        Ok(())
+    })?;
+    assert!(!dst.exists());
+    assert_eq!(dir.path().read_dir()?.count(), 2);
+    Ok(())
 }
 #[test]
 fn safe_transfer() -> Result<()> {
@@ -81,9 +169,9 @@ fn safe_transfer() -> Result<()> {
     let a = t.path().join("a");
     let b = t.path().join("b");
     fs::write(&a, b"first")?;
-    transfer(&a, &b)?;
+    transfer(None, &a, &b)?;
     fs::write(&a, b"second")?;
-    assert!(transfer(&a, &b).is_err());
+    assert!(transfer(None, &a, &b).is_err());
     assert_eq!(fs::read(b)?, b"first");
     assert!(target(t.path(), Path::new("../bad")).is_err());
     std::os::unix::fs::symlink(&a, t.path().join("link"))?;
