@@ -120,15 +120,21 @@ pub fn publish(
     checkpoint(q)?;
     check()?;
     record("prepared")?;
+    #[cfg(test)]
+    interrupt(job, "prepared");
     let state = q.lock().unwrap();
     ensure!(state.status["pipeline"] == "running");
     check()?;
     if src == dest {
         fs::rename(&part, dest)?;
+        #[cfg(test)]
+        interrupt(job, "renamed");
     } else {
         fs::hard_link(&part, dest)?;
         storage::sync(parent)?;
         record("published")?;
+        #[cfg(test)]
+        interrupt(job, "published");
         #[cfg(test)]
         ensure!(job["interrupt"] != true, "interrupció simulada");
         check()?;
@@ -137,17 +143,22 @@ pub fn publish(
     }
     storage::sync(parent)?;
     record("done")?;
+    #[cfg(test)]
+    interrupt(job, "done");
     fs::remove_file(journal)?;
     storage::sync(parent)
 }
-#[test]
-fn failures_preserve_source() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let temp = tempfile::tempdir()?;
-    let dir = temp.path();
-    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-    let src = dir.join("video.mkv");
-    let dest = dir.join("video.mp4");
+
+#[cfg(test)]
+fn interrupt(job: &Value, phase: &str) {
+    if job["exit_at"] == phase {
+        // Child process only: skip Rust destructors, including TempDir cleanup.
+        std::process::exit(77);
+    }
+}
+
+#[cfg(test)]
+fn fixture(src: &Path) -> Result<()> {
     ensure!(
         probe::tool("ffmpeg")
             .args([
@@ -180,6 +191,101 @@ fn failures_preserve_source() -> Result<()> {
             .status()?
             .success()
     );
+    Ok(())
+}
+
+#[test]
+fn interrupted_process() -> Result<()> {
+    use crate::queue::Queue;
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(phase) = std::env::var("ALCHEMY_TEST_CHILD_EXIT") {
+        // Always create a fresh private directory; never use caller files.
+        let temp = tempfile::tempdir_in(std::env::current_dir()?)?;
+        let dir = temp.path();
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+        let dest = dir.join("video.mp4");
+        let src = if phase == "renamed" {
+            dest.clone()
+        } else {
+            dir.join("video.mkv")
+        };
+        fixture(&src)?;
+        let mut state = Queue::open(dir.join("state"))?;
+        state.status["pipeline"] = json!("running");
+        state.save()?;
+        let q = std::sync::Arc::new(std::sync::Mutex::new(state));
+        let job = json!({"exit_at":phase,"fingerprint":storage::stamp(&src)?,"preset":{"PictureWidth":1920,"PictureHeight":1080,"VideoProfile":"high","VideoLevel":"4.1"}});
+        fs::write(dir.join("before"), storage::digest(&src)?)?;
+        publish(&q, &src, &dest, &job, &[1], |part| {
+            ensure!(
+                probe::tool("ffmpeg")
+                    .args(["-v", "error", "-i"])
+                    .arg(&src)
+                    .args(["-c", "copy", "-metadata", "title=Converted", "-f", "mp4"])
+                    .arg(part)
+                    .status()?
+                    .success()
+            );
+            fs::write(dir.join("after"), storage::digest(part)?)?;
+            Ok(())
+        })?;
+        anyhow::bail!("missed exit point");
+    }
+    for phase in ["prepared", "renamed", "published", "done"] {
+        let parent = tempfile::tempdir()?;
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "replace::interrupted_process", "--nocapture"])
+            .current_dir(parent.path())
+            .env("ALCHEMY_TEST_CHILD_EXIT", phase)
+            .status()?;
+        assert_eq!(status.code(), Some(77), "{phase}");
+        let dir = fs::read_dir(parent.path())?
+            .next()
+            .context("missing fixture")??
+            .path();
+        let before = fs::read_to_string(dir.join("before"))?;
+        let after = fs::read_to_string(dir.join("after"))?;
+        assert_ne!(before, after);
+        let src = dir.join("video.mkv");
+        let dest = dir.join("video.mp4");
+        assert_eq!(
+            Queue::open(dir.join("state"))?.status["pipeline"],
+            "stopped"
+        );
+        let journal = fs::read(dir.join(JOURNAL))?;
+        assert!(pending(&dir)?.is_some());
+        assert_eq!(fs::read(dir.join(JOURNAL))?, journal);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&journal)?["phase"],
+            if phase == "renamed" {
+                "prepared"
+            } else {
+                phase
+            }
+        );
+        if matches!(phase, "prepared" | "published") {
+            assert_eq!(storage::digest(&src)?, before);
+        } else {
+            assert!(!src.try_exists()?);
+        }
+        if phase != "prepared" {
+            assert_eq!(storage::digest(&dest)?, after);
+        } else {
+            assert!(!dest.try_exists()?);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn failures_preserve_source() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    let src = dir.join("video.mkv");
+    let dest = dir.join("video.mp4");
+    fixture(&src)?;
     let digest = storage::digest(&src)?;
     let mut s = crate::queue::Queue::open(dir.join("state"))?;
     s.status["pipeline"] = json!("running");
