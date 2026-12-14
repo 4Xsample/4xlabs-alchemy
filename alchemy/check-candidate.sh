@@ -17,7 +17,8 @@ test "$(<"$root/share/doc/4xlabs-alchemy/SOURCE_TREE")" = "$rev"
 bash alchemy/check-release.sh "$old" "$work/new" config.example.yaml
 unset ALCHEMY_DISC ALCHEMY_MOCK ALCHEMY_COMPARE ALCHEMY_REPLACE ALCHEMY_CLICKS ALCHEMY_BROWSER
 run=(python3 alchemy/smoke.py "$root/bin/4xlabs-alchemy" "$root/share/4xlabs-alchemy/public" "$presets")
-ALCHEMY_CLICKS=1 "${run[@]}"
+ALCHEMY_CLICKS=1 ALCHEMY_MIXED=0 "${run[@]}"
+ALCHEMY_CLICKS=1 ALCHEMY_MIXED=1 "${run[@]}"
 ALCHEMY_BROWSER=1 ALCHEMY_COMPARE=4Xmovie "${run[@]}"
 ALCHEMY_MOCK=1 ALCHEMY_COMPARE=4Xseries "${run[@]}"
 ALCHEMY_DISC="$iso" "${run[@]}"

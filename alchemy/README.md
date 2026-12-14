@@ -25,6 +25,8 @@
 
 Amb Chromium i ChromeDriver compatibles, executa `ALCHEMY_CLICKS=1 python3 smoke.py /ruta/binari /ruta/client /ruta/presets.json`. No combinis aquesta variable amb els altres modes de prova. WebDriver utilitza un perfil temporal, àudio silenciat i loopback. Només s’inicialitzen per API les rutes de prova. Selecció, revisió de pistes, reproducció, inici, pausa, represa i consulta de l’informe es fan des del client. El navegador comprova que avança el temps dels fragments, no la qualitat percebuda.
 
+Amb `ALCHEMY_CLICKS=1 ALCHEMY_MIXED=1`, el mateix recorregut inclou pel·lícula, episodi amb àudio AC3 5.1, FLAC i MP3. Es verifiquen els perfils, els bytes de l’MP3 copiat, els originals, els recomptes per categoria i la sincronització de dos flaixos amb polsos al canal central. La mesura té resolució de 10 ms en àudio i d’un fotograma en vídeo; no mesura la intel·ligibilitat de veu.
+
 ## Interfície
 
 E18 queda exclòs per D014: el producte Rust no inclou TUI ni Textual. `doctor`, `paths` i les eines d’importació són ordres de manteniment sense dependència gràfica. No modifiquen l’alfa.

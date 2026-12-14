@@ -94,7 +94,13 @@ def main(binary, client, presets, video_case=None):
             if os.environ.get('ALCHEMY_CLICKS') == '1':
                 assert not any((disc, replace, server, reference, video_case))
                 from browser_flow import exercise
-                exercise(base, d, env, call)
+                mixed_batch = os.environ.get('ALCHEMY_MIXED') == '1'
+                if mixed_batch:
+                    import mixed
+                    originals = mixed.generate(d)
+                exercise(base, d, env, call, mixed_batch)
+                if mixed_batch:
+                    mixed.check(d, originals, call('/api/report/latest'))
                 assert (d / 'plex_destination/radarr/sample.mp4').is_file()
                 assert hashlib.sha256(src.read_bytes()).digest() == digest
                 return

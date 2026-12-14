@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 
-def exercise(base, root, env, call):
+def exercise(base, root, env, call, mixed=False):
     assert base.startswith('http://127.0.0.1:')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
@@ -59,9 +59,15 @@ def exercise(base, root, env, call):
         wait('document.querySelectorAll("button[role=switch]:enabled").length===9')
         click('PELICULES')
         wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===3')
+        if mixed:
+            click('SERIES')
+            click('MUSICA')
+            wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===9')
         click('Next')
         wait('location.pathname==="/plan" && document.body.innerText.toLowerCase().includes("sample.mkv")')
-        click(selector='button[title^="Veure i editar"]')
+        if mixed:
+            wait('document.body.innerText.toLowerCase().includes("s01e01.mkv") && document.body.innerText.toLowerCase().includes("2 pistes (1 lossless)")')
+        click(selector='button[title^="Veure i editar"]:has(+ div span[title="sample.mkv"])')
         for n in (2,1):
             click(selector=f'button[aria-label^="Escolta pista {n} "]')
             wait(f'document.querySelectorAll("button[aria-pressed=true]").length===2 && [...document.querySelectorAll("audio")].some(a=>a.src.includes("track={n}") && !a.paused && a.currentTime>0)')
@@ -73,8 +79,9 @@ def exercise(base, root, env, call):
         wait('document.body.innerText.toLowerCase().includes("pipeline completed")',60)
         click('Generate Receipt')
         wait('location.pathname==="/report" && document.body.innerText.toLowerCase().includes("sample.mkv")')
-        click('1 OK / 0 ERR')
-        assert call('/api/report/latest')['summary']['successes']==1
+        count = 4 if mixed else 1
+        click(f'{count} OK / 0 ERR')
+        assert call('/api/report/latest')['summary']['successes']==count
         assert len(call('/api/report/history')['reports'])==1
         print('OK Chromium: selection, plan, two audio tracks, pause, resume, delivery, report, history')
     finally:
