@@ -1,0 +1,47 @@
+use anyhow::{Result, bail};
+use std::process::Command;
+fn doctor() -> Result<()> {
+    for (tool, flag, needed) in [
+        ("ffprobe", "-version", vec!["ffprobe version"]),
+        (
+            "ffmpeg",
+            "-encoders",
+            vec![" libx264 ", " aac ", " libmp3lame "],
+        ),
+        (
+            "ffmpeg",
+            "-filters",
+            vec![" zscale ", " tonemap ", " cropdetect "],
+        ),
+    ] {
+        let out = Command::new(tool).args(["-hide_banner", flag]).output()?;
+        if !out.status.success() {
+            bail!("{tool} no disponible")
+        }
+        for name in needed {
+            if !String::from_utf8_lossy(&out.stdout).contains(name) {
+                bail!("Falta {name}")
+            }
+        }
+        println!("{tool} {flag}: OK");
+    }
+    Ok(())
+}
+fn main() -> Result<()> {
+    match std::env::args().nth(1).as_deref() {
+        Some("doctor") => doctor(),
+        Some("--version") => {
+            println!(
+                "4xlabs-alchemy {} (experimental)",
+                env!("CARGO_PKG_VERSION")
+            );
+            Ok(())
+        }
+        _ => bail!("Ús: 4xlabs-alchemy doctor | --version"),
+    }
+}
+
+#[test]
+fn external_tools() {
+    doctor().unwrap();
+}
