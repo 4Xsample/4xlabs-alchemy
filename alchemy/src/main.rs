@@ -1,5 +1,6 @@
 mod config;
 mod probe;
+mod profiles;
 mod queue;
 mod reports;
 mod storage;
@@ -35,6 +36,11 @@ fn doctor() -> Result<()> {
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("doctor") => doctor(),
+        Some("import-presets") => profiles::import(std::path::Path::new(
+            &std::env::args()
+                .nth(2)
+                .ok_or_else(|| anyhow::anyhow!("Cal la ruta del JSON"))?,
+        )),
         Some("import-config") => config::import(std::path::Path::new(
             &std::env::args()
                 .nth(2)
