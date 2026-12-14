@@ -259,7 +259,7 @@ export default function PlanPage() {
         <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2 pb-6">
           <div className="bg-[#142414] text-primary px-6 py-7 md:px-8 border-2 border-primary/45 shadow-[0_0_30px_rgba(16,255,16,0.12)] w-full font-mono relative">
             {plan?.plan_id && <div role="status" className="mb-4 border border-primary/40 p-3 text-sm">
-              4Xlabs Alchemy · Proves amb fitxers descartables. Es conserven els originals per defecte.
+              4Xlabs Alchemy · Alfa supervisada. Revisa les pistes i les edicions abans d’iniciar el lot.
               {plan.video_items.some(i => i.replacement_target && !excludedIds[i.id]) && <div className="my-2 border p-2">
                 <label><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} /> Sobreescriu l’original</label>
                 {plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => <div className="break-all" key={i.id}>{i.path} → {i.replacement_target}</div>)}

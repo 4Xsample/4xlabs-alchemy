@@ -25,10 +25,31 @@ struct App {
     scope: PathBuf,
     guard: Arc<Mutex<()>>,
 }
-async fn origin(req: Request<Body>, next: Next) -> Response {
+fn lan() -> bool {
+    std::env::var_os("ALCHEMY_SUPERVISED_LAN").as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+fn valid_host(host: &str, port: u16, shared: bool) -> bool {
+    let Ok(addr) = host.parse::<axum::http::uri::Authority>() else {
+        return false;
+    };
+    addr.port_u16() == Some(port)
+        && !addr.host().is_empty()
+        && !host.contains('@')
+        && (shared || addr.host() == "127.0.0.1")
+}
+#[test]
+fn listener_hosts() {
+    assert!(valid_host("127.0.0.1:1313", 1313, false));
+    assert!(!valid_host("node.local:1313", 1313, false));
+    assert!(valid_host("node.local:1313", 1313, true));
+    assert!(valid_host("192.168.10.2:1313", 1313, true));
+    assert!(!valid_host("node.local:1234", 1313, true));
+    assert!(!valid_host("invalid@node.local:1313", 1313, true));
+}
+async fn origin(State(port): State<u16>, req: Request<Body>, next: Next) -> Response {
     let h = req.headers();
     let host = h.get("host").and_then(|v| v.to_str().ok()).unwrap_or("");
-    if !host.starts_with("127.0.0.1:")
+    if !valid_host(host, port, lan())
         || h.get("origin")
             .is_some_and(|o| o != format!("http://{host}").as_str())
         || h.get("sec-fetch-site")
@@ -233,6 +254,8 @@ pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
         q: Arc::new(Mutex::new(Queue::open(dir.join("status.json"))?)),
         guard: Arc::new(Mutex::new(())),
     };
+    let bind = if lan() { "0.0.0.0" } else { "127.0.0.1" };
+    let listener = tokio::net::TcpListener::bind((bind, port)).await?;
     let router = Router::new()
         .route("/api/{*path}", axum::routing::any(route))
         .fallback_service(
@@ -240,9 +263,11 @@ pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
                 .fallback(tower_http::services::ServeFile::new(index)),
         )
         .layer(DefaultBodyLimit::max(1024 * 1024))
-        .layer(middleware::from_fn(origin))
+        .layer(middleware::from_fn_with_state(
+            listener.local_addr()?.port(),
+            origin,
+        ))
         .with_state(state);
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     println!("http://{}", listener.local_addr()?);
     axum::serve(listener, router).await?;
     Ok(())
