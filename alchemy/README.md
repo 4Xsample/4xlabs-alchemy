@@ -43,6 +43,10 @@ IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadC
 
 `providers.json` defineix el format 1 i els vincles. Es pot substituir al directori de configuració XDG. A `endpoints.json`, autoritza localment les URL exactes per identificador (`radarr`, `sonarr`, `qbittorrent`); la web no pot canviar aquesta llista. Només calen si s’activen les integracions. Usa HTTPS fora d’un simulador local. ARR v3 consulta cua i parser; no s’infereix la VO quan no hi ha evidència. La recategorització requereix activació explícita, importació, conversió i lliurament reeixits i un únic torrent acabat amb ruta exacta. No s’aplica a paquets, discs ni reenviaments. No utilitzis serveis reals en aquesta fase.
 
+## Blu-ray de laboratori
+
+Amb les capçaleres de libbluray, compila `cc -O2 reader.c -lbluray -o target/debug/alchemy-bd` al costat de l’executable Rust. El paquet ho fa automàticament. Prova `smoke.py` amb `ALCHEMY_DISC=/ruta/disc.iso` generada segons D6, sense activar el simulador. El lector treballa en un procés separat. Només s’accepten muntatges estables d’un angle i fluxos principals; no s’admeten DV multicapa ni imatges fixes. Les variants compatibles comparteixen línia temporal i capítols exactes. Una edició requereix selecció explícita. El remux efímer es comprova abans de convertir; no es recategoritza el disc. Les pistes de diàleg per subtítols de disc no estan validades.
+
 ## Redistribució pendent
 
 Després de `npm ci` i de compilar Rust, `python3 notices.py ../Pipboy-Transfer /ruta/nova/THIRD-PARTY.txt` inventaria biblioteques Cargo del destí Linux i paquets npm instal·lats no marcats com a desenvolupament. El paquet de prova inclou l’inventari. Cerca `REVIEW` i contrasta’l amb el contingut efectiu del JS i del binari: no és una llista exacta de codi enllaçat. Revisar també fonts externes, imatges, dependències natives i llicències de còdecs abans de distribuir. No hi ha autorització per publicar aquesta beta.

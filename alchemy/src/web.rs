@@ -151,7 +151,11 @@ fn api(
                 let n = query.get("track").context("Pista")?.parse::<usize>()?;
                 return Ok((
                     [("content-type", "audio/wav")],
-                    audio::audition(&p, n, start)?,
+                    if j["disc"].is_object() {
+                        crate::disc::audition(&p, &j["disc"], n, start)?
+                    } else {
+                        audio::audition(&p, n, start)?
+                    },
                 )
                     .into_response());
             }

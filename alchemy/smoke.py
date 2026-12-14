@@ -26,6 +26,12 @@ def main(binary, client, presets):
                 "-f", "lavfi", "-i", "sine=d=6", "-f", "lavfi", "-i", "sine=f=880:d=6",
                 "-map", "0:v", "-map", "1:a", "-map", "2:a", "-metadata:s:a:0", "language=spa",
                 "-metadata:s:a:1", "language=cat", "-c:v", "ffv1", "-c:a", "ac3", src], check=True, timeout=30)
+        disc = os.environ.get('ALCHEMY_DISC')
+        if disc:
+            import shutil
+            src.unlink()
+            src = src.with_suffix('.iso')
+            shutil.copyfile(disc, src)
         digest = hashlib.sha256(src.read_bytes()).digest()
         sp.run([binary, "import-presets", presets], env=env, check=True, timeout=10)
         service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
@@ -64,12 +70,22 @@ def main(binary, client, presets):
             if server:
                 assert item['vo_lang'] == 'spa' and events == ['parse']
             assert call("/api/audition?key=" + item["id"] + "&track=1&start=0")[:4] == b"RIFF"
-            call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}})
+            body = {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}}
+            if disc:
+                assert item['disc']['playlists'] == [0]
+                for invalid in [{}, {item['id']: '../bad'}]:
+                    try:
+                        call('/api/pipeline/start', dict(body, disc_editions=invalid))
+                        raise AssertionError('unsafe edition')
+                    except HTTPError as exc:
+                        assert 400 <= exc.code < 500
+                body['disc_editions'] = {item['id']: 'Prova'}
+            call('/api/pipeline/start', body)
             call("/api/pipeline/pause", {})
             assert call("/api/status")["pipeline"] == "paused"
             call("/api/pipeline/resume", {})
             def wait():
-                for _ in range(500):
+                for _ in range(2400 if disc else 500):
                     state = call("/api/status")
                     if state["pipeline"] not in ("paused", "running", "stopping"):
                         assert state["pipeline"] == "completed", state
@@ -78,7 +94,7 @@ def main(binary, client, presets):
                 raise TimeoutError
             wait()
             assert call("/api/report/latest")["summary"]["successes"] == 1
-            out = d / "plex_destination/radarr/sample.mp4"
+            out = d / 'plex_destination/radarr' / ('sample - PL00000 - Prova.mp4' if disc else 'sample.mp4')
             assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest
             original = out.read_bytes()
             out.unlink()

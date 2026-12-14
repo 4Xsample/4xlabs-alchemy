@@ -2,6 +2,7 @@ mod adapters;
 mod audio;
 mod config;
 mod delivery;
+mod disc;
 mod engine;
 mod jobs;
 mod probe;

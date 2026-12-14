@@ -16,6 +16,7 @@ mkdir -p "$HOME"
 (cd alchemy && cargo test --locked && cargo build --locked --release)
 target=${CARGO_TARGET_DIR:-$work/alchemy/target}
 mkdir -p pkg
+cc -O2 -Wall -Wextra alchemy/reader.c -lbluray -o pkg/alchemy-bd
 cp "$target/release/4xlabs-alchemy" pkg/
 cp -r Pipboy-Transfer/dist/public pkg/
 cp LICENSE alchemy/README.md pkg/

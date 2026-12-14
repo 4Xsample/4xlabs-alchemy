@@ -66,7 +66,8 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
         for entry in walk {
             let entry = entry?;
             let p = entry.path();
-            if !p.is_file() {
+            let bdmv = p.is_dir() && p.join("BDMV").is_dir() && p != dir;
+            if !p.is_file() && !bdmv {
                 continue;
             }
             let rel = p.strip_prefix(&dir)?;
@@ -82,6 +83,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                 continue;
             }
             if !song
+                && !bdmv
                 && !matches!(
                     ext.as_str(),
                     "mp4" | "m4v" | "mkv" | "mov" | "avi" | "webm" | "ts" | "iso"
@@ -91,49 +93,82 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
             }
             let id = format!("{c}:{}", rel.to_str().context("Nom no UTF-8")?);
             let name = p.file_name().unwrap().to_string_lossy();
-            if ext == "iso" {
-                errors.push(format!("{name}: requereix lector de discs"));
-                continue;
-            }
-            let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":storage::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load});
-            if convert && !song {
-                let media = probe::probe(p)?;
-                let v = probe::video(&media)?;
-                probe::hdr(v)?;
-                let vo = crate::adapters::original(cfg, c, &name, &mut services);
-                let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
-                info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));
-                let profile = if c == "radarr" {
-                    "preset_movies"
-                } else {
-                    "preset_series"
-                };
-                let doc = profiles::read()?;
-                let preset = profiles::select(
-                    &doc,
-                    cfg["video"][profile].as_str().context("Falta perfil")?,
-                )?;
-                job["preset"] = preset.clone();
-                job["selected_tracks"] = info["selected_tracks"].clone();
-                job["count"] = json!(info["tracks"].as_array().unwrap().len());
-                let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
-                item.as_object_mut()
-                    .unwrap()
-                    .extend(info.as_object().unwrap().clone());
-                items.push(item);
-            } else if song && convert {
-                music += 1;
-                if transcode {
-                    lossless += 1;
+            let discs = if !song && (ext == "iso" || bdmv) {
+                if !convert {
+                    errors.push(format!("{name}: cal seleccionar conversió"));
+                    continue;
                 }
+                match crate::disc::scan(p) {
+                    Ok(rows) => rows,
+                    Err(e) => {
+                        errors.push(format!("{name}: {e}"));
+                        continue;
+                    }
+                }
+            } else {
+                vec![V::Null]
+            };
+            for mut disc in discs {
+                let id = if disc.is_object() {
+                    disc["id"] = json!(id);
+                    format!("disc:{id}:{}", disc["playlist"])
+                } else {
+                    id.clone()
+                };
+                let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":crate::disc::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load});
+                if convert && !song {
+                    let media = if disc.is_object() {
+                        job["disc"] = disc.clone();
+                        match crate::disc::media(p, &disc) {
+                            Ok(v) => v,
+                            Err(e) => {
+                                errors.push(format!("{name} {}: {e}", disc["playlist"]));
+                                continue;
+                            }
+                        }
+                    } else {
+                        probe::probe(p)?
+                    };
+                    let v = probe::video(&media)?;
+                    probe::hdr(v)?;
+                    let vo = crate::adapters::original(cfg, c, &name, &mut services);
+                    let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
+                    info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));
+                    let profile = if c == "radarr" {
+                        "preset_movies"
+                    } else {
+                        "preset_series"
+                    };
+                    let doc = profiles::read()?;
+                    let preset = profiles::select(
+                        &doc,
+                        cfg["video"][profile].as_str().context("Falta perfil")?,
+                    )?;
+                    job["preset"] = preset.clone();
+                    job["selected_tracks"] = info["selected_tracks"].clone();
+                    job["count"] = json!(info["tracks"].as_array().unwrap().len());
+                    let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
+                    item.as_object_mut()
+                        .unwrap()
+                        .extend(info.as_object().unwrap().clone());
+                    if disc.is_object() {
+                        item["disc"] = disc;
+                    }
+                    items.push(item);
+                } else if song && convert {
+                    music += 1;
+                    if transcode {
+                        lossless += 1;
+                    }
+                }
+                if import && !convert {
+                    imports += 1;
+                }
+                if load && !convert && !import {
+                    send += 1;
+                }
+                catalog[&id] = job;
             }
-            if import && !convert {
-                imports += 1;
-            }
-            if load && !convert && !import {
-                send += 1;
-            }
-            catalog[&id] = job;
         }
     }
     let categories = |field: &str| {
@@ -149,7 +184,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
 pub fn path(job: &V) -> Result<PathBuf> {
     let p = PathBuf::from(job["path"].as_str().context("Sense font")?);
     ensure!(
-        p.canonicalize()? == p && storage::stamp(&p)? == job["fingerprint"],
+        p.canonicalize()? == p && crate::disc::stamp(&p)? == job["fingerprint"],
         "Font modificada"
     );
     Ok(p)
@@ -166,7 +201,20 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
     let mut src = path(j)?;
     let mut rel = PathBuf::from(j["relative"].as_str().context("Ruta")?);
     let dest = |key: &str, r: &Path| storage::target(&root(cfg, key, c, scope)?, r);
-    if j["import"] == true {
+    let _temp;
+    if j["disc"].is_object() {
+        phase(q, "extract")?;
+        let stage = root(cfg, "tmp_staging", c, scope)?;
+        crate::config::mkdir(&stage)?;
+        _temp = tempfile::tempdir_in(stage)?;
+        let tmp = _temp.path().join("remux.mkv");
+        crate::disc::remux(q, &src, &j["disc"], &tmp)?;
+        path(j)?;
+        src = tmp;
+        if j["import"] == true {
+            increment(q, "extract_done");
+        }
+    } else if j["import"] == true {
         phase(q, "extract")?;
         let staging = dest("tmp_staging", &rel)?;
         delivery::deliver(&src, &staging)?;
@@ -235,6 +283,41 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .is_some_and(|x| x.iter().any(|a| a == id))
         {
             continue;
+        }
+        if j["disc"].is_object() {
+            let Some(label) = body["disc_editions"].get(id).and_then(V::as_str) else {
+                continue;
+            };
+            ensure!(
+                label.len() <= 90
+                    && label
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || " -_".contains(c)),
+                "Etiqueta no vàlida"
+            );
+            let p = Path::new(j["path"].as_str().context("disc")?);
+            let rel = p.strip_prefix(root(
+                &cfg,
+                if j["import"] == true {
+                    "torrent_base"
+                } else {
+                    "tmp_staging"
+                },
+                j["category"].as_str().context("categoria")?,
+                &scope,
+            )?)?;
+            let name = format!(
+                "{} - PL{:05}{}.mp4",
+                rel.file_stem().context("disc")?.to_string_lossy(),
+                j["disc"]["playlist"].as_u64().context("playlist")?,
+                if label.is_empty() {
+                    String::new()
+                } else {
+                    format!(" - {label}")
+                }
+            );
+            j["relative"] = json!(rel.with_file_name(&name));
+            j["name"] = json!(name);
         }
         path(j)?;
         if let Some(n) = j["count"].as_u64() {
