@@ -5,6 +5,9 @@
 - libbluray 1.5.1, capçalera pública `libbluray/bluray.h`: ABI de títols, clips, capítols i pistes; `bd_get_titles`, `bd_get_title_info`, `bd_select_playlist` i `bd_seek_time`.
 - FFmpeg 9.1, `ffmpeg -h protocol=bluray` i `ffprobe`: selecció de playlist, còpia de fluxos, discontinuïtats i verificació de l’MKV.
 
+- [PyInstaller](https://pyinstaller.org/en/stable/): distribució amb intèrpret inclòs i builds per sistema operatiu.
+- [Distribució amb Tauri](https://v2.tauri.app/distribute/) i [binaris auxiliars](https://v2.tauri.app/develop/sidecar/): formats d’instal·lació i necessitat de preparar els binaris per plataforma i arquitectura. Alternatives en estudi, no dependències adoptades.
+
 ## Referències anteriors
 
 Enllaços i especificacions consultats el **2026-12-01**. La consulta és documental; no valida cap instància de viu.
