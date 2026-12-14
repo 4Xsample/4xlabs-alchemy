@@ -1,7 +1,7 @@
 # Only used inside package.sh on an isolated Git tree.
 pkgname=4xlabs-alchemy
 pkgver=0.1.0.alpha
-pkgrel=2
+pkgrel=3
 pkgdesc="Alchemy: treballador experimental, només per a dades descartables"
 arch=('x86_64')
 license=('MIT')
