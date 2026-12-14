@@ -1,3 +1,4 @@
+mod config;
 use anyhow::{Result, bail};
 use std::process::Command;
 fn doctor() -> Result<()> {
@@ -30,6 +31,17 @@ fn doctor() -> Result<()> {
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("doctor") => doctor(),
+        Some("import-config") => config::import(std::path::Path::new(
+            &std::env::args()
+                .nth(2)
+                .ok_or_else(|| anyhow::anyhow!("Cal la ruta del YAML"))?,
+        )),
+        Some("paths") => {
+            for k in ["CONFIG", "DATA", "STATE", "CACHE"] {
+                println!("{k}: {}", config::base(k)?.display());
+            }
+            Ok(())
+        }
         Some("--version") => {
             println!(
                 "4xlabs-alchemy {} (experimental)",
