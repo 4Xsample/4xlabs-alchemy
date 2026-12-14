@@ -132,7 +132,7 @@
 
 ## D016 — Substitució explícita i verificada a la carpeta d’origen
 
-- **Data:** 2026-12-14. **Estat:** requisit aprovat, pendent d’implementació i de proves amb dades descartables. Excepció delimitada a D001, no autoritza operacions reals.
+- **Data:** 2026-12-14. **Estat:** requisit aprovat, prototip parcial només per a vídeo local de laboratori ([límits](../alchemy/README.md)). No autoritza operacions reals.
 - **Decisió:** si coincideixen origen i destinació, mostrar «Sobreescriu l’original» al pla, desmarcada per defecte i limitada a la selecció confirmada. Mostrar les rutes afectades. Sense permís, mantenir l’original i publicar només en una ruta lliure diferent o ometre el conflicte. No reprocessar temporals ni resultats del lot.
 - **Seqüència:** convertir en un temporal privat al mateix sistema de fitxers de destinació. Exigir finalització correcta, validar integritat, durada, format i pistes contra el perfil i la tria, sincronitzar el fitxer i revalidar la identitat de la font sota control exclusiu. Rebutjar fonts canviades, enllaços ambigus, contingut en compartició activa o sense exclusivitat garantida. No aplicar a arbres de disc ni a múltiples edicions.
 - **Publicació:** a la mateixa ruta, substituir atòmicament amb `rename`, sense esborrar abans: una fallada entre esborrat i canvi de nom deixaria la ruta buida. Si canvia l’extensió, publicar sense reemplaçar cap tercer fitxer, sincronitzar el directori i només llavors retirar la font revalidada. Sincronitzar el directori després de cada canvi i registrar l’estat per recuperar interrupcions. Si no es pot garantir la seqüència, conservar l’original i avisar; mai recórrer a esborrar primer.

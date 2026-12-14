@@ -19,7 +19,7 @@
 
 1. Compila `cargo build --locked` i disposa del client construït (`Pipboy-Transfer/dist/public`). Executa `python3 smoke.py target/debug/4xlabs-alchemy ../Pipboy-Transfer/dist/public /ruta/presets.json`. La prova genera una font, obre un port efímer, comprova el pla i l’audició, pausa i reprèn el lot i torna a enviar el resultat sense recodificar. Comprova `OK` i la sortida 0.
 2. Per inspeccionar manualment, només en un entorn temporal, crea `.alchemy-test` a l’arrel de les carpetes descartables. Executa `4xlabs-alchemy web /ruta/descartable /ruta/dist/public 0` i obre la URL impresa. No serveixis el repositori com a client. Només s’accepten rutes de mèdia dins d’aquesta arrel. Un pla obsolet requereix tornar a previsualitzar. Els serveis en viu no formen part d’aquesta prova.
-3. El candidat conserva les còpies de staging i de sortida. No habilita substitució d’originals mentre no s’hagi validat la paritat. No és apte per a la biblioteca real.
+3. Per defecte el candidat conserva les còpies. D016 només s’assaja amb `ALCHEMY_REPLACE=mkv` o `ALCHEMY_REPLACE=mp4` i `smoke.py`. Requereix l’arrel de laboratori declarada exclusiva (`.exclusive-synthetic`), carpeta privada 0700 comuna de staging i sortida, vídeo local, sense importació, lliurament ni qBittorrent. El pla mostra les rutes i la casella, que es desmarca en canviar la selecció. Els bloquejos són cooperatius: no garanteixen exclusivitat davant altres programes. No utilitzis el marcador amb dades reals. Si queda `.alchemy-replacement.json`, atura les proves i revisa la fase, la font i la sortida; no s’elimina res en reprendre automàticament. No hi ha autorització per a producció.
 
 ## Interfície
 

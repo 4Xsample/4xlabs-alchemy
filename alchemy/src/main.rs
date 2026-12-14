@@ -9,6 +9,7 @@ mod probe;
 mod profiles;
 mod providers;
 mod queue;
+mod replace;
 mod reports;
 mod secrets;
 mod storage;

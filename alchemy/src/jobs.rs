@@ -153,6 +153,15 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         .extend(info.as_object().unwrap().clone());
                     if disc.is_object() {
                         item["disc"] = disc;
+                    } else if !import
+                        && !load
+                        && cfg["qbittorrent"]["enabled"] == false
+                        && scope.join(".exclusive-synthetic").is_file()
+                        && root(cfg, "output_base", c, scope)? == dir
+                        && !dir.starts_with(root(cfg, "torrent_base", c, scope)?)
+                    {
+                        job["replacement_target"] = json!(p.with_extension("mp4"));
+                        item["replacement_target"] = job["replacement_target"].clone();
                     }
                     items.push(item);
                 } else if song && convert {
@@ -177,7 +186,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
             .collect::<Vec<_>>()
     };
     Ok((
-        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":services,"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
+        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":services,"video_items":items,"disc_errors":errors,"music_summary":{"enabled":sel["lidarr"]["convertir"]==true,"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
         catalog,
     ))
 }
@@ -235,13 +244,23 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
         } else {
             let order: Vec<usize> =
                 serde_json::from_value(j.get("selected_tracks").cloned().unwrap_or(json!([])))?;
-            verify::publish(q, &src, &out, &order, |temp| {
+            let encode = |temp: &Path| {
                 if video {
                     engine::video_job(q, &src, temp, &j["preset"], &order)
                 } else {
                     engine::music(q, &src, temp)
                 }
-            })?;
+            };
+            if j["overwrite"] == true {
+                ensure!(
+                    scope.join(".exclusive-synthetic").is_file()
+                        && j["replacement_target"] == json!(out)
+                        && path(j)? == src
+                );
+                crate::replace::publish(q, &src, &out, j, &order, encode)?;
+            } else {
+                verify::publish(q, &src, &out, &order, encode)?;
+            }
         }
         src = out;
     }
@@ -276,8 +295,17 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
         state.plan["plan_id"].is_string() && state.plan["plan_id"] == body["plan_id"],
         "Pla caducat: revisa la selecció"
     );
+    let overwrite: Vec<String> =
+        serde_json::from_value(body.get("overwrite_ids").cloned().unwrap_or(json!([])))?;
+    ensure!(
+        overwrite
+            .iter()
+            .all(|id| state.catalog[id]["replacement_target"].is_string()),
+        "Substitució no autoritzada"
+    );
     let mut files = vec![];
     for (id, j) in state.catalog.as_object_mut().unwrap() {
+        j["overwrite"] = json!(overwrite.contains(id));
         if body["excluded_ids"]
             .as_array()
             .is_some_and(|x| x.iter().any(|a| a == id))

@@ -32,6 +32,21 @@ def main(binary, client, presets):
             src.unlink()
             src = src.with_suffix('.iso')
             shutil.copyfile(disc, src)
+        replace = os.environ.get('ALCHEMY_REPLACE')
+        if replace:
+            assert replace in ('mp4','mkv') and not disc
+            (d / '.exclusive-synthetic').touch()
+            src.parent.chmod(0o700)
+            if replace == 'mp4':
+                mp4=src.with_suffix('.mp4')
+                sp.run(['ffmpeg','-v','error','-i',src,'-map','0','-c:v','libx264','-c:a','aac',mp4],check=True)
+                src.unlink()
+                src=mp4
+            paths['tmp_staging']=paths['output_base']
+            target = d / 'output_base/radarr' / src.name
+            target.parent.mkdir(mode=0o700)
+            src.rename(target)
+            src=target
         digest = hashlib.sha256(src.read_bytes()).digest()
         sp.run([binary, "import-presets", presets], env=env, check=True, timeout=10)
         service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
@@ -72,6 +87,8 @@ def main(binary, client, presets):
                 assert 'fixture' not in json.dumps(call('/api/config'))
             assert call("/api/config")["paths"] == paths
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
+            if replace:
+                sel['radarr'].update(importar=False, enviar=False)
             plan = call("/api/plan", {"pipeline_selection": sel})
             item, = plan["video_items"]
             assert item["selected_tracks"] == [2, 1]
@@ -88,6 +105,9 @@ def main(binary, client, presets):
                     except HTTPError as exc:
                         assert 400 <= exc.code < 500
                 body['disc_editions'] = {item['id']: 'Prova'}
+            if replace:
+                assert item['replacement_target']==str(src.with_suffix('.mp4'))
+                body['overwrite_ids']=[item['id']]
             call('/api/pipeline/start', body)
             call("/api/pipeline/pause", {})
             assert call("/api/status")["pipeline"] == "paused"
@@ -103,7 +123,14 @@ def main(binary, client, presets):
             wait()
             assert call("/api/report/latest")["summary"]["successes"] == 1
             out = d / 'plex_destination/radarr' / ('sample - PL00000 - Prova.mp4' if disc else 'sample.mp4')
-            assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest
+            if not replace:
+                assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest
+            if replace:
+                final=src.with_suffix('.mp4')
+                assert final.is_file() and hashlib.sha256(final.read_bytes()).digest()!=digest
+                assert (src==final or not src.exists()) and not list(final.parent.glob('.alchemy*'))
+                print('OK replacement', replace, '→ mp4')
+                return
             if reference:
                 from compare_sdr import compare
                 compare(src, out, presets, reference, env)

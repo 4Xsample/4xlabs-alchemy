@@ -45,7 +45,10 @@ export default function PlanPage() {
   const [dragState, setDragState] = useState<{ itemId: string; fromIdx: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
+  const [overwrite, setOverwrite] = useState(false);
+  useEffect(() => { setOverwrite(false); }, [excludedIds, selectedMap]);
   const loadPlan = async () => {
+    setOverwrite(false);
     setLoading(true);
     setError("");
     try {
@@ -220,6 +223,7 @@ export default function PlanPage() {
         .map(([id]) => id);
       await startPipeline({
         plan_id: plan.plan_id,
+        overwrite_ids: overwrite ? plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => i.id) : [],
         pipeline_selection: plan.selection,
         audio_plan: selectedMap,
         excluded_ids: excludedList,
@@ -258,7 +262,11 @@ export default function PlanPage() {
         <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2 pb-6">
           <div className="bg-[#142414] text-primary px-6 py-7 md:px-8 border-2 border-primary/45 shadow-[0_0_30px_rgba(16,255,16,0.12)] w-full font-mono relative">
             {plan?.plan_id && <div role="status" className="mb-4 border border-primary/40 p-3 text-sm">
-              4Xlabs Alchemy · Proves amb fitxers descartables. Es conserven els originals.
+              4Xlabs Alchemy · Proves amb fitxers descartables. Es conserven els originals per defecte.
+              {plan.video_items.some(i => i.replacement_target && !excludedIds[i.id]) && <div className="my-2 border p-2">
+                <label><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} /> Sobreescriu l’original</label>
+                {plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => <div className="break-all" key={i.id}>{i.path} → {i.replacement_target}</div>)}
+              </div>}
               La paritat amb HandBrake encara no està validada.
             </div>}
             {/* Header */}

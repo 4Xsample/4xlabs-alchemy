@@ -1,0 +1,197 @@
+//! Only for disposable files in a private, explicitly isolated lab directory.
+use crate::{
+    config, probe,
+    queue::{Shared, checkpoint},
+    storage, verify,
+};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    path::Path,
+};
+
+pub fn publish(
+    q: &Shared,
+    src: &Path,
+    dest: &Path,
+    job: &Value,
+    order: &[usize],
+    encode: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let parent = src.parent().context("origen")?;
+    ensure!(
+        parent == dest.parent().context("destí")?
+            && parent.canonicalize()? == parent
+            && parent.metadata()?.mode() & 0o077 == 0,
+        "Cal una carpeta privada 0700"
+    );
+    let lock = fs::File::open(parent)?;
+    fs2::FileExt::try_lock_exclusive(&lock)?;
+    let input = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(src)?;
+    fs2::FileExt::try_lock_exclusive(&input)?;
+    let check = || -> Result<()> {
+        ensure!(
+            input.metadata()?.nlink() == 1
+                && input.metadata()?.is_file()
+                && storage::stamp(src)? == job["fingerprint"]
+                && input.metadata()?.ino() == src.metadata()?.ino(),
+            "Font modificada o compartida"
+        );
+        Ok(())
+    };
+    check()?;
+    ensure!(
+        src == dest || (!dest.try_exists()? && !dest.is_symlink()),
+        "Col·lisió"
+    );
+    let dir = tempfile::Builder::new()
+        .prefix(".alchemy-")
+        .tempdir_in(parent)?;
+    let part = dir.path().join("output");
+    encode(&part)?;
+    checkpoint(q)?;
+    verify::verify(src, &part, order)?;
+    let media = probe::probe(&part)?;
+    let v = probe::video(&media)?;
+    let preset = &job["preset"];
+    ensure!(
+        v["width"].as_u64().context("ample")?
+            <= preset["PictureWidth"].as_u64().context("ample")?
+            && v["height"].as_u64().context("alt")?
+                <= preset["PictureHeight"].as_u64().context("alt")?
+            && v["profile"]
+                .as_str()
+                .context("perfil")?
+                .to_ascii_lowercase()
+                == preset["VideoProfile"]
+            && v["level"].as_u64()
+                == Some(if preset["VideoLevel"] == "4.1" {
+                    41
+                } else {
+                    31
+                })
+            && v["avg_frame_rate"] == "30/1",
+        "Sortida incompatible amb el perfil"
+    );
+    storage::sync(&part)?;
+    let journal = parent.join(".alchemy-replacement.json");
+    let record = |phase: &str| {
+        config::write(
+            &journal,
+            &serde_json::to_vec(
+                &json!({"phase":phase,"source":src,"destination":dest,"fingerprint":job["fingerprint"]}),
+            )?,
+            phase != "prepared",
+        )
+    };
+    checkpoint(q)?;
+    check()?;
+    record("prepared")?;
+    let state = q.lock().unwrap();
+    ensure!(state.status["pipeline"] == "running");
+    check()?;
+    if src == dest {
+        fs::rename(&part, dest)?;
+    } else {
+        fs::hard_link(&part, dest)?;
+        storage::sync(parent)?;
+        record("published")?;
+        #[cfg(test)]
+        ensure!(job["interrupt"] != true, "interrupció simulada");
+        check()?;
+        ensure!(dest.symlink_metadata()?.ino() == part.metadata()?.ino() && !dest.is_symlink());
+        fs::remove_file(src)?;
+    }
+    storage::sync(parent)?;
+    record("done")?;
+    fs::remove_file(journal)?;
+    storage::sync(parent)
+}
+#[test]
+fn failures_preserve_source() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    let src = dir.join("video.mkv");
+    let dest = dir.join("video.mp4");
+    ensure!(
+        probe::tool("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=320x180:r=30:d=1",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=1",
+                "-c:v",
+                "libx264",
+                "-profile:v",
+                "high",
+                "-level:v",
+                "4.1",
+                "-c:a",
+                "aac",
+                "-ac",
+                "2",
+                "-metadata:s:a:0",
+                "language=cat",
+                "-f",
+                "mp4"
+            ])
+            .arg(&src)
+            .status()?
+            .success()
+    );
+    let digest = storage::digest(&src)?;
+    let mut s = crate::queue::Queue::open(dir.join("state"))?;
+    s.status["pipeline"] = json!("running");
+    let q = std::sync::Arc::new(std::sync::Mutex::new(s));
+    let mut j = json!({"fingerprint":storage::stamp(&src)?,"preset":{"PictureWidth":1920,"PictureHeight":1080,"VideoProfile":"high","VideoLevel":"4.1"}});
+    let copy = |p: &Path| -> Result<()> {
+        fs::copy(&src, p)?;
+        Ok(())
+    };
+    assert!(
+        publish(&q, &src, &dest, &j, &[1], |_| Err(
+            std::io::Error::from_raw_os_error(libc::ENOSPC).into()
+        ))
+        .is_err()
+    );
+    assert!(publish(&q, &src, &dest, &j, &[1], |p| Ok(fs::write(p, b"corrupt")?)).is_err());
+    assert!(
+        publish(&q, &src, &dest, &j, &[1], |p| {
+            copy(p)?;
+            q.lock().unwrap().status["pipeline"] = json!("stopping");
+            Ok(())
+        })
+        .is_err()
+    );
+    q.lock().unwrap().status["pipeline"] = json!("running");
+    assert!(
+        publish(&q, &src, &dest, &j, &[1], |p| {
+            copy(p)?;
+            fs::set_permissions(&src, fs::Permissions::from_mode(0o600))?;
+            Ok(())
+        })
+        .is_err()
+    );
+    assert!(!dest.exists());
+    j["fingerprint"] = json!(storage::stamp(&src)?);
+    j["interrupt"] = json!(true);
+    assert!(publish(&q, &src, &dest, &j, &[1], copy).is_err());
+    assert_eq!(storage::digest(&dest)?, digest);
+    assert!(dir.join(".alchemy-replacement.json").exists());
+    assert!(publish(&q, &src, &dest, &j, &[1], copy).is_err());
+    assert_eq!(storage::digest(&src)?, digest);
+    Ok(())
+}

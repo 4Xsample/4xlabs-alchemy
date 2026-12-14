@@ -79,6 +79,7 @@ export interface PlanAudioTrack {
 }
 
 export interface PlanVideoItem {
+  replacement_target?: string;
   fingerprint: string;
   disc?: { id: string; playlist: number; playlists: number[]; duration: number; chapters: number; clips: number; group: string; hdr: boolean };
   id: string;
@@ -321,6 +322,7 @@ export async function fetchExecutionPlan(
 }
 
 export interface StartPipelineOptions {
+  overwrite_ids?: string[];
   plan_id?: string;
   pipeline_selection?: Record<BackendCategory, PipelineSelection>;
   audio_plan?: Record<string, number[]>;

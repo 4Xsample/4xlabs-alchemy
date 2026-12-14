@@ -36,4 +36,5 @@ L’API no és una interfície pública versionada. No té el model d’autentic
 
 - `GET /api/audition?key=…&track=1&start=0`: fragment WAV; `key` és l’`id` del vídeo del pla, `track` comença a 1 i `start` s’expressa en segons.
 - `GET /api/dialogue?key=…&start=0`: llista `times` de marques temporals orientatives; pot ser buida. No s’incorporen subtítols a la sortida.
+- **Només Rust experimental:** si el pla retorna `replacement_target` per a un vídeo local, `POST /api/pipeline/start` pot incloure’n l’identificador a `overwrite_ids` juntament amb `plan_id`. Sense inclusió explícita no se substitueix la font. No s’accepten rutes de destinació enviades pel client. Consulteu les restriccions de [laboratori](../../alchemy/README.md).
 - `POST /api/pipeline/start`: `disc_editions` associa cada identificador escollit a una etiqueta d’edició. Cal aportar també `audio_plan` per a cada muntatge triat. Si no hi ha mapa d’edicions no es processa cap disc. Si l’etiqueta és buida s’utilitza el número de playlist. Un pla obsolet o una selecció invàlida de disc retorna `409`; torna a generar el pla i revisa la selecció.
