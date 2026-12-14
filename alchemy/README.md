@@ -24,3 +24,7 @@
 ## Interfície
 
 E18 queda exclòs per D014: el producte Rust no inclou TUI ni Textual. `doctor`, `paths` i les eines d’importació són ordres de manteniment sense dependència gràfica. No modifiquen l’alfa.
+
+## Paquet de laboratori Arch Linux x86-64
+
+Executa `bash package.sh HEAD /ruta/buida` amb `base-devel`, npm, Node, FFmpeg i Rust. El paquet no està signat ni autoritzat per redistribuir. Extreu-lo amb `bsdtar -xf` en una carpeta buida, sense instal·lar-lo al sistema. Utilitza `usr/bin/4xlabs-alchemy doctor` i `usr/share/4xlabs-alchemy/public` com a client. `usr/share/doc/4xlabs-alchemy/SOURCE_TREE` identifica l’arbre compilat. Les biblioteques i els còdecs del sistema no s’hi inclouen.

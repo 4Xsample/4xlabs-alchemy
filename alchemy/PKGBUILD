@@ -1,0 +1,17 @@
+# Only used inside package.sh on an isolated Git tree.
+pkgname=4xlabs-alchemy
+pkgver=0.1.0.alpha
+pkgrel=1
+pkgdesc="Alchemy: treballador experimental, només per a dades descartables"
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'ffmpeg')
+optdepends=('libbluray: lectura de discs sense xifratge')
+options=('!strip' '!debug')
+package() {
+    install -Dm755 "$startdir/4xlabs-alchemy" "$pkgdir/usr/bin/4xlabs-alchemy"
+    install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" "$startdir/README.md" "$startdir/SOURCE_TREE"
+    install -d "$pkgdir/usr/share/$pkgname"
+    cp -R "$startdir/public" "$pkgdir/usr/share/$pkgname/"
+}
