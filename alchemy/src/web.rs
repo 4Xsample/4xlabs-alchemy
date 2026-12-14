@@ -1,0 +1,205 @@
+use crate::{
+    audio, config, jobs,
+    queue::{Queue, Shared},
+    reports,
+};
+use anyhow::{Context, Result, bail, ensure};
+use axum::{
+    Json, Router,
+    body::{Body, Bytes},
+    extract::{DefaultBodyLimit, Query, State},
+    http::{Request, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+};
+use serde_json::{Value as V, json};
+use std::{
+    collections::HashMap,
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+#[derive(Clone)]
+struct App {
+    q: Shared,
+    scope: PathBuf,
+    guard: Arc<Mutex<()>>,
+}
+async fn origin(req: Request<Body>, next: Next) -> Response {
+    let h = req.headers();
+    let host = h.get("host").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !host.starts_with("127.0.0.1:")
+        || h.get("origin")
+            .is_some_and(|o| o != format!("http://{host}").as_str())
+        || h.get("sec-fetch-site")
+            .is_some_and(|s| s != "same-origin" && s != "none")
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut response = next.run(req).await;
+    response
+        .headers_mut()
+        .insert("x-frame-options", "DENY".parse().unwrap());
+    response
+        .headers_mut()
+        .insert("cache-control", "no-store".parse().unwrap());
+    response
+}
+fn api(
+    app: App,
+    method: &str,
+    url: &str,
+    query: HashMap<String, String>,
+    body: V,
+) -> Result<Response> {
+    let q = &app.q;
+    let dir = config::base("STATE")?.join("reports");
+    let cfg = config::load()?;
+    let result = match (method, url) {
+        ("GET", "/api/status") => q.lock().unwrap().status.clone(),
+        ("GET", "/api/config") => cfg,
+        ("PUT", "/api/config") => {
+            let _l = app.guard.lock().unwrap();
+            let mut state = q.lock().unwrap();
+            ensure!(!state.active());
+            let mut c = config::load()?;
+            config::update(&mut c, &body)?;
+            config::write(&config::file()?, &serde_json::to_vec_pretty(&c)?, true)?;
+            state.plan = V::Null;
+            state.catalog = json!({});
+            json!({"status":"ok"})
+        }
+        ("POST", "/api/plan" | "/api/scan") => {
+            let _l = app.guard.lock().unwrap();
+            ensure!(!q.lock().unwrap().active());
+            let (plan, catalog) =
+                jobs::plan(&config::load()?, &body["pipeline_selection"], &app.scope)?;
+            let mut s = q.lock().unwrap();
+            if url.ends_with("scan") {
+                let files=catalog.as_object().unwrap().values().map(|j|json!({"name":j["name"],"id":j["id"],"path":j["path"],"category":j["category"],"status":"pending"})).collect::<Vec<_>>();
+                json!({"files":files,"count":files.len()})
+            } else {
+                s.plan = plan.clone();
+                s.catalog = catalog;
+                plan
+            }
+        }
+        ("POST", "/api/pipeline/start") => {
+            let _l = app.guard.lock().unwrap();
+            jobs::start(q, config::load()?, app.scope, body)?
+        }
+        ("POST", "/api/pipeline/reorder") => {
+            let mut s = q.lock().unwrap();
+            let order: Vec<String> = serde_json::from_value(body["ordered_ids"].clone())?;
+            let mut a = order.clone();
+            let mut b = s.ordered.clone();
+            a.sort();
+            b.sort();
+            ensure!(s.active() && a == b);
+            s.ordered = order;
+            s.status.clone()
+        }
+        ("POST", path) if path.starts_with("/api/pipeline/") => {
+            let mut s = q.lock().unwrap();
+            s.control(&path[14..])?;
+            s.status.clone()
+        }
+        ("GET", "/api/scan") => {
+            let s = q.lock().unwrap();
+            json!({"files":s.status["files"],"count":s.status["files_count"]})
+        }
+        ("GET", "/api/dialogue" | "/api/audition") => {
+            let id = query.get("key").context("Falta identificador")?;
+            let j = q.lock().unwrap().catalog[id].clone();
+            let p = jobs::path(&j)?;
+            let start = query
+                .get("start")
+                .map(|v| v.parse::<f64>())
+                .transpose()?
+                .unwrap_or(0.);
+            if url.ends_with("audition") {
+                let n = query.get("track").context("Pista")?.parse::<usize>()?;
+                return Ok((
+                    [("content-type", "audio/wav")],
+                    audio::audition(&p, n, start)?,
+                )
+                    .into_response());
+            }
+            audio::dialogue(&p, start)?
+        }
+        ("GET", "/api/report/history") => {
+            json!({"reports":reports::history(&dir,query.get("limit").and_then(|v|v.parse().ok()).unwrap_or(20))?})
+        }
+        ("GET", path) if path.starts_with("/api/report/") => {
+            let mut id = path.trim_start_matches("/api/report/").to_string();
+            if id == "latest" {
+                let h = reports::history(&dir, 1)?;
+                let Some(it) = h.first() else {
+                    return Ok(StatusCode::NOT_FOUND.into_response());
+                };
+                id = it["id"].as_str().unwrap().to_string();
+            }
+            match reports::get(&dir, &id) {
+                Ok(v) => v,
+                Err(_) => return Ok(StatusCode::NOT_FOUND.into_response()),
+            }
+        }
+        ("POST", "/api/qbittorrent/test" | "/api/arr/test") => bail!("Integració no configurada"),
+        _ => return Ok(StatusCode::NOT_FOUND.into_response()),
+    };
+    Ok(Json(result).into_response())
+}
+async fn route(
+    State(app): State<App>,
+    method: axum::http::Method,
+    uri: axum::http::Uri,
+    Query(query): Query<HashMap<String, String>>,
+    bytes: Bytes,
+) -> Response {
+    let Ok(body) = serde_json::from_slice(if bytes.is_empty() { b"{}" } else { &bytes }) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    match tokio::task::spawn_blocking(move || api(app, method.as_str(), uri.path(), query, body))
+        .await
+    {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => (StatusCode::CONFLICT, Json(json!({"detail":e.to_string()}))).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+#[tokio::main]
+pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
+    let scope = scope.canonicalize()?;
+    ensure!(
+        scope.parent().is_some() && scope.join(".alchemy-test").is_file(),
+        "Cal una carpeta descartable amb el marcador .alchemy-test"
+    );
+    let index = client.join("index.html");
+    ensure!(index.is_file());
+    let dir = config::base("STATE")?;
+    config::mkdir(&dir)?;
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("service.lock"))?;
+    fs2::FileExt::try_lock_exclusive(&lock)?;
+    let state = App {
+        scope,
+        q: Arc::new(Mutex::new(Queue::open(dir.join("status.json"))?)),
+        guard: Arc::new(Mutex::new(())),
+    };
+    let router = Router::new()
+        .route("/api/{*path}", axum::routing::any(route))
+        .fallback_service(
+            tower_http::services::ServeDir::new(client)
+                .fallback(tower_http::services::ServeFile::new(index)),
+        )
+        .layer(DefaultBodyLimit::max(1024 * 1024))
+        .layer(middleware::from_fn(origin))
+        .with_state(state);
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+    println!("http://{}", listener.local_addr()?);
+    axum::serve(listener, router).await?;
+    Ok(())
+}

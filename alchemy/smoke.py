@@ -1,0 +1,86 @@
+"""Exercise the Linux worker through HTTP, without the operator's configuration."""
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess as sp
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+
+def main(binary, client, presets):
+    with tempfile.TemporaryDirectory() as temp:
+        d = Path(temp)
+        env = dict(PATH="/usr/bin:/bin", HOME=temp, XDG_STATE_HOME=str(d / "state"),
+                   XDG_CONFIG_HOME=str(d / "config"), XDG_DATA_HOME=str(d / "data"))
+        paths = {k: str(d / k) for k in ("torrent_base", "tmp_staging", "output_base", "plex_destination")}
+        for p in paths.values():
+            Path(p).mkdir()
+        (d / ".alchemy-test").touch()
+        src = d / "torrent_base/radarr/sample.mkv"
+        src.parent.mkdir()
+        sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=6",
+                "-f", "lavfi", "-i", "sine=d=6", "-f", "lavfi", "-i", "sine=f=880:d=6",
+                "-map", "0:v", "-map", "1:a", "-map", "2:a", "-metadata:s:a:0", "language=spa",
+                "-metadata:s:a:1", "language=cat", "-c:v", "ffv1", "-c:a", "ac3", src], check=True, timeout=30)
+        digest = hashlib.sha256(src.read_bytes()).digest()
+        sp.run([binary, "import-presets", presets], env=env, check=True, timeout=10)
+        service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
+        try:
+            base = service.stdout.readline().strip()
+            assert base.startswith("http://127.0.0.1:")
+
+            def call(path, body=None, method=None, origin=base):
+                payload = None if body is None else json.dumps(body).encode()
+                req = Request(base + path, data=payload, method=method,
+                              headers={"Content-Type": "application/json", "Origin": origin})
+                with urlopen(req, timeout=30) as resp:
+                    return json.load(resp) if "json" in resp.headers.get_content_type() else resp.read()
+            assert b"<html" in call("/").lower()
+            try:
+                call("/api/config", {}, "PUT", "https://example.com")
+                raise AssertionError("cross-origin write")
+            except HTTPError as exc:
+                assert exc.code == 403
+            call("/api/config", {"paths": paths}, "PUT")
+            assert call("/api/config")["paths"] == paths
+            sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
+            plan = call("/api/plan", {"pipeline_selection": sel})
+            item, = plan["video_items"]
+            assert item["selected_tracks"] == [2, 1]
+            assert call("/api/audition?key=" + item["id"] + "&track=1&start=0")[:4] == b"RIFF"
+            call("/api/pipeline/start", {"pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}})
+            call("/api/pipeline/pause", {})
+            assert call("/api/status")["pipeline"] == "paused"
+            call("/api/pipeline/resume", {})
+            def wait():
+                for _ in range(500):
+                    state = call("/api/status")
+                    if state["pipeline"] not in ("paused", "running", "stopping"):
+                        assert state["pipeline"] == "completed", state
+                        return
+                    time.sleep(.1)
+                raise TimeoutError
+            wait()
+            assert call("/api/report/latest")["summary"]["successes"] == 1
+            out = d / "plex_destination/radarr/sample.mp4"
+            assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest
+            original = out.read_bytes()
+            out.unlink()
+            sel["radarr"].update(importar=False, convertir=False)
+            plan = call("/api/plan", {"pipeline_selection": sel})
+            call("/api/pipeline/start", {"pipeline_selection": plan["selection"]})
+            wait()
+            assert out.read_bytes() == original
+            assert len(call("/api/report/history")["reports"]) == 2
+            print("OK: loopback, config, origin, plan, WAV, pause/resume, conversion, delivery, retry, history")
+        finally:
+            service.terminate()
+            service.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

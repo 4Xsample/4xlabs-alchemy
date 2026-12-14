@@ -15,7 +15,7 @@ pub fn tool(name: &str) -> Command {
 }
 pub fn capture(command: &mut Command, secs: u64, stderr: bool) -> Result<Vec<u8>> {
     let mut tmp = tempfile::tempfile()?;
-    let mut c = command
+    let c = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

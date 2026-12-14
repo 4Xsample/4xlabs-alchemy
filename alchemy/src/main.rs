@@ -2,12 +2,14 @@ mod audio;
 mod config;
 mod delivery;
 mod engine;
+mod jobs;
 mod probe;
 mod profiles;
 mod queue;
 mod reports;
 mod storage;
 mod verify;
+mod web;
 use anyhow::{Result, bail};
 use std::process::Command;
 fn doctor() -> Result<()> {
@@ -40,6 +42,18 @@ fn doctor() -> Result<()> {
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("doctor") => doctor(),
+        Some("web") => {
+            let mut a = std::env::args().skip(2);
+            let root = a
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("Cal una carpeta de proves"))?;
+            let client = a.next().ok_or_else(|| anyhow::anyhow!("Falta client"))?;
+            web::serve(
+                root.into(),
+                client.into(),
+                a.next().unwrap_or("0".into()).parse()?,
+            )
+        }
         Some("import-presets") => profiles::import(std::path::Path::new(
             &std::env::args()
                 .nth(2)

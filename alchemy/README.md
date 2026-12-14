@@ -14,3 +14,9 @@
 ## Prova de transcodificació
 
 `ALCHEMY_TEST_PRESETS=/ruta/presets.json cargo test --locked profiles_smoke` genera fonts SDR, PQ i HLG sintètiques de dues pistes, aplica els dos perfils i comprova les llengües i la senyalització SDR de la sortida HDR, a més d’una sortida MP3. Sense la variable no fa conversions. No és una prova de paritat visual. El candidat SDR utilitza `bwdif` condicional, `cropdetect` i `fps=30`, que no reprodueixen necessàriament `decomb`, el retall i l’alineació de HandBrake. El DRC del descodificador només s’aplica a AC3/EAC3 en SDR. HDR segueix la branca separada amb limitador. Manteniu-ho en proves amb mitjans descartables.
+
+## Prova local
+
+1. Compila `cargo build --locked` i disposa del client construït (`Pipboy-Transfer/dist/public`). Executa `python3 smoke.py target/debug/4xlabs-alchemy ../Pipboy-Transfer/dist/public /ruta/presets.json`. La prova genera una font, obre un port efímer, comprova el pla i l’audició, pausa i reprèn el lot i torna a enviar el resultat sense recodificar. Comprova `OK` i la sortida 0.
+2. Per inspeccionar manualment, només en un entorn temporal, crea `.alchemy-test` a l’arrel de les carpetes descartables. Executa `4xlabs-alchemy web /ruta/descartable /ruta/dist/public 0` i obre la URL impresa. No serveixis el repositori com a client. Només s’accepten rutes de mèdia dins d’aquesta arrel. Un pla obsolet requereix tornar a previsualitzar. Els serveis en viu no formen part d’aquesta prova.
+3. El candidat conserva les còpies de staging i de sortida. No habilita substitució d’originals mentre no s’hagi validat la paritat. No és apte per a la biblioteca real.

@@ -1,0 +1,317 @@
+use crate::{
+    audio,
+    config::{self, CATS},
+    delivery, engine, probe, profiles,
+    queue::{Shared, checkpoint},
+    reports, storage, verify,
+};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value as V, json};
+use std::{
+    path::{Path, PathBuf},
+    time::Instant,
+};
+pub fn now() -> f64 {
+    chrono::Utc::now().timestamp_millis() as f64 / 1000.
+}
+fn root(cfg: &V, key: &str, c: &str, scope: &Path) -> Result<PathBuf> {
+    let d = storage::root(cfg, key, c)?;
+    ensure!(
+        d.starts_with(scope) && d != scope,
+        "Ruta fora de la carpeta de proves"
+    );
+    Ok(d)
+}
+pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
+    let mut sel = cfg["pipeline_selection"].clone();
+    if !selection.is_null() {
+        config::update(&mut sel, selection)?;
+    }
+    let mut catalog = json!({});
+    let mut items = vec![];
+    let mut music = 0;
+    let mut lossless = 0;
+    let mut errors = vec![];
+    let mut send = 0;
+    let mut imports = 0;
+    for c in CATS {
+        let s = &sel[c];
+        let import = s["importar"] == true;
+        let convert = s["convertir"] == true;
+        let load = s["enviar"] == true;
+        if !import && !convert && !load {
+            continue;
+        }
+        let key = if import {
+            "torrent_base"
+        } else if convert {
+            "tmp_staging"
+        } else {
+            "output_base"
+        };
+        let dir = root(cfg, key, c, scope)?;
+        if !dir.try_exists()? {
+            continue;
+        }
+        let walk = walkdir::WalkDir::new(&dir)
+            .sort_by_file_name()
+            .into_iter()
+            .filter_entry(|e| {
+                !e.file_name().to_string_lossy().starts_with('.')
+                    && !e.file_type().is_symlink()
+                    && e.file_name() != "BDMV"
+            });
+        for entry in walk {
+            let entry = entry?;
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let rel = p.strip_prefix(&dir)?;
+            let ext = p
+                .extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            let song = c == "lidarr";
+            let transcode = matches!(ext.as_str(), "flac" | "wav" | "alac" | "aiff");
+            if song && !transcode && !matches!(ext.as_str(), "mp3" | "aac" | "ogg" | "opus" | "m4a")
+            {
+                continue;
+            }
+            if !song
+                && !matches!(
+                    ext.as_str(),
+                    "mp4" | "m4v" | "mkv" | "mov" | "avi" | "webm" | "ts" | "iso"
+                )
+            {
+                continue;
+            }
+            let id = format!("{c}:{}", rel.to_str().context("Nom no UTF-8")?);
+            let name = p.file_name().unwrap().to_string_lossy();
+            if ext == "iso" {
+                errors.push(format!("{name}: requereix lector de discs"));
+                continue;
+            }
+            let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":storage::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load});
+            if convert && !song {
+                let media = probe::probe(p)?;
+                let v = probe::video(&media)?;
+                probe::hdr(v)?;
+                let mut info = audio::plan(&media, &cfg["audio_priority"], None);
+                info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));
+                let profile = if c == "radarr" {
+                    "preset_movies"
+                } else {
+                    "preset_series"
+                };
+                let doc = profiles::read()?;
+                let preset = profiles::select(
+                    &doc,
+                    cfg["video"][profile].as_str().context("Falta perfil")?,
+                )?;
+                job["preset"] = preset.clone();
+                job["selected_tracks"] = info["selected_tracks"].clone();
+                job["count"] = json!(info["tracks"].as_array().unwrap().len());
+                let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
+                item.as_object_mut()
+                    .unwrap()
+                    .extend(info.as_object().unwrap().clone());
+                items.push(item);
+            } else if song && convert {
+                music += 1;
+                if transcode {
+                    lossless += 1;
+                }
+            }
+            if import && !convert {
+                imports += 1;
+            }
+            if load && !convert && !import {
+                send += 1;
+            }
+            catalog[&id] = job;
+        }
+    }
+    let categories = |field: &str| {
+        CATS.into_iter()
+            .filter(|c| sel[*c][field] == true)
+            .collect::<Vec<_>>()
+    };
+    let off = json!({"enabled":false,"online":false,"count":0,"error":""});
+    Ok((
+        json!({"selection":sel,"audio_priority":cfg["audio_priority"],"services":{"radarr":off,"sonarr":off},"video_items":items,"disc_errors":errors,"music_summary":{"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
+        catalog,
+    ))
+}
+pub fn path(job: &V) -> Result<PathBuf> {
+    let p = PathBuf::from(job["path"].as_str().context("Sense font")?);
+    ensure!(
+        p.canonicalize()? == p && storage::stamp(&p)? == job["fingerprint"],
+        "Font modificada"
+    );
+    Ok(p)
+}
+fn phase(q: &Shared, stage: &str) -> Result<()> {
+    checkpoint(q)?;
+    let mut state = q.lock().unwrap();
+    state.status["phase"] = json!(stage);
+    state.status["current_progress"] = json!(0);
+    state.save()
+}
+fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
+    let c = j["category"].as_str().context("Categoria")?;
+    let mut src = path(j)?;
+    let mut rel = PathBuf::from(j["relative"].as_str().context("Ruta")?);
+    let dest = |key: &str, r: &Path| storage::target(&root(cfg, key, c, scope)?, r);
+    if j["import"] == true {
+        phase(q, "extract")?;
+        let staging = dest("tmp_staging", &rel)?;
+        delivery::deliver(&src, &staging)?;
+        src = staging;
+        increment(q, "extract_done");
+    }
+    if j["convert"] == true {
+        phase(q, "transform")?;
+        let video = j["music"] != true;
+        if video {
+            rel.set_extension("mp4");
+        } else if j["lossless"] == true {
+            rel.set_extension("mp3");
+        }
+        let out = dest("output_base", &rel)?;
+        if !video && j["lossless"] != true {
+            storage::transfer(&src, &out)?;
+        } else {
+            let order: Vec<usize> =
+                serde_json::from_value(j.get("selected_tracks").cloned().unwrap_or(json!([])))?;
+            verify::publish(q, &src, &out, &order, |temp| {
+                if video {
+                    engine::video_job(q, &src, temp, &j["preset"], &order)
+                } else {
+                    engine::music(q, &src, temp)
+                }
+            })?;
+        }
+        src = out;
+    }
+    if j["load"] == true {
+        phase(q, "load")?;
+        let library = dest("plex_destination", &rel)?;
+        delivery::deliver(&src, &library)?;
+        src = library;
+        increment(q, "load_done");
+    }
+    Ok(src)
+}
+fn increment(q: &Shared, k: &str) {
+    let mut state = q.lock().unwrap();
+    state.status[k] = json!(state.status[k].as_u64().unwrap_or(0) + 1);
+}
+pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
+    let mut state = q.lock().unwrap();
+    ensure!(
+        !state.active() && state.plan.is_object(),
+        "Cal revisar el pla"
+    );
+    ensure!(
+        body["pipeline_selection"].is_null()
+            || body["pipeline_selection"] == state.plan["selection"]
+    );
+    ensure!(
+        body["overwrite"] != true,
+        "Substitució bloquejada en proves"
+    );
+    let mut files = vec![];
+    for (id, j) in state.catalog.as_object_mut().unwrap() {
+        if body["excluded_ids"]
+            .as_array()
+            .is_some_and(|x| x.iter().any(|a| a == id))
+        {
+            continue;
+        }
+        path(j)?;
+        if let Some(n) = j["count"].as_u64() {
+            let tracks = body["audio_plan"].get(id).unwrap_or(&j["selected_tracks"]);
+            let order: Vec<u64> = serde_json::from_value(tracks.clone())?;
+            ensure!(
+                !order.is_empty()
+                    && order.iter().all(|i| *i > 0 && *i <= n)
+                    && order.iter().collect::<std::collections::HashSet<_>>().len() == order.len()
+            );
+            j["selected_tracks"] = json!(order);
+        }
+        files.push(json!({"id":id,"name":j["name"],"category":j["category"],"status":"pending","progress":0}));
+    }
+    ensure!(!files.is_empty(), "Pla buit");
+    state.ordered = files
+        .iter()
+        .map(|f| f["id"].as_str().unwrap().to_owned())
+        .collect();
+    let count = |field: &str| {
+        state
+            .ordered
+            .iter()
+            .filter(|id| state.catalog[*id][field] == true)
+            .count()
+    };
+    state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":count("import"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
+    state.save()?;
+    let status = state.status.clone();
+    drop(state);
+    let q = q.clone();
+    std::thread::spawn(move || {
+        let mut rows = vec![];
+        loop {
+            let j = {
+                let mut s = q.lock().unwrap();
+                if s.ordered.is_empty() || s.status["pipeline"] == "stopping" {
+                    break;
+                }
+                let id = s.ordered.remove(0);
+                let job = s.catalog[&id].clone();
+                s.status["current_file"] = job["name"].clone();
+                job
+            };
+            let before = Instant::now();
+            let out = process(&q, &cfg, &scope, &j);
+            let mut s = q.lock().unwrap();
+            let key = if out.is_ok() { "ok" } else { "fail" };
+            s.status["results"][key] = json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
+            let err = out.as_ref().err().map(|e| e.to_string());
+            if err.is_some() {
+                s.status["last_error"] = json!(err);
+            }
+            for f in s.status["files"].as_array_mut().unwrap() {
+                if f["id"] == j["id"] {
+                    f["status"] = json!(if out.is_ok() { "done" } else { "error" });
+                    if out.is_ok() {
+                        f["progress"] = json!(100);
+                    }
+                }
+            }
+            rows.push(json!({"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":j["path"].as_str().and_then(|p|std::fs::metadata(p).ok()).map(|m|m.len()),"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+        }
+        let mut s = q.lock().unwrap();
+        s.status["pipeline"] = json!(if s.status["pipeline"] == "stopping" {
+            "stopped"
+        } else if s.status["results"]["fail"] != 0 {
+            "error"
+        } else {
+            "completed"
+        });
+        s.status["finished_at"] = json!(now());
+        s.status["phase"] = V::Null;
+        s.plan = V::Null;
+        if config::base("STATE")
+            .and_then(|d| reports::save(&d.join("reports"), &s.status, &rows))
+            .is_err()
+        {
+            s.status["last_error"] = json!("No s’ha pogut desar l’informe");
+        }
+        if s.save().is_err() {
+            s.status["last_error"] = json!("No s’ha pogut desar l’estat");
+        }
+    });
+    Ok(status)
+}
