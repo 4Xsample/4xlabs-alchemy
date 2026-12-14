@@ -10,7 +10,7 @@ def probe(path):
     return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',path], timeout=15))
 
 
-def compare(src, out, presets, name, env):
+def compare(src, out, presets, name, env, mono_vo=False):
     with tempfile.TemporaryDirectory() as tmp:
         hb = Path(tmp)/'reference.mp4'
         sp.run(['HandBrakeCLI','--preset-import-file',presets,'-Z',name,'-i',src,'-o',hb,
@@ -25,7 +25,7 @@ def compare(src, out, presets, name, env):
                 import array
                 import math
                 print(path.name,stream['codec_name'],stream['channels'],'channels')
-                assert stream['codec_name']=='aac' and stream['channels']==(1 if path==hb else 2)
+                assert stream['codec_name']=='aac' and stream['channels']==(1 if path==hb or (mono_vo and idx==1) else 2)
                 raw = sp.check_output(['ffmpeg','-v','error','-i',path,'-map',f'0:a:{idx}','-ss','1','-t','3','-ac','1','-ar','48000','-f','s16le','-'],timeout=20)
                 pcm = array.array('h',raw)
                 crossings = sum(a<0<=b for a,b in zip(pcm,pcm[1:]))

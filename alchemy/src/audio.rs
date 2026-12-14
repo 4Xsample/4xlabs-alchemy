@@ -87,7 +87,20 @@ pub fn plan(v: &V, priority: &V, metadata: Option<&str>) -> V {
         chosen.push(r["hb_index"].clone());
         warnings.push("Revisa la pista de reserva");
     }
-    json!({"tracks":rows,"vo_lang":vo,"vo_name":vo,"vo_source":if metadata.is_some(){Some("metadata")}else{vo.map(|_|"container")},"selected_tracks":chosen,"warnings":warnings})
+    let originals: Vec<_> = rows
+        .iter()
+        .filter(|r| r["is_vo"] == true && r["is_commentary"] == false)
+        .collect();
+    let mono = if !originals.is_empty() && originals.iter().all(|r| r["channels"] == 1) {
+        warnings.push("VO només disponible en mono: es conserva en AAC mono");
+        originals
+            .iter()
+            .map(|r| r["hb_index"].clone())
+            .collect::<Vec<_>>()
+    } else {
+        vec![]
+    };
+    json!({"mono_vo":mono,"tracks":rows,"vo_lang":vo,"vo_name":vo,"vo_source":if metadata.is_some(){Some("metadata")}else{vo.map(|_|"container")},"selected_tracks":chosen,"warnings":warnings})
 }
 pub fn audition(src: &Path, track: usize, start: f64) -> Result<Vec<u8>> {
     ensure!((1..=255).contains(&track) && (0.0..=86400.).contains(&start));
@@ -158,6 +171,19 @@ pub fn dialogue(src: &Path, start: f64) -> Result<V> {
         .take(100)
         .collect();
     Ok(json!({"times":times}))
+}
+#[test]
+fn mono_vo_only() {
+    let mut v = json!({"streams":[{"codec_type":"audio","channels":1,"tags":{"language":"cat"}},{"codec_type":"audio","channels":1,"tags":{"language":"jpn"}},{"codec_type":"audio","channels":2,"tags":{"language":"jpn","title":"commentary"}}]});
+    let pr = json!(["cat", "vo"]);
+    assert_eq!(plan(&v, &pr, None)["mono_vo"], json!([]));
+    let selected = plan(&v, &pr, Some("jpn"));
+    assert_eq!(selected["mono_vo"], json!([2]));
+    assert_eq!(selected["selected_tracks"], json!([1, 2]));
+    v["streams"][2]["tags"]["title"] = json!("Original");
+    let stereo = plan(&v, &pr, None);
+    assert_eq!(stereo["mono_vo"], json!([]));
+    assert_eq!(stereo["selected_tracks"], json!([1, 3]));
 }
 #[test]
 fn language_evidence() {

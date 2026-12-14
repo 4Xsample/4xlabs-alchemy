@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use std::{fs, path::Path};
-pub fn verify(src: &Path, out: &Path, order: &[usize]) -> Result<()> {
+pub fn verify(src: &Path, out: &Path, order: &[usize], mono: &[usize]) -> Result<()> {
     let before = probe(src)?;
     let after = probe(out)?;
     let a = duration(&before)?;
@@ -37,7 +37,13 @@ pub fn verify(src: &Path, out: &Path, order: &[usize]) -> Result<()> {
             let source = original
                 .get(idx.checked_sub(1).context("índex zero")?)
                 .context("pista inexistent")?;
-            ensure!(s["codec_name"] == "aac" && s["channels"] == 2);
+            let expected = if mono.contains(idx) {
+                ensure!(source["channels"] == 1);
+                1
+            } else {
+                2
+            };
+            ensure!(s["codec_name"] == "aac" && s["channels"] == expected);
             ensure!(
                 source["tags"]["language"].as_str().unwrap_or("und")
                     == s["tags"]["language"].as_str().unwrap_or("und"),
@@ -69,6 +75,7 @@ pub fn publish(
     src: &Path,
     dest: &Path,
     order: &[usize],
+    mono: &[usize],
     convert: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<()> {
     let initial = stamp(src)?;
@@ -84,7 +91,7 @@ pub fn publish(
     let part = temp.path().join("output");
     convert(&part)?;
     checkpoint(q)?;
-    verify(src, &part, order)?;
+    verify(src, &part, order, mono)?;
     sync(&part)?;
     checkpoint(q)?;
     ensure!(initial == stamp(src)?, "La font ha canviat");
@@ -106,9 +113,11 @@ fn bad_output_is_not_published() -> Result<()> {
     let mut s = crate::queue::Queue::open(t.path().join("state"))?;
     s.status["pipeline"] = serde_json::json!("running");
     let q = std::sync::Arc::new(std::sync::Mutex::new(s));
-    assert!(publish(&q, &src, &dest, &[], |p| Ok(fs::write(p, b"invalid")?)).is_err());
+    assert!(publish(&q, &src, &dest, &[], &[], |p| Ok(fs::write(p, b"invalid")?)).is_err());
     assert!(src.exists() && !dest.exists());
-    publish(&q, &src, &dest, &[], |p| crate::engine::music(&q, &src, p))?;
+    publish(&q, &src, &dest, &[], &[], |p| {
+        crate::engine::music(&q, &src, p)
+    })?;
     assert!(src.exists() && dest.exists());
     Ok(())
 }

@@ -139,7 +139,7 @@ def main(binary, client, presets, hdr_case=None):
                 hdr_case.compare(src,out,presets)
             if reference:
                 from compare_sdr import compare
-                compare(src, out, presets, reference, env)
+                compare(src, out, presets, reference, env, mono_vo=bool(server))
             original = out.read_bytes()
             out.unlink()
             sel["radarr"].update(importar=False, convertir=False)

@@ -62,7 +62,14 @@ fn crop(input: &Path, w: u64, h: u64, seconds: f64) -> Result<(u64, u64, u64, u6
     let (x, y, r, b) = bounds;
     Ok((r - x, b - y, x, y))
 }
-pub fn video_job(q: &Shared, src: &Path, out: &Path, p: &V, order: &[usize]) -> Result<()> {
+pub fn video_job(
+    q: &Shared,
+    src: &Path,
+    out: &Path,
+    p: &V,
+    order: &[usize],
+    mono: &[usize],
+) -> Result<()> {
     profiles::validate(p)?;
     let v = probe(src)?;
     let s = video(&v)?;
@@ -179,18 +186,28 @@ pub fn video_job(q: &Shared, src: &Path, out: &Path, p: &V, order: &[usize]) -> 
     } else {
         ""
     };
+    for (pos, i) in order.iter().enumerate() {
+        let (layout, channels) = if mono.contains(i) {
+            ensure!(tracks[*i - 1]["channels"] == 1);
+            ("mono", "1")
+        } else {
+            ("stereo", "2")
+        };
+        cmd.args([
+            &format!("-filter:a:{pos}"),
+            &format!(
+                "aformat=channel_layouts={layout},volume={}dB{limiter}",
+                a["AudioTrackGainSlider"]
+            ),
+            &format!("-ac:a:{pos}"),
+            channels,
+        ]);
+    }
     cmd.args([
-        "-af",
-        &format!(
-            "aformat=channel_layouts=stereo,volume={}dB{limiter}",
-            a["AudioTrackGainSlider"]
-        ),
         "-c:a",
         "aac",
         "-b:a",
         &format!("{}k", a["AudioBitrate"]),
-        "-ac",
-        "2",
         "-f",
         "mp4",
     ])
@@ -280,8 +297,15 @@ fn profiles_smoke() -> Result<()> {
         assert_eq!(video(&probe(&input)?)?["color_transfer"], transfer);
         for name in ["4Xmovie", "4Xseries"] {
             let out = dir.path().join(format!("{transfer}{name}.mp4"));
-            video_job(&q, &input, &out, profiles::select(&doc, name)?, &[2, 1])?;
-            crate::verify::verify(&input, &out, &[2, 1])?;
+            video_job(
+                &q,
+                &input,
+                &out,
+                profiles::select(&doc, name)?,
+                &[2, 1],
+                &[1],
+            )?;
+            crate::verify::verify(&input, &out, &[2, 1], &[1])?;
             let probe = probe(&out)?;
             assert_eq!(
                 tracks(&probe, "audio")

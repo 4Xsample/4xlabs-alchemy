@@ -55,7 +55,9 @@ pub fn publish(
     let part = dir.path().join("output");
     encode(&part)?;
     checkpoint(q)?;
-    verify::verify(src, &part, order)?;
+    let mono: Vec<usize> =
+        serde_json::from_value(job.get("mono_vo").cloned().unwrap_or(json!([])))?;
+    verify::verify(src, &part, order, &mono)?;
     let media = probe::probe(&part)?;
     let v = probe::video(&media)?;
     let preset = &job["preset"];

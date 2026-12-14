@@ -148,6 +148,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         cfg["video"][profile].as_str().context("Falta perfil")?,
                     )?;
                     job["preset"] = preset.clone();
+                    job["mono_vo"] = info["mono_vo"].clone();
                     job["selected_tracks"] = info["selected_tracks"].clone();
                     job["count"] = json!(info["tracks"].as_array().unwrap().len());
                     let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
@@ -247,9 +248,11 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
         } else {
             let order: Vec<usize> =
                 serde_json::from_value(j.get("selected_tracks").cloned().unwrap_or(json!([])))?;
+            let mono: Vec<usize> =
+                serde_json::from_value(j.get("mono_vo").cloned().unwrap_or(json!([])))?;
             let encode = |temp: &Path| {
                 if video {
-                    engine::video_job(q, &src, temp, &j["preset"], &order)
+                    engine::video_job(q, &src, temp, &j["preset"], &order, &mono)
                 } else {
                     engine::music(q, &src, temp)
                 }
@@ -262,7 +265,7 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
                 );
                 crate::replace::publish(q, &src, &out, j, &order, encode)?;
             } else {
-                verify::publish(q, &src, &out, &order, encode)?;
+                verify::publish(q, &src, &out, &order, &mono, encode)?;
             }
         }
         src = out;

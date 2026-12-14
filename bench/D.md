@@ -41,13 +41,17 @@ Des de l’arrel, amb l’entorn de proves Python de referència: `python alchem
 
 Sobre la mostra D3, en ambdós perfils, les pistes descodificades corresponen als tons esperats (cat 880 Hz, spa 440 Hz, desviació inferior a 1 Hz), inici a 0. HandBrake conserva l’AC3 mono com a AAC mono malgrat `--mixdown stereo`; el candidat força AAC estèreo. Durada d’àudio 6,013991 contra 6,000000 s. RMS després de reduir a mono a 48 kHz entre els segons 1 i 4: −17,275/−17,276 contra −20,285 dBFS. Això no mesura sonoritat percebuda ni equivalència del DRC. No compensar el guany globalment. Falta comparar veu, mescles multicanal i sincronització amb marques temporals. VO: proves de metadades explícites, font desconeguda i parser simulat a `alchemy/`.
 
+### Actualització D017
+
+La VO confirmada només disponible en mono conserva un canal AAC. La decisió es pren per pista de la font i es verifica en l’ordre final, també amb reordenació manual. No es confonen comentaris estèreo amb alternatives de la VO i no es dedueix la llengua original dels canals. La resta de pistes segueixen el perfil. La prova `ALCHEMY_MOCK=1 ALCHEMY_COMPARE=4Xseries` de `smoke.py` comprova l’excepció amb la VO identificada pel simulador.
+
 ## D6 · Disc positiu
 
 `python3 bench/disc_fixture.py /ruta/nova /ruta/tsmuxer` (tsMuxer `c6b1186`, només per a proves). ISO i carpeta BDMV sense xifrar: 181,042 s, playlist 0, vídeo 4113, AC3 spa 4352 i cat 4353. Lectura amb libbluray, remux per PID i descodificació sencera superats en tots dos formats. Avís de libbluray al primer paquet (SPN 0); la mostra curta de 6 s es pot catalogar però FFmpeg no hi troba cap playlist utilitzable. FFprobe no ha indicat les llengües al transport: cal conservar-les des de la playlist. No acredita discs comercials ni variants complexes.
 
 ## D8 · Dictamen de migració
 
-C2 continua com a motor experimental. **No substituir l’alfa**: els resultats de D3 i D5 no són equivalents. Recomanació: recuperar les regles de color de la referència amb mostres SD/HD i conservar el mono quan l’entrada és mono en lloc de duplicar-lo. Aquesta excepció al perfil estèreo requereix decisió. Mantenir l’ordre explícit, el guany dels presets i la verificació estricta mentrestant. No activar la substitució D016 sobre dades reals. Les proves de disc, control i HDR no substitueixen una revisió de reproducció directa i qualitat per l’operador.
+C2 continua com a motor experimental. **No substituir l’alfa**: els resultats de D3 i D5 no són equivalents. D017 resol la política de VO només disponible en mono; no canvia globalment els doblatges. Mantenir l’ordre explícit, el guany dels presets i la verificació estricta. No activar la substitució D016 sobre dades reals. Les proves de disc, control i HDR no substitueixen una revisió de reproducció directa i qualitat per l’operador.
 
 ## D7 · Control del procés extern
 
