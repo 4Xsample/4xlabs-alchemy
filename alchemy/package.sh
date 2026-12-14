@@ -21,6 +21,7 @@ cp "$target/release/4xlabs-alchemy" pkg/
 cp -r Pipboy-Transfer/dist/public pkg/
 cp LICENSE alchemy/README.md pkg/
 python3 alchemy/notices.py Pipboy-Transfer pkg/THIRD-PARTY.txt
+rm pkg/public/client-licenses.json
 printf '%s\n' "$rev" > pkg/SOURCE_TREE
 cp alchemy/PKGBUILD pkg/
 cd pkg

@@ -39,6 +39,7 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    license: { fileName: "client-licenses.json" },
   },
   server: {
     host: "0.0.0.0",

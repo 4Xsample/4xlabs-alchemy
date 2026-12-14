@@ -1,0 +1,8 @@
+{
+  "url": "https://raw.githubusercontent.com/molefrog/wouter/e8726aa807a600688709059a524d3461291e30da/LICENSE",
+  "sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+  "identifier": "Unlicense",
+  "packages": [
+    "wouter@3.9.0"
+  ]
+}
