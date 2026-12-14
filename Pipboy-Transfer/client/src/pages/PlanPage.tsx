@@ -207,11 +207,8 @@ export default function PlanPage() {
     if (!plan) return false;
     if (activeVideoCount > 0) return true;
     if (plan.music_summary.enabled && plan.music_summary.total_tracks > 0) return true;
-    if (plan.transfer_summary.import_only_files > 0 || plan.transfer_summary.send_ready_files > 0) return true;
-    return (
-      plan.transfer_summary.import_categories.length > 0 ||
-      plan.transfer_summary.send_categories.length > 0
-    );
+    // Selected categories alone do not constitute work (e.g. an omitted disc).
+    return plan.transfer_summary.import_only_files > 0 || plan.transfer_summary.send_ready_files > 0;
   }, [plan, activeVideoCount]);
 
   const handleConfirmStart = async () => {

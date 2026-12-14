@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 
-def exercise(base, root, env, call, mixed=False):
+def exercise(base, root, env, call, mixed=False, disc=False):
     assert base.startswith('http://127.0.0.1:')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
@@ -64,10 +64,48 @@ def exercise(base, root, env, call, mixed=False):
             click('MUSICA')
             wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===9')
         click('Next')
-        wait('location.pathname==="/plan" && document.body.innerText.toLowerCase().includes("sample.mkv")')
+        source = 'sample.iso' if disc else 'sample.mkv'
+        wait(f'location.pathname==="/plan" && document.body.innerText.toLowerCase().includes("{source}")')
+        if disc:
+            checkbox = 'section label input[type=checkbox]'
+            label = 'input[aria-label="Edició 0"]'
+            wait('document.body.innerText.toLowerCase().includes("sense selecció")')
+            no_work = '[...document.querySelectorAll("button")].some(b=>b.disabled && b.innerText.toLowerCase().includes("initialize operation"))'
+            wait(no_work)
+            click('BLU-RAY')
+            click('Mostra títols')
+            wait('document.body.innerText.includes("00000")')
+            assert not js(f'document.querySelector({json.dumps(checkbox)}).checked')
+            click(selector=checkbox)
+            click('Omet disc')
+            wait(no_work)
+            wait(f'!document.querySelector({json.dumps(label)})')
+            click(selector=checkbox)
+            ref = wait(f'document.querySelector({json.dumps(label)})')
+            wd('/element/'+next(iter(ref.values()))+'/value', {'text':'Prova'})
+            wait('Object.keys(localStorage).some(k=>k.startsWith("tm:plan:") && JSON.parse(localStorage[k]).label==="Prova")')
+            wd('/refresh', {})
+            wait('document.body.innerText.toLowerCase().includes("1 en cua")')
+            click('BLU-RAY')
+            wait(f'document.querySelector({json.dumps(label)})?.value==="Prova"')
+            assert call('/api/status')['pipeline']=='idle'
+            # Same path, different inode: no old choice may survive this refresh.
+            iso = root / 'torrent_base/radarr/sample.iso'
+            copy = iso.with_suffix('.copy')
+            shutil.copyfile(iso, copy)
+            copy.replace(iso)
+            wd('/refresh', {})
+            wait('document.body.innerText.toLowerCase().includes("sense selecció")')
+            wait(no_work)
+            click('BLU-RAY')
+            click('Mostra títols')
+            click(selector=checkbox)
+            ref = wait(f'document.querySelector({json.dumps(label)})')
+            assert js(f'document.querySelector({json.dumps(label)}).value') == ''
+            wd('/element/'+next(iter(ref.values()))+'/value', {'text':'Prova'})
         if mixed:
             wait('document.body.innerText.toLowerCase().includes("s01e01.mkv") && document.body.innerText.toLowerCase().includes("2 pistes (1 lossless)")')
-        click(selector='button[title^="Veure i editar"]:has(+ div span[title="sample.mkv"])')
+        click(selector=f'button[title^="Veure i editar"]:has(+ div span[title="{source}"])')
         for n in (2,1):
             click(selector=f'button[aria-label^="Escolta pista {n} "]')
             wait(f'document.querySelectorAll("button[aria-pressed=true]").length===2 && [...document.querySelectorAll("audio")].some(a=>a.src.includes("track={n}") && !a.paused && a.currentTime>0)')
@@ -76,9 +114,10 @@ def exercise(base, root, env, call, mixed=False):
         wait('document.body.innerText.toLowerCase().includes("resume")')
         assert call('/api/status')['pipeline']=='paused'
         click('Resume')
-        wait('document.body.innerText.toLowerCase().includes("pipeline completed")',60)
+        wait('document.body.innerText.toLowerCase().includes("pipeline completed")',240 if disc else 60)
         click('Generate Receipt')
-        wait('location.pathname==="/report" && document.body.innerText.toLowerCase().includes("sample.mkv")')
+        reported = 'sample - pl00000 - prova.mp4' if disc else source
+        wait(f'location.pathname==="/report" && document.body.innerText.toLowerCase().includes("{reported}")')
         count = 4 if mixed else 1
         click(f'{count} OK / 0 ERR')
         assert call('/api/report/latest')['summary']['successes']==count

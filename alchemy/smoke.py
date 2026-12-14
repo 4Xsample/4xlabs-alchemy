@@ -97,16 +97,25 @@ def main(binary, client, presets, video_case=None):
                 assert 'fixture' not in json.dumps(call('/api/config'))
             assert call("/api/config")["paths"] == paths
             if os.environ.get('ALCHEMY_CLICKS') == '1':
-                assert not any((disc, replace, server, reference, video_case))
+                assert not any((replace, server, reference, video_case, real))
                 from browser_flow import exercise
                 mixed_batch = os.environ.get('ALCHEMY_MIXED') == '1'
                 if mixed_batch:
                     import mixed
                     originals = mixed.generate(d)
-                exercise(base, d, env, call, mixed_batch)
+                assert not (mixed_batch and disc)
+                exercise(base, d, env, call, mixed_batch, bool(disc))
                 if mixed_batch:
                     mixed.check(d, originals, call('/api/report/latest'))
-                assert (d / 'plex_destination/radarr/sample.mp4').is_file()
+                filename = 'sample - PL00000 - Prova.mp4' if disc else 'sample.mp4'
+                delivered = d / 'plex_destination/radarr' / filename
+                assert delivered.is_file()
+                if disc:
+                    info = json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format',
+                                                      '-of','json',delivered], timeout=15))
+                    assert 180 < float(info['format']['duration']) < 182
+                    assert [a['tags']['language'] for a in info['streams'] if a['codec_type']=='audio']==['cat','spa']
+                    print('OK Blu-ray: omitted, selected, named, restored idle, converted, cat/spa')
                 assert hashlib.sha256(src.read_bytes()).digest() == digest
                 return
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
