@@ -90,6 +90,13 @@ def main(binary, client, presets, video_case=None):
                 assert call('/api/qbittorrent/test', {})['success']
                 assert 'fixture' not in json.dumps(call('/api/config'))
             assert call("/api/config")["paths"] == paths
+            if os.environ.get('ALCHEMY_CLICKS') == '1':
+                assert not any((disc, replace, server, reference, video_case))
+                from browser_flow import exercise
+                exercise(base, d, env, call)
+                assert (d / 'plex_destination/radarr/sample.mp4').is_file()
+                assert hashlib.sha256(src.read_bytes()).digest() == digest
+                return
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
             if replace:
                 sel['radarr'].update(importar=False, enviar=False)

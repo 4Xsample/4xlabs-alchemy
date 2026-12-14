@@ -21,6 +21,10 @@
 2. Per inspeccionar manualment, només en un entorn temporal, crea `.alchemy-test` a l’arrel de les carpetes descartables. Executa `4xlabs-alchemy web /ruta/descartable /ruta/dist/public 0` i obre la URL impresa. No serveixis el repositori com a client. Només s’accepten rutes de mèdia dins d’aquesta arrel. Un pla obsolet requereix tornar a previsualitzar. Els serveis en viu no formen part d’aquesta prova.
 3. Per defecte el candidat conserva les còpies. D016 només s’assaja amb `ALCHEMY_REPLACE=mkv` o `ALCHEMY_REPLACE=mp4` i `smoke.py`. Requereix l’arrel de laboratori declarada exclusiva (`.exclusive-synthetic`), carpeta privada 0700 comuna de staging i sortida, vídeo local, sense importació, lliurament ni qBittorrent. El pla mostra les rutes i la casella, que es desmarca en canviar la selecció. Els bloquejos són cooperatius: no garanteixen exclusivitat davant altres programes. No utilitzis el marcador amb dades reals. Si queda `.alchemy-replacement.json`, atura les proves i revisa la fase, la font i la sortida; no s’elimina res en reprendre automàticament. No hi ha autorització per a producció.
 
+## Prova interactiva
+
+Amb Chromium i ChromeDriver compatibles, executa `ALCHEMY_CLICKS=1 python3 smoke.py /ruta/binari /ruta/client /ruta/presets.json`. No combinis aquesta variable amb els altres modes de prova. WebDriver utilitza un perfil temporal, àudio silenciat i loopback. Només s’inicialitzen per API les rutes de prova. Selecció, revisió de pistes, reproducció, inici, pausa, represa i consulta de l’informe es fan des del client. El navegador comprova que avança el temps dels fragments, no la qualitat percebuda.
+
 ## Interfície
 
 E18 queda exclòs per D014: el producte Rust no inclou TUI ni Textual. `doctor`, `paths` i les eines d’importació són ordres de manteniment sense dependència gràfica. No modifiquen l’alfa.
