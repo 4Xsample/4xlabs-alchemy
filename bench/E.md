@@ -1,25 +1,27 @@
 # E24–E25 · Avaluació del candidat intern
 
-**Decisió tècnica: no publicar ni migrar.** L’arbre `be5a41bce63f13c5c9bb632c0148e5132af4abdf` (`af41e1f`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lar-lo a l’amfitrió. És una prova del candidat, no una acceptació de la beta.
+**Decisió tècnica: no publicar ni migrar.** L’arbre `2c8abbeb7d9fe37df38b8cf2d58481d32177ee87` (`6d5ce51`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lar-lo a l’amfitrió. És una prova del candidat, no una acceptació de la beta.
 
 ## Repetició
 
 Des de l’arrel d’un clon de laboratori, amb les eines de [compilació](../alchemy/README.md), Chromium i ChromeDriver compatibles, HandBrakeCLI, un paquet anterior extret en una carpeta independent, els dos presets JSON 72 i la ISO sintètica de [D6](D.md):
 
 ```sh
-bash alchemy/check-candidate.sh /ruta/anterior /ruta/presets.json /ruta/disc.iso af41e1f
+bash alchemy/check-candidate.sh /ruta/anterior /ruta/presets.json /ruta/disc.iso 6d5ce51
 ```
 
 Cal veure `OK candidate tree` amb l’arbre anterior. Es destrueix la còpia temporal; no hi ha instal·lació ni reinici. El codi de proves s’executa des del clon. No usar dades de treball.
 
-En un contenidor Arch net, executar separadament `bash alchemy/check-arch.sh /ruta/paquet.pkg.tar.zst af41e1f` amb el paquet generat per `bash alchemy/package.sh af41e1f /ruta/buida`.
+En un contenidor Arch net, executar separadament `bash alchemy/check-arch.sh /ruta/paquet.pkg.tar.zst 6d5ce51` amb el paquet generat per `bash alchemy/package.sh 6d5ce51 /ruta/buida`.
 
 ## Evidència
+
+- `0.1.0.alpha-3` (`6d5ce51`): en un contenidor nou, pacman amb signatura obligatòria rebutja tres casos (sense signatura, signant no acreditat i paquet alterat). Accepta la còpia signada amb la clau efímera després d’acreditar-la, 19 entrades sense alteracions, doctor i web correctes, desinstal·lació completa del paquet. Cap clau de publicació creada. En comparar amb `f936312`, la ruta personal al conjunt de fitxers descomprimits passa de 354 aparicions a zero. `.BUILDINFO` conserva l’inventari de compilació; no publicar el de l’amfitrió. La prova no certifica una compilació reproduïble ni el contingut de tercers.
 
 - Arch base exclou `usr/share/doc/*` amb `NoExtract`: el paquet anterior perdia el marcador. Amb `0.1.0.alpha-2`, `pacman -U` ha resolt les dependències (FFmpeg `2:9.1-2`), `pacman -Qkk` ha comprovat 19 entrades sense alteracions, i `libbluray.so.4` s’ha resolt. Doctor, XDG, client web i API en repòs verificats amb UID 1000, seguits de `pacman -R` sense restes del paquet ni pèrdua del marcador de l’usuari. Retorn comprovat des de `2d4559b` al nou format i enrere. No és una arrencada de sistema ni una prova amb serveis de producció.
 
 - [D3 i D017](D.md): banc independent amb 24/24 coincidències d’etiquetes SDR i 96/96 fotogrames HDR idèntics a la referència. Al paquet, el segon proveïdor identifica la VO mono: −17,275 dBFS en lloc de −20,285 dBFS en la prova de to; HandBrake dona −17,276 dBFS. La pista doblada conserva el perfil estèreo.
-- 22 proves Rust superades amb els presets, inclosa la descodificació SDR, PQ i HLG. Prova separada de les còpies Python: 201 a `a8eea32`, 209 a `3610af2`, paritat dels informes de referència Python. No són 209 proves del motor Rust.
+- 23 proves Rust superades amb els presets, inclosa la descodificació SDR, PQ i HLG. Prova separada de les còpies Python: 201 a `a8eea32`, 209 a `3610af2`, paritat dels informes de referència Python. No són 209 proves del motor Rust.
 - `npm ci`, comprovació de tipus, build i càrrega del client en Chromium sense perfil de l’operador. WebDriver amb clics reals: selecció de pel·lícules, pla, reproducció de dues pistes amb progrés temporal i doble indicador actiu, inici, pausa, represa, lliurament, informe i historial. Rebuig d’escriptura aliena, audició, pausa, represa, verificació, lliurament i reintent sense recodificar. Servei local independent, segon proveïdor simulat i recategorització única després del lliurament. ISO sense selecció i etiqueta insegura rebutjades; selecció explícita, remux i transcodificació correctes.
 - Lot mixt des de Chromium: pel·lícula i episodi amb perfils diferents, MP3 intacte i FLAC→MP3. AC3 5.1→AAC estèreo: 0 ms de desviació mesurada en dos impulsos del canal central respecte als flaixos (resolució de 10 ms i un fotograma). No demostra sincronització labial ni qualitat de diàleg.
 - D016: MKV→MP4 i MP4→MP4 sintètics. Proves de sortida invàlida, cancel·lació, canvi de metadades de la font, ENOSPC injectat, interrupció simulada després de publicar i reintent amb col·lisió. Els diaris en fase `prepared`, `published`, `done` o malformats bloquegen la carpeta sense modificar la font ni el diari. Les mides de l’informe es contrasten amb les de la font anterior i la sortida. Quatre processos fill surten sense executar destructors després de preparar, reanomenar, publicar o marcar com a fet. En reobrir, cua aturada, diari intacte i contingut esperat comprovat per hash. No és una prova de tall elèctric ni d’exclusió de clients externs.
