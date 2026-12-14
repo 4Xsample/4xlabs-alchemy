@@ -1,4 +1,14 @@
-# Context de projecte
+# 4Xlabs Alchemy — Media Processing Suite
+
+**Powered by Transmutator**
+
+## Per reprendre la feina
+
+La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D012](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. El llenguatge, l’empaquetament i la migració dels identificadors no. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els tres experiments encara no tenen resultats.
+
+**Primer increment:** comprova branca i canvis locals. Reprodueix la base de proves en una còpia aïllada seguint la [guia de verificació](guides/install-and-run.md), amb `HOME` temporal, `TRANSMUTATOR_CONFIG` absolut i sintètic, sense serveis ni fonts reals. Separa les utilitats compartides d’informes de la TUI. Demostra que la web genera un informe sense Textual instal·lat i que la TUI continua funcionant amb Textual. Executa la suite completa i registra resultats i pendents abans de passar als prototips.
+
+No facis push, desplegament, reinici, canvi de nom operatiu ni migració de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
 
 ## Estat actual
 
@@ -14,13 +24,48 @@ L’alfa de referència inclou el [pla web](reference/api.md) amb audició i sel
 - La suite i el build no certifiquen la compatibilitat amb versions concretes de Radarr, Sonarr, qBittorrent, servidors de mèdia o punts de muntatge reals. Per verificar-los cal una prova aprovada amb dades descartables.
 - El llançador web de sobretaula (WebView) era una proposta, no un component lliurat.
 
+## Producte i abast de l’alfa
+
+Alchemy simplifica i uniformitza fitxers multimèdia: l’operador defineix l’estàndard de vídeo i àudio, tria un origen i una destinació i revisa les excepcions. La destinació pot coincidir amb l’origen com a objectiu de disseny; no és encara una operació validada. Abans d’habilitar-la cal decidir què passa amb l’original, evitar sobreescriptures i reprocessament, i protegir el contingut compartit. Les integracions amb serveis externs no defineixen el producte ni han de ser imprescindibles per processar carpetes locals.
+
+La precisió dels presets és un requisit. Estudiar la importació del JSON versionat de HandBrake sense confondre-la amb l’execució fidel de tots els paràmetres. Distingir els ajustos reproduïts, els substituïts per una política explícita i els no suportats. No acceptar degradacions silencioses. Conserva el preset original i identifica també les aproximacions. Consulta les [fonts de HandBrake](SOURCES.md).
+
+## Aplicació, motor i integracions
+
+**Automatitzar el que se sap i demanar només el que falta.** Origen → perfil → revisió d’excepcions → processament → destinació. Conservar les fases i categories de sempre. Per exemple: un MKV resolt pot continuar encara que quedi una ISO sense edició triada. Proposar català, castellà i VO sense duplicar ni endevinar la VO; permetre escoltar i corregir la pista al mateix pla. No afegir un selector de motors obligatori.
+
+Conservar Radarr, Sonarr, qBittorrent i el lliurament a la carpeta de Plex (no pressuposa una API). Ampliar a Lidarr (més enllà de la categoria musical), Jellyfin i Seerr. Concretar les operacions i els permisos de cada servei abans d’implementar-los. Els serveis són opcionals per a l’usuari; l’extensibilitat és un requisit del projecte. Vegeu [D008](decision-log.md).
+
 ## Preparació de la beta oberta
 
 L’alfa Linux és la referència de comportament, no una beta publicada. L’objectiu és reduir tant els requisits que instal·la l’usuari com les dependències mantingudes pel projecte. Mesura’ls per separat: empaquetar un binari no elimina el seu manteniment. No s’ha decidit migrar de llenguatge.
 
-1. Desacoblar la web de la TUI: `report.py` importa `widgets.py` i carrega Textual fins i tot en mode web. Preservar les dues interfícies i separar els requisits opcionals. Distribuir el client compilat sense exigir Node.js ni npm a l’usuari final.
-2. Aïllar els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. Aquest últim no és necessàriament un intèrpret dins d’un paquet autocontingut.
-3. Comparar un paquet Python amb un prototip Rust per al control de processos. Avaluar Tauri només com a opció d’escriptori: conservar el mode de servei sense sessió gràfica. No canviar d’encoder per comparar llenguatges.
-4. Amb les mateixes fonts sintètiques, registrar requisits externs, mida instal·lada, arrencada, memòria, progrés, pausa, cancel·lació i recuperació. Validar ordre CAT/SPA/VO, àudio, HDR, sincronització, qualitat i mida de sortida. Verificar cada sistema en entorn net abans d’anunciar-ne suport. Linux primer; Windows i macOS són candidats, no promeses.
+1. **A · Dependències.** Desacoblar la web de la TUI: `report.py` importa `widgets.py` i carrega Textual fins i tot en mode web. Preservar les dues interfícies i separar els requisits opcionals. Distribuir el client compilat sense exigir Node.js ni npm a l’usuari final.
+2. **B · Portabilitat.** Aïllar els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. Aquest últim no és necessàriament un intèrpret dins d’un paquet autocontingut.
+3. **C · Experiments aprovats:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Decisió posterior als resultats. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
+4. **D · Decisió pendent dels resultats.** Fixar versions, filtres, paràmetres i fonts sintètiques. Verificar com a regressions qualitat, mida, temps, memòria, ordre de pistes, sincronització i color. Comparar també progrés, pausa, cancel·lació i recuperació. Prioritat: Arch Linux; després altres distribucions Linux si són viables. No tancar la portabilitat a Windows o macOS, però no dedicar-hi desenvolupament ni anunciar-ne suport ara.
+5. **E · Preparació de beta aprovada:** instal·lació, configuració inicial, presets, diagnòstic, credencials, actualitzacions, guies, llicències i proves en net. No implica publicar una beta ni declarar una versió 1.0.
 
 Abans d’obrir la beta, revisar les credencials, els límits de l’API, les llicències de redistribució dels còdecs i les actualitzacions de dependències natives. La migració dels informes a XDG continua sent un increment separat amb còpia de seguretat i verificació de l’historial.
+
+### Què ha de sortir de la fase C
+
+Una taula reproduïble per alternativa, amb ordres, versions, requisits externs, mida instal·lada, arrencada, temps de conversió, pic de memòria del conjunt de processos, mida de sortida i proves de control de feina. Separar dues preguntes:
+
+- **Quant costa coordinar la mateixa feina?** Mateix material sintètic multipista, versions de biblioteques, còdecs, filtres i ajustos. Comprovar també què passa en interrompre i reprendre, amb poc espai o amb una sortida parcial.
+- **Pot substituir l’alfa?** Comparar amb les rutes reals SDR (HandBrake) i HDR (FFmpeg), incloent-hi color, qualitat, sincronització, ordre i ajustos de cada àudio. Una prova comuna amb FFmpeg no demostra paritat amb HandBrake. Verificar també el lector de discs empaquetat. Marcar com a no verificat el que no s’hagi pogut provar.
+
+La distribució serà FOSS, sense garantia i respectant les llicències de tercers. No confondre aquest model de distribució amb permís per degradar el resultat.
+
+## Motors possibles després de la beta, potser després de la 1.0
+
+Noms provisionals per reprendre el debat, no funcionalitats compromeses ni una obligació de crear quatre mòduls. Primer cal tenir una beta funcional. Quan hi hagi un cas d’ús real, revisar el nom, el límit entre motors i com preservar els originals.
+
+| Nom provisional | Feina que podria resoldre |
+| --- | --- |
+| **Purifier** | Detectar i proposar la retirada de línies publicitàries dels subtítols sense confondre-les amb diàleg. |
+| **Synchronizer** | Alinear subtítols amb l’àudio i lletres amb la música. |
+| **Scribe** | Uniformitzar metadades internes i fitxers associats de la mateixa carpeta: NFO, SRT i lletres. |
+| **Assayer** | Inspeccionar fonts i resultats, contrastar-los amb el perfil i informar de desviacions de qualitat. |
+
+Això no canvia el tractament actual dels subtítols: aprofitar-ne les marques temporals per trobar diàleg no implica importar-los al resultat.

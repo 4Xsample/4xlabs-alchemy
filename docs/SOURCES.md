@@ -8,6 +8,8 @@
 - [PyInstaller](https://pyinstaller.org/en/stable/): distribució amb intèrpret inclòs i builds per sistema operatiu.
 - [Distribució amb Tauri](https://v2.tauri.app/distribute/) i [binaris auxiliars](https://v2.tauri.app/develop/sidecar/): formats d’instal·lació i necessitat de preparar els binaris per plataforma i arquitectura. Alternatives en estudi, no dependències adoptades.
 
+- HandBrake: [presets personalitzats](https://handbrake.fr/docs/en/latest/advanced/custom-presets.html), [CLI](https://handbrake.fr/docs/en/latest/cli/command-line-reference.html) i [gestió de versions](https://github.com/HandBrake/HandBrake/blob/master/libhb/preset.c). Importació i exportació JSON, comportament de selecció de pistes i compatibilitat de versions.
+
 ## Referències anteriors
 
 Enllaços i especificacions consultats el **2026-12-01**. La consulta és documental; no valida cap instància de viu.

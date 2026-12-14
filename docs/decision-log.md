@@ -32,7 +32,7 @@
 - **Decisió:** cercar el YAML a XDG per defecte i acceptar `TRANSMUTATOR_CONFIG` com a ruta explícita amb prioritat. No consultar l’antic fitxer de l’arrel.
 - **Conseqüències:** instal·lacions anteriors han de seguir la [guia de migració](guides/install-and-run.md#migrar-una-configuració-existent). Els informes i la gestió de credencials tenen un abast separat.
 
-## D004 — Tone mapping d’HDR amb ffmpeg en lloc de HandBrake
+## D005 — Tone mapping d’HDR amb ffmpeg en lloc de HandBrake
 
 - **Data:** 2026-12-13.
 - **Estat:** proposada.
@@ -54,3 +54,58 @@
 - **Context:** una autoria regional pot exposar diferents PID d’àudio sobre els mateixos clips. La mateixa durada no demostra identitat de muntatge.
 - **Decisió:** dins d’un sol disc, comparar l’ordre i els temps exactes dels clips, paquets, capítols, PID de vídeo, resolució i HDR. No combinar múltiples angles, subcamins d’àudio, formats de pista inestables o descripcions contradictòries d’un PID. Conservar els índexs de la playlist de número més baix i afegir els PID nous al final. No deduplicar mai per idioma.
 - **Conseqüències:** l’audició i el remux utilitzen el mateix catàleg. No hi ha sincronització aproximada ni barreja entre edicions. Una selecció antiga d’una variant absorbida no es trasllada per posició: podria apuntar a un altre àudio.
+
+## D008 — Separar les regles de processament dels proveïdors
+
+- **Data:** 2026-12-14. **Estat:** requisit de disseny aprovat; format i mecanisme d’extensió pendents de prototip.
+- **Context:** els identificadors de serveis també fan de categories, condicionen els presets i apareixen en la detecció i la conversió. Afegir un client no hauria d’obligar a modificar el motor.
+- **Decisió:** definir les integracions en fitxers externs al nucli. Distingir tipus de contingut, perfils de processament, proveïdors i instàncies configurades. Conservar les configuracions existents mitjançant una traducció a la frontera. Separar les credencials de les definicions distribuïbles.
+- **Alternatives i conseqüències:** evitar tant les condicions per marca al motor com l’execució de codi arbitrari des de la configuració. Provar manifestos declaratius versionats i adaptadors per als protocols que no es puguin expressar amb mapatges simples. Verificar que es pugui afegir un segon proveïdor sense tocar el motor i executar un lot local sense serveis externs.
+
+## D009 — 4Xlabs Alchemy · Media Processing Suite
+
+- **Data:** 2026-12-14. **Estat:** identitat adoptada; migració tècnica pendent.
+- **Context:** als [scripts Bash originals](history/origins.md), l’operador triava què volia processar. El programa copiava les fonts a l’espai de treball, aplicava el preset amb HandBrakeCLI i lliurava el resultat. Aquesta és la promesa que cal conservar encara que canviïn totes les peces internes.
+- **Opcions:** MPS descriu la funció però identifica poc el projecte. M³ té força gràfica però divideix cerques, ordres i documentació entre M³, M3 i MMM. Alchemy necessita un descriptor, però uneix la idea de transformar i refinar amb el nom del motor.
+- **Decisió:** **4Xlabs Alchemy** és el projecte; **Media Processing Suite**, el subtítol; **Powered by Transmutator**, el reconeixement al motor i un homenatge explícit als orígens. No és una etiqueta transitòria de migració.
+- **Conseqüències:** no confondre la marca amb els identificadors tècnics. Abans de canviar paquets, ordres, repositori, servei o rutes, comprovar col·lisions i acordar una migració reversible que preservi configuració i historial.
+
+## D010 — Alchemy coordina; Transmutator transforma
+
+- **Data:** 2026-12-14. **Estat:** arquitectura objectiu adoptada (opció B); no descriu encara la [implementació de l’alfa](architecture.md).
+- **Context i opcions:** amb A, Alchemy seria una façana i Transmutator continuaria gestionant des dels torrents fins al lliurament. Qualsevol motor futur hauria de dependre del de vídeo o duplicar aquesta feina. Amb B, el flux pertany a la suite i els motors comparteixen els serveis que necessiten.
+- **Decisió:** separar responsabilitats, sense imposar processos independents, plugins ni un llenguatge. El perfil descriu el resultat volgut. El motor analitza la font i proposa operacions; Alchemy mostra les excepcions, conserva la tria i encarrega l’execució. El motor retorna resultat i diagnòstic, no publica fitxers a la biblioteca.
+
+```text
+4Xlabs Alchemy
+├── Nucli: origen, espai de treball, pla, cua, progrés, recuperació i informes
+├── Integracions (D008): descoberta, metadades i accions externes
+├── Lliurament: validar, publicar i només després confirmar als serveis
+└── Motors
+    ├── Transmutator: anàlisi, discs, edicions, pistes, audició i conversió SDR/HDR
+    └── Altres motors: possibilitat futura, no requisit per a la beta
+```
+
+- **Conseqüències:** afegir un client de torrents no ha de canviar la conversió. Si falla el lliurament, s’ha de poder repetir sense recodificar. Si només hi ha una carpeta i un perfil, no cal configurar serveis ni escollir motor. La modularitat interna no justifica pantalles noves.
+
+## D011 — Escollir la tecnologia a partir de proves comparables
+
+- **Data:** 2026-12-14. **Estat:** mètode adoptat; tecnologia pendent.
+- **Context i opcions:** empaquetar Python preserva la base; Rust amb FFmpeg extern aïlla el control de processos; Rust amb biblioteques natives permet estudiar el cost de controlar directament els fluxos. Cap opció elimina per si sola els còdecs, les llicències ni les actualitzacions.
+- **Decisió:** comparar les tres vies abans d’escollir. Separar requisits d’instal·lació de dependències que el projecte haurà de mantenir. No atribuir al llenguatge una diferència causada per canviar el motor audiovisual.
+- **Conseqüències:** la referència és el resultat de l’alfa. Si una via no pot reproduir un ajust, documentar la diferència i aturar la decisió; no rebaixar el perfil per fer passar la prova. Vegeu el [pla de treball](PROJECT_CONTEXT.md).
+
+## D012 — Integrar Alchemy per increments al mateix repositori GitLab
+
+- **Data:** 2026-12-14. **Estat:** adoptada.
+- **Context i opcions:** un únic canvi al final dificultaria detectar regressions; un repositori nou separaria el projecte dels seus orígens. Conservar l’historial i una alfa utilitzable mentre s’avalua la nova arquitectura.
+- **Decisió:** GitLab és l’única font de veritat. Els worktrees, les còpies locals i les converses no substitueixen els commits publicats. Comprovar la branca i el SHA remot després de cada push. Publicar una branca no és desplegar ni publicar una beta.
+
+| Branca | Flux de treball |
+| --- | --- |
+| `main` | Alfa estable. Correccions en `fix/*` cap a `main`; traslladar les aplicables a Alchemy i incorporar periòdicament els canvis de `main`. |
+| `develop/alchemy` | Integració funcional entre increments. Obrir `feature/*` o `refactor/*` quan calgui i revisar cada increment amb proves i documentació en una merge request petita cap a aquesta branca. |
+| `experiment/*` | Una branca per alternativa de D011, des del mateix commit i amb el mateix banc de proves. Integrar metodologia, resultats i decisió; no incorporar automàticament els prototips descartats. |
+
+- **Pas a `main`:** obrir la merge request d’integració quan hi hagi paritat funcional, inclosos discs i integracions, sense regressions audiovisuals ni de rendiment inexplicades. Exigir instal·lació neta, migració i retorn provats, i validació de l’operador en paral·lel amb l’alfa. No cal esperar els motors futurs.
+- **Transició:** abans de substituir l’alfa, etiquetar-ne l’última versió funcional; mantenir `legacy/transmutator` només si cal suport. Després de la integració, coordinar el canvi de nom del mateix projecte, remots, documentació i distribució amb autorització explícita. La beta pública és una decisió separada.
