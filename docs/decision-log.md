@@ -109,3 +109,10 @@
 
 - **Pas a `main`:** obrir la merge request d’integració quan hi hagi paritat funcional, inclosos discs i integracions, sense regressions audiovisuals ni de rendiment inexplicades. Exigir instal·lació neta, migració i retorn provats, i validació de l’operador en paral·lel amb l’alfa. No cal esperar els motors futurs.
 - **Transició:** abans de substituir l’alfa, etiquetar-ne l’última versió funcional; mantenir `legacy/transmutator` només si cal suport. Després de la integració, coordinar el canvi de nom del mateix projecte, remots, documentació i distribució amb autorització explícita. La beta pública és una decisió separada.
+
+## D013 — Rust amb FFmpeg extern (C2)
+
+- **Data:** 2026-12-14. **Estat:** arquitectura objectiu aprovada per l’operador. Resol la tria de D011; la validació de la migració continua oberta.
+- **Decisió:** migrar Alchemy a Rust. Transmutator executarà `ffmpeg` com a subprocés per substituir progressivament HandBrake. Alchemy coordina el lot (D010); l’adaptador de Transmutator prepara arguments, interpreta progrés i errors i controla el procés. No s’enllaça directament amb `libav*`.
+- **Motiu:** prioritzar el manteniment. C2 delega buffers, codificació i multiplexació a la CLI, sense assumir el manteniment del pont natiu de C3. C1 conserva Python. El [banc comú](../bench/RESULTS.md) demostra viabilitat en una mostra, no superioritat general ni equivalència amb HandBrake.
+- **Conseqüències:** cal comprovar versions, capacitats i disponibilitat de FFmpeg. La distribució de l’executable encara no està decidida. Conservar el JSON original dels presets i validar els ajustos SDR/HDR, àudios, discs i controls abans de retirar cada ruta anterior. Si hi ha diferències no aprovades, aturar la substitució afectada i consultar l’operador. D002 continua descrivint l’alfa; D012 en manté la protecció.
