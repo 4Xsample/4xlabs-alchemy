@@ -56,6 +56,10 @@ def main(binary, client, presets):
             if os.environ.get('ALCHEMY_MOCK') == '1':
                 import mock_services
                 server, events, providers = mock_services.start(d, src)
+            reference = os.environ.get('ALCHEMY_COMPARE')
+            if reference:
+                assert reference in ('4Xmovie', '4Xseries') and not disc
+                providers['video'] = {'preset_movies': reference}
             call("/api/config", {"paths": paths, **providers}, "PUT")
             if server:
                 for name in ('sonarr', 'radarr'):
@@ -96,6 +100,9 @@ def main(binary, client, presets):
             assert call("/api/report/latest")["summary"]["successes"] == 1
             out = d / 'plex_destination/radarr' / ('sample - PL00000 - Prova.mp4' if disc else 'sample.mp4')
             assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest
+            if reference:
+                from compare_sdr import compare
+                compare(src, out, presets, reference, env)
             original = out.read_bytes()
             out.unlink()
             sel["radarr"].update(importar=False, convertir=False)

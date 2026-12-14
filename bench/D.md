@@ -25,6 +25,10 @@ Amb PyInstaller 6.22.3 en un entorn buit, Python 3.14.9, Rust 1.100.1 i FFmpeg 9
 
 HDR segueix una ruta diferent, no una traducció del CFR SDR. Subtítols exclosos per política. No s’assumeix compatibilitat de camps arbitraris ni de versions noves. `alchemy/src/profiles.rs` comprova un subconjunt, no tots els camps possibles.
 
+## D3 · SDR contra HandBrakeCLI
+
+Executa `smoke.py` amb `ALCHEMY_COMPARE=4Xmovie` i després `ALCHEMY_COMPARE=4Xseries`. FFV1 640×360 progressiu sense etiquetes de color, 25 fps, 6 s, dos AC3. Mateixa font per parella. Tots dos motors produeixen 180 fotogrames a 30 fps, SAR 1:1, perfil i nivell previstos. SSIM entre sortides (no contra la font): 0,966258 i 0,962101. Bytes HandBrake/candidat: 814039/801426 i 620782/637434. HandBrake assigna matriu SMPTE 170M, transferència BT.709 i primàries BT.470BG; el candidat deixa els tres camps sense indicar. **Diferència oberta**: no adoptar una regla de color universal a partir d’aquesta mostra. Falten contingut entrellaçat, anamòrfic, bandes variables i revisió visual.
+
 ## D6 · Disc positiu
 
 `python3 bench/disc_fixture.py /ruta/nova /ruta/tsmuxer` (tsMuxer `c6b1186`, només per a proves). ISO i carpeta BDMV sense xifrar: 181,042 s, playlist 0, vídeo 4113, AC3 spa 4352 i cat 4353. Lectura amb libbluray, remux per PID i descodificació sencera superats en tots dos formats. Avís de libbluray al primer paquet (SPN 0); la mostra curta de 6 s es pot catalogar però FFmpeg no hi troba cap playlist utilitzable. FFprobe no ha indicat les llengües al transport: cal conservar-les des de la playlist. No acredita discs comercials ni variants complexes.
