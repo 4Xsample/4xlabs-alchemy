@@ -6,6 +6,7 @@ mod profiles;
 mod queue;
 mod reports;
 mod storage;
+mod verify;
 use anyhow::{Result, bail};
 use std::process::Command;
 fn doctor() -> Result<()> {
