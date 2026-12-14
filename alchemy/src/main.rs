@@ -1,5 +1,6 @@
 mod audio;
 mod config;
+mod delivery;
 mod engine;
 mod probe;
 mod profiles;
