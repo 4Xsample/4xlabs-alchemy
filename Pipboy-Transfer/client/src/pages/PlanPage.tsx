@@ -22,7 +22,13 @@ import {
   startPipeline,
 } from "@/lib/api";
 
+import AudioInspector from '@/components/AudioInspector';
+
 export default function PlanPage() {
+  const [editions, setEditions] = useState<Record<string,string>>({});
+  const [openDiscs, setOpenDiscs] = useState<Record<string,boolean>>({});
+  const [showShort, setShowShort] = useState<Record<string,boolean>>({});
+  const [storageError, setStorageError] = useState(false);
   const [, setLocation] = useLocation();
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,11 +52,24 @@ export default function PlanPage() {
       const data = await fetchExecutionPlan();
       setPlan(data);
       const initialSelected: Record<string, number[]> = {};
+      const skipped: Record<string,boolean> = {}, labels: Record<string,string> = {};
       for (const item of data.video_items) {
         initialSelected[item.id] = [...item.selected_tracks];
+        skipped[item.id] = !!item.disc;
+        try {
+          const saved = JSON.parse(localStorage.getItem('tm:plan:' + item.id) || 'null');
+          if (saved && saved.fingerprint === item.fingerprint && Array.isArray(saved.tracks) &&
+              saved.tracks.every((n:number) => item.tracks.some(t=>t.hb_index === n)) &&
+              typeof saved.skip === 'boolean' && typeof saved.label === 'string') {
+            initialSelected[item.id] = saved.tracks;
+            skipped[item.id] = saved.skip;
+            labels[item.id] = saved.label;
+          }
+        } catch { setStorageError(true); }
       }
+      setEditions(labels);
       setSelectedMap(initialSelected);
-      setExcludedIds({});
+      setExcludedIds(skipped);
     } catch (err: any) {
       setError(err?.message || "Failed to build execution plan");
     } finally {
@@ -61,6 +80,31 @@ export default function PlanPage() {
   useEffect(() => {
     void loadPlan();
   }, []);
+
+  useEffect(() => {
+    if (!plan || loading) return;
+    try {
+      for (const item of plan.video_items) {
+        const tracks = selectedMap[item.id], skip = !!excludedIds[item.id], label = editions[item.id] || '';
+        const key = 'tm:plan:' + item.id;
+        if (skip === !!item.disc && !label && JSON.stringify(tracks) === JSON.stringify(item.selected_tracks)) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, JSON.stringify({fingerprint:item.fingerprint, tracks, skip, label}));
+        }
+      }
+    } catch { setStorageError(true); }
+  }, [plan, loading, selectedMap, excludedIds, editions]);
+
+  const discs = useMemo(() => {
+    const groups = new Map<string, PlanVideoItem[]>();
+    for (const item of plan?.video_items || []) if (item.disc) {
+      const rows = groups.get(item.disc.id) || [];
+      rows.push(item);
+      groups.set(item.disc.id, rows);
+    }
+    return Array.from(groups.entries());
+  }, [plan]);
 
   const toggleExpand = (itemId: string) => {
     setExpandedIds((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
@@ -178,6 +222,7 @@ export default function PlanPage() {
         pipeline_selection: plan.selection,
         audio_plan: selectedMap,
         excluded_ids: excludedList,
+        disc_editions: Object.fromEntries(plan.video_items.filter(i=>i.disc && !excludedIds[i.id]).map(i=>[i.id, editions[i.id] || ''])),
       });
       setLocation("/process/all/all");
     } catch (err: any) {
@@ -249,8 +294,38 @@ export default function PlanPage() {
                   </div>
                 )}
 
-                {/* Video Items */}
-                {plan.video_items.map((item) => {
+                {storageError && <p role="alert">No es pot desar la selecció en aquest navegador.</p>}
+                {plan.disc_errors?.map(msg => <p className="text-amber-400" key={msg}>{msg}</p>)}
+                {discs.map(([id, rows]) => {
+                  const selected = rows.filter(row => !excludedIds[row.id]);
+                  const groups = new Map<string, PlanVideoItem[]>();
+                  for (const row of rows) {
+                    const d = row.disc!;
+                    if (d.duration < 600 && excludedIds[row.id] && !showShort[id]) continue;
+                    groups.set(d.group, [...(groups.get(d.group) || []), row]);
+                  }
+                  return <section key={id} className="border-b border-dashed border-primary/30 py-2 text-sm">
+                    <button className="w-full text-left cursor-pointer hover:bg-primary/10 py-2" aria-expanded={!!openDiscs[id]} onClick={()=>setOpenDiscs({...openDiscs,[id]:!openDiscs[id]})}>
+                      [{openDiscs[id]?'−':'+'}] <b>{rows[0].display_title}</b> · BLU-RAY · {selected.length ? `${selected.length} en cua` : 'Sense selecció'}
+                    </button>
+                    {openDiscs[id] && <div className="space-y-2 pl-4">
+                      <div className="text-xs opacity-70 break-all">{rows[0].name} · {rows.length} playlists</div>
+                      <button className="border px-2 text-xs" onClick={()=>setShowShort({...showShort,[id]:!showShort[id]})}>{showShort[id]?'Amaga':'Mostra'} títols de menys de 10 min</button>
+                      <button className="ml-2 border px-2 text-xs" onClick={()=>setExcludedIds({...excludedIds,...Object.fromEntries(rows.map(r=>[r.id,true]))})}>Omet disc</button>
+                      {Array.from(groups.entries()).map(([group, variants])=>{
+                        const d = variants[0].disc!;
+                        return <div key={group} className="border-l border-primary/40 pl-3 space-y-1">
+                          <b>{new Date(d.duration*1000).toISOString().slice(11,19)} · {d.chapters} capítols</b>
+                          {variants.map(row=><div key={row.id} className="flex gap-2 flex-wrap items-center text-xs">
+                            <label className="cursor-pointer"><input type="checkbox" disabled={!row.tracks.length} checked={!excludedIds[row.id]} onChange={()=>toggleExclude(row.id)}/> {String(row.disc!.playlist).padStart(5,'0')} · {row.source_resolution} {row.disc!.hdr?'HDR':''} · {row.tracks.length} pistes · {Array.from(new Set(row.tracks.map(t=>t.name))).join(' / ')}</label>
+                            {!excludedIds[row.id] && <input aria-label={`Edició ${row.disc!.playlist}`} maxLength={80} placeholder="Nom de l’edició" value={editions[row.id] || ''} className="border border-primary/60 bg-black p-1" onChange={e=>setEditions({...editions,[row.id]:e.target.value})}/>}
+                          </div>)}
+                        </div>;
+                      })}
+                    </div>}
+                  </section>;
+                })}
+                {plan.video_items.filter(item=>!item.disc || !excludedIds[item.id]).map((item) => {
                   const isOpen = Boolean(expandedIds[item.id]);
                   const isSkipped = Boolean(excludedIds[item.id]);
                   const chosenIndices = selectedMap[item.id] || [];
@@ -288,7 +363,7 @@ export default function PlanPage() {
                           className="flex items-baseline gap-2 min-w-0 cursor-pointer max-w-[58%]"
                         >
                           <span className={`font-bold truncate ${isSkipped ? "line-through" : ""}`} title={item.name}>
-                            {item.display_title}
+                            {item.display_title}{item.disc && ` · ${item.disc.playlist} ${editions[item.id] || ''}`}
                           </span>
                           <span className="text-[11px] px-1.5 py-0.5 border border-primary/45 bg-black/40 text-primary/85 shrink-0">
                             {item.target_resolution}
@@ -370,6 +445,7 @@ export default function PlanPage() {
                             </div>
                           </div>
 
+                          <AudioInspector item={item}/>
                           {/* Active / Draggable Tracks */}
                           <div className="space-y-1.5">
                             {chosenTracks.map((track, idx) => {

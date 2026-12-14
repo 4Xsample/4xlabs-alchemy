@@ -77,6 +77,8 @@ export interface PlanAudioTrack {
 }
 
 export interface PlanVideoItem {
+  fingerprint: string;
+  disc?: { id: string; playlist: number; duration: number; chapters: number; clips: number; group: string; hdr: boolean };
   id: string;
   name: string;
   path: string;
@@ -95,6 +97,7 @@ export interface PlanVideoItem {
 }
 
 export interface ExecutionPlan {
+  disc_errors?: string[];
   selection: Record<BackendCategory, PipelineSelection>;
   audio_priority: string[];
   services: {
@@ -318,6 +321,7 @@ export interface StartPipelineOptions {
   pipeline_selection?: Record<BackendCategory, PipelineSelection>;
   audio_plan?: Record<string, number[]>;
   excluded_ids?: string[];
+  disc_editions?: Record<string, string>;
 }
 
 export async function startPipeline(
