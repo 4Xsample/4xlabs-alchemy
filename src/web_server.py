@@ -18,6 +18,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from . import __version__
+from .audition import router_factory
+from .sources import resolve
 from .config import (
     ConfigPersistenceError,
     get_arr_config,
@@ -91,6 +93,7 @@ class PipelineStartRequest(BaseModel):
     pipeline_selection: Optional[Dict[str, Dict[str, bool]]] = None
     audio_plan: Optional[Dict[str, list[int]]] = None
     excluded_ids: Optional[list[str]] = None
+    disc_editions: Optional[Dict[str, str]] = None
 
 
 class PipelineReorderRequest(BaseModel):
@@ -106,6 +109,8 @@ app = FastAPI(
     description="API per al pipeline ETL i la Web UI Pip-Boy.",
     version=__version__,
 )
+
+app.include_router(router_factory(resolve))
 
 app.add_middleware(
     CORSMiddleware,
@@ -267,7 +272,12 @@ def api_pipeline_start(body: Optional[PipelineStartRequest] = None) -> Dict[str,
     selection = body.pipeline_selection if body is not None else None
     audio_plan = body.audio_plan if body is not None else None
     excluded_ids = body.excluded_ids if body is not None else None
-    if not _RUNNER.start(selection=selection, audio_plan=audio_plan, excluded_ids=excluded_ids):
+    try:
+        started = _RUNNER.start(selection=selection, audio_plan=audio_plan, excluded_ids=excluded_ids,
+                                disc_editions=body.disc_editions if body else None)
+    except (ValueError, KeyError, OSError) as exc:
+        raise HTTPException(status_code=409, detail='Review selections and refresh pre-flight') from exc
+    if not started:
         raise HTTPException(status_code=409, detail="Pipeline already running")
     return _RUNNER.snapshot()
 
