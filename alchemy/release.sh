@@ -13,7 +13,9 @@ test ! -L "releases/$2"
 exec 9>.release-lock
 flock -n 9
 release="releases/$2"
-test "$(<"$release/usr/share/doc/4xlabs-alchemy/SOURCE_TREE")" = "$2"
+marker="$release/usr/share/4xlabs-alchemy/SOURCE_TREE"
+if [[ ! -e $marker ]]; then marker="$release/usr/share/doc/4xlabs-alchemy/SOURCE_TREE"; fi
+test "$(<"$marker")" = "$2"
 test -s "$release/usr/share/4xlabs-alchemy/public/index.html"
 "$release/usr/bin/4xlabs-alchemy" doctor
 if [[ -e current && ! -L current ]]; then exit 1; fi

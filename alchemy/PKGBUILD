@@ -1,7 +1,7 @@
 # Only used inside package.sh on an isolated Git tree.
 pkgname=4xlabs-alchemy
 pkgver=0.1.0.alpha
-pkgrel=1
+pkgrel=2
 pkgdesc="Alchemy: treballador experimental, només per a dades descartables"
 arch=('x86_64')
 license=('MIT')
@@ -12,7 +12,6 @@ package() {
     install -Dm755 "$startdir/alchemy-bd" "$pkgdir/usr/bin/alchemy-bd"
     install -Dm755 "$startdir/4xlabs-alchemy" "$pkgdir/usr/bin/4xlabs-alchemy"
     install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$startdir/LICENSE" "$startdir/THIRD-PARTY.txt"
-    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" "$startdir/README.md" "$startdir/SOURCE_TREE"
-    install -d "$pkgdir/usr/share/$pkgname"
+    install -Dm644 -t "$pkgdir/usr/share/$pkgname" "$startdir/README.md" "$startdir/SOURCE_TREE"
     cp -R "$startdir/public" "$pkgdir/usr/share/$pkgname/"
 }
