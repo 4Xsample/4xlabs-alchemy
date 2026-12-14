@@ -16,6 +16,8 @@ def compare(src, out, presets, name, env, mono_vo=False):
         sp.run(['HandBrakeCLI','--preset-import-file',presets,'-Z',name,'-i',src,'-o',hb,
                 '--audio','2,1','--aencoder','av_aac,av_aac','--ab','160,160','--mixdown','stereo,stereo',
                 '--drc','1.9,1.9','--gain','3.8,3.8'], check=True, stdout=sp.DEVNULL,stderr=sp.PIPE,timeout=120,env=env)
+        fields=('color_primaries','color_transfer','color_space','color_range')
+        assert [probe(hb)['streams'][0].get(k) for k in fields]==[probe(out)['streams'][0].get(k) for k in fields]
         for path in (hb,out):
             info = probe(path)
             v,cat,spa = info['streams']

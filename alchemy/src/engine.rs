@@ -141,6 +141,11 @@ pub fn video_job(
         vf += &format!(
             "bwdif=mode=send_frame:deint=interlaced,scale={ow}:{oh}:flags=lanczos:out_range=tv,fps=30,format=yuv420p"
         );
+        if let Some((primaries, matrix)) = sdr_defaults(s)? {
+            vf += &format!(
+                ",setparams=color_primaries={primaries}:color_trc=bt709:colorspace={matrix}:range=tv"
+            );
+        }
     }
     cmd.args([
         "-map_metadata",

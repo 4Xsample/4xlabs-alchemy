@@ -29,6 +29,10 @@ HDR segueix una ruta diferent, no una traducció del CFR SDR. Subtítols excloso
 
 Executa `smoke.py` amb `ALCHEMY_COMPARE=4Xmovie` i després `ALCHEMY_COMPARE=4Xseries`. FFV1 640×360 progressiu sense etiquetes de color, 25 fps, 6 s, dos AC3. Mateixa font per parella. Tots dos motors produeixen 180 fotogrames a 30 fps, SAR 1:1, perfil i nivell previstos. SSIM entre sortides (no contra la font): 0,966258 i 0,962101. Bytes HandBrake/candidat: 814039/801426 i 620782/637434. HandBrake assigna matriu SMPTE 170M, transferència BT.709 i primàries BT.470BG; el candidat deixa els tres camps sense indicar. **Diferència oberta**: no adoptar una regla de color universal a partir d’aquesta mostra. Falten contingut entrellaçat, anamòrfic, bandes variables i revisió visual.
 
+### Actualització D3 · etiquetes de color SDR
+
+`python3 alchemy/compare_color.py /ruta/binari /ruta/client /ruta/presets.json` compara el candidat per HTTP amb HandBrakeCLI. Resultat: 24/24 coincidències de primàries, transferència, matriu i rang amb `4Xmovie`. Per a 640×360, 720×480, 720×576, 960×540 i 1024×576, matriu SMPTE 170M; primàries BT.470BG a 25 fps i SMPTE 170M a 30000/1001 i 24000/1001. Per a 1280×720, 1920×1080 i 3840×2160, matriu i primàries BT.709. Transferència BT.709 i rang TV en tots els casos. El motor limita la inferència a aquestes combinacions YUV420P de 8 bits sense cap de les tres etiquetes de color, després de descartar indicis HDR. El pla ho avisa i es verifica abans de publicar. No implica identitat visual SDR. La regressió HDR es manté en 96/96 fotogrames.
+
 ## D4 · HDR
 
 `ALCHEMY_TEST_PRESETS=/ruta/presets.json cargo test --locked` des d’`alchemy/`: dos perfils × PQ i HLG (10 bits BT.2020), quatre sortides descodificades. Comprovats BT.709 en matriu, transferència i primàries, H.264 YUV420P, durada amb desviació inferior a 250 ms, AAC estèreo i ordre. Rebuig DV5 comprovat sobre metadades simulades, no un flux Dolby Vision. La senyalització no avala la fidelitat visual del mapatge tonal.

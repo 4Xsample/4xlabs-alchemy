@@ -30,6 +30,14 @@ pub fn verify(src: &Path, out: &Path, order: &[usize], mono: &[usize]) -> Result
                     && v["color_primaries"] == "bt709"
                     && v["color_range"] == "tv"
             );
+        } else if let Some((primaries, matrix)) = sdr_defaults(video(&before)?)? {
+            ensure!(
+                v["color_primaries"] == primaries
+                    && v["color_space"] == matrix
+                    && v["color_transfer"] == "bt709"
+                    && v["color_range"] == "tv",
+                "Color SDR de sortida incorrecte"
+            );
         }
         ensure!(audios.len() == order.len());
         let original: Vec<_> = tracks(&before, "audio").collect();

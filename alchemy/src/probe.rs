@@ -113,6 +113,47 @@ pub fn hdr(s: &Value) -> Result<bool> {
     );
     Ok(hdr)
 }
+// Only infer the measured cases. Never fill gaps in a partially labelled source.
+pub fn sdr_defaults(s: &Value) -> Result<Option<(&'static str, &'static str)>> {
+    if hdr(s)?
+        || s["pix_fmt"] != "yuv420p"
+        || ["color_primaries", "color_transfer", "color_space"]
+            .iter()
+            .any(|k| !s[*k].is_null())
+    {
+        return Ok(None);
+    }
+    let pal = match s["avg_frame_rate"].as_str() {
+        Some("25/1") => true,
+        Some("30000/1001" | "24000/1001") => false,
+        _ => return Ok(None),
+    };
+    Ok(match (s["width"].as_u64(), s["height"].as_u64()) {
+        (Some(640), Some(360))
+        | (Some(720), Some(480 | 576))
+        | (Some(960), Some(540))
+        | (Some(1024), Some(576)) => Some((if pal { "bt470bg" } else { "smpte170m" }, "smpte170m")),
+        (Some(1280), Some(720)) | (Some(1920), Some(1080)) | (Some(3840), Some(2160)) => {
+            Some(("bt709", "bt709"))
+        }
+        _ => None,
+    })
+}
+#[test]
+fn do_not_relabel_hdr_or_partial_tags() -> Result<()> {
+    use serde_json::json;
+    let mut s = json!({"width":720,"height":576,"pix_fmt":"yuv420p","avg_frame_rate":"25/1"});
+    assert_eq!(sdr_defaults(&s)?, Some(("bt470bg", "smpte170m")));
+    s["color_space"] = json!("bt709");
+    assert_eq!(sdr_defaults(&s)?, None);
+    s["color_space"] = Value::Null;
+    s["color_transfer"] = json!("smpte2084");
+    assert_eq!(sdr_defaults(&s)?, None);
+    s["color_transfer"] = Value::Null;
+    s["pix_fmt"] = json!("yuv420p10le");
+    assert_eq!(sdr_defaults(&s)?, None);
+    Ok(())
+}
 #[test]
 fn color_not_resolution() -> Result<()> {
     use serde_json::json;

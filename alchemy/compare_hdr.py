@@ -55,4 +55,4 @@ if __name__=='__main__':
         sys.path.insert(0,home)
         for name in ['4Xmovie','4Xseries']:
             for transfer in ['smpte2084','arib-std-b67']:
-                smoke.main(*sys.argv[1:],hdr_case=Case(transfer,name))
+                smoke.main(*sys.argv[1:],video_case=Case(transfer,name))

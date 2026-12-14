@@ -147,6 +147,9 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         &doc,
                         cfg["video"][profile].as_str().context("Falta perfil")?,
                     )?;
+                    if let Some((primaries, matrix)) = probe::sdr_defaults(v)? {
+                        info["warnings"].as_array_mut().unwrap().push(json!(format!("SDR sense etiquetes: primàries {primaries}, matriu {matrix}, transferència BT.709 segons la referència HandBrake")));
+                    }
                     job["preset"] = preset.clone();
                     job["mono_vo"] = info["mono_vo"].clone();
                     job["selected_tracks"] = info["selected_tracks"].clone();
