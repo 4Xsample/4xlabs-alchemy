@@ -25,6 +25,7 @@ const PRIORITY_LABELS: Record<string, string> = {
 
 export default function SettingsPage() {
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
+  const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
   const [external, setExternal] = useState(true);
   const [form, setForm] = useState({
     torrent_base: "",
@@ -66,6 +67,7 @@ export default function SettingsPage() {
         if (cancelled) return;
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
+        setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
         setForm({
           torrent_base: config.paths.torrent_base,
           tmp_staging: config.paths.tmp_staging,
@@ -91,6 +93,7 @@ export default function SettingsPage() {
           setAudioPriority(config.audio_priority);
         }
       })
+      .catch(() => { if (!cancelled) setSaveError("No es pot carregar la configuració"); })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -101,6 +104,9 @@ export default function SettingsPage() {
 
   const updateField = (key: keyof typeof form, value: string | boolean) => {
     setSaveSuccess(false);
+    if (key.startsWith("radarr_")) setRadarrResult(null);
+    else if (key.startsWith("sonarr_")) setSonarrResult(null);
+    else setTestResult(null);
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === "radarr_api_key" && typeof value === "string" && value.trim() && !prev.radarr_api_key.trim()) {
@@ -125,6 +131,14 @@ export default function SettingsPage() {
     });
   };
 
+  const torrentUrl = () => {
+    const host = form.host.trim();
+    if (!host) return form.url;
+    const url = new URL(host.includes("://") ? host : `http://${host}`);
+    if (url.username || url.password || url.search || url.hash) throw new Error("URL no admesa");
+    if (!url.port) url.port = form.port || "8080";
+    return url.href.replace(/\/$/, "");
+  };
   const [saveError, setSaveError] = useState("");
   const handleSave = async () => {
     setSaveError("");
@@ -142,7 +156,7 @@ export default function SettingsPage() {
           enabled: form.enabled,
           host: form.host,
           port: Number(form.port || 8080),
-          url: form.url,
+          url: torrentUrl(),
           username: form.username,
           password: form.password,
           api_key: form.api_key,
@@ -162,6 +176,9 @@ export default function SettingsPage() {
         },
         audio_priority: audioPriority,
       });
+      setForm(prev => ({...prev, password:"", api_key:"", radarr_api_key:"", sonarr_api_key:""}));
+      const config = await getConfig();
+      setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
       setSaveSuccess(true);
     } catch (e) { setSaveError(String(e));
     } finally {
@@ -176,7 +193,7 @@ export default function SettingsPage() {
         enabled: form.enabled,
         host: form.host,
         port: Number(form.port || 8080),
-        url: form.url,
+        url: torrentUrl(),
         username: form.username,
         password: form.password,
         api_key: form.api_key,
@@ -186,6 +203,9 @@ export default function SettingsPage() {
       });
       setTestResult(result);
       setAvailableCategories(result.categories || []);
+    } catch (e) {
+      setAvailableCategories([]);
+      setTestResult({success:false,url:"",error:String(e)});
     } finally {
       setTesting(false);
     }
@@ -200,6 +220,8 @@ export default function SettingsPage() {
         api_key: form.radarr_api_key,
       });
       setRadarrResult(result);
+    } catch (e) {
+      setRadarrResult({success:false,service:"radarr",url:"",error:String(e)});
     } finally {
       setTestingRadarr(false);
     }
@@ -214,6 +236,8 @@ export default function SettingsPage() {
         api_key: form.sonarr_api_key,
       });
       setSonarrResult(result);
+    } catch (e) {
+      setSonarrResult({success:false,service:"sonarr",url:"",error:String(e)});
     } finally {
       setTestingSonarr(false);
     }
@@ -277,6 +301,7 @@ export default function SettingsPage() {
 
           <div className="space-y-4">
             <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">Radarr &amp; Sonarr (VO Detection)</h2>
+            {!external && <p className="text-sm">Prova abans de desar. Deixa la clau buida per conservar la desada per a la mateixa URL. Per HTTP les claus viatgen sense xifrar: introdueix-les des del mateix servidor.</p>}
             <div className="grid gap-6 bg-primary/5 p-6 border border-primary/20">
               {/* Radarr */}
               <div className="space-y-3 border border-primary/20 bg-black/30 p-4">
@@ -293,7 +318,7 @@ export default function SettingsPage() {
                     <Input id="radarr-url" value={form.radarr_url} onChange={(e) => updateField("radarr_url", e.target.value)} disabled={loading || saving} placeholder="http://192.168.30.x:7878" className="bg-black/50 border-primary/50 text-primary font-mono" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="radarr-key" className="uppercase text-xs tracking-widest">Radarr API Key</Label>
+                    <Label htmlFor="radarr-key" className="uppercase text-xs tracking-widest">Radarr API Key {saved.radarr && "· desada"}</Label>
                     {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="radarr-key" type="password" value={form.radarr_api_key} onChange={(e) => updateField("radarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
@@ -304,7 +329,7 @@ export default function SettingsPage() {
                   {radarrResult && (
                     <div className={`text-xs font-mono ${radarrResult.success ? "text-primary" : "text-red-400"}`}>
                       {radarrResult.success
-                        ? `OK ${radarrResult.app_name || "Radarr"} ${radarrResult.version} | ${radarrResult.item_count ?? 0} pel·lícules`
+                        ? `OK ${radarrResult.app_name || "Radarr"} ${radarrResult.version || ""}`
                         : `ERROR: ${radarrResult.error}`}
                     </div>
                   )}
@@ -326,7 +351,7 @@ export default function SettingsPage() {
                     <Input id="sonarr-url" value={form.sonarr_url} onChange={(e) => updateField("sonarr_url", e.target.value)} disabled={loading || saving} placeholder="http://192.168.30.x:8989" className="bg-black/50 border-primary/50 text-primary font-mono" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="sonarr-key" className="uppercase text-xs tracking-widest">Sonarr API Key</Label>
+                    <Label htmlFor="sonarr-key" className="uppercase text-xs tracking-widest">Sonarr API Key {saved.sonarr && "· desada"}</Label>
                     {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="sonarr-key" type="password" value={form.sonarr_api_key} onChange={(e) => updateField("sonarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
@@ -337,7 +362,7 @@ export default function SettingsPage() {
                   {sonarrResult && (
                     <div className={`text-xs font-mono ${sonarrResult.success ? "text-primary" : "text-red-400"}`}>
                       {sonarrResult.success
-                        ? `OK ${sonarrResult.app_name || "Sonarr"} ${sonarrResult.version} | ${sonarrResult.item_count ?? 0} sèries`
+                        ? `OK ${sonarrResult.app_name || "Sonarr"} ${sonarrResult.version || ""}`
                         : `ERROR: ${sonarrResult.error}`}
                     </div>
                   )}
@@ -393,7 +418,8 @@ export default function SettingsPage() {
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">qBittorrent</h2>
+            <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">qBittorrent {saved.qbittorrent && "· credencial desada"}</h2>
+            <p className="text-xs">Contrasenya o clau API. Per a Bearer, escriu Authorization com a capçalera.</p>
             <div className="grid gap-4 bg-primary/5 p-6 border border-primary/20">
               <div className="flex items-center justify-between border border-primary/20 bg-black/30 px-4 py-3">
                 <div>
@@ -425,7 +451,7 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key" className="uppercase text-xs tracking-widest">API Key</Label>
-                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key" type="password" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key-header" className="uppercase text-xs tracking-widest">API Key Header</Label>
@@ -473,7 +499,7 @@ export default function SettingsPage() {
                 {testResult && (
                   <div className={`text-xs font-mono ${testResult.success ? "text-primary" : "text-red-400"}`}>
                     {testResult.success
-                      ? `OK ${testResult.version} | API ${testResult.api_version} | ${testResult.categories_count} categories`
+                      ? `OK qBittorrent · ${testResult.categories_count} categories`
                       : `ERROR: ${testResult.error}`}
                   </div>
                 )}

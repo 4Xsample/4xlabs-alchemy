@@ -55,6 +55,13 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             '--no-first-run','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
             '--user-data-dir='+str(root/'webdriver')]}
         session = '/session/'+wd('/session',{'capabilities':{'alwaysMatch':{'goog:chromeOptions':opts}}})['sessionId']
+        wd('/url', {'url':base+'/settings'})
+        wait('document.querySelector("#radarr-key:enabled")')
+        assert js('document.querySelectorAll("input[type=password]").length') == 4
+        for index, name in enumerate(('Radarr','Sonarr','qBittorrent'),1):
+            click('Test '+name)
+            wait(f'document.body.innerText.match(/ERROR:/g)?.length === {index}')
+        print('OK Chromium: integration fields and three visible failures')
         wd('/url', {'url':base})
         wait('document.querySelectorAll("button[role=switch]:enabled").length===9')
         click('PELICULES')

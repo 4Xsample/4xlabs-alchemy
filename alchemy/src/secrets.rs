@@ -41,6 +41,36 @@ pub fn get(id: &str) -> Result<String> {
         None => read(&config::base("CONFIG")?.join("credentials"), id, false),
     }
 }
+pub fn managed() -> bool {
+    std::env::var_os("CREDENTIALS_DIRECTORY").is_some()
+}
+fn web_dir() -> Result<PathBuf> {
+    Ok(config::base("CONFIG")?.join("web-credentials"))
+}
+pub fn web(id: &str) -> Result<Option<serde_json::Value>> {
+    ensure!(matches!(id, "radarr" | "sonarr" | "qbittorrent"));
+    if managed() {
+        return Ok(None);
+    }
+    let dir = web_dir()?;
+    if !dir.join(id).try_exists()? {
+        return Ok(None);
+    }
+    Ok(Some(serde_json::from_str(&read(&dir, id, false)?)?))
+}
+pub fn save_web(id: &str, data: &[u8]) -> Result<()> {
+    ensure!(!managed() && matches!(id, "radarr" | "sonarr" | "qbittorrent"));
+    let dir = web_dir()?;
+    config::mkdir(&dir)?;
+    let m = dir.symlink_metadata()?;
+    ensure!(
+        dir.canonicalize()? == dir
+            && m.mode() & 0o077 == 0
+            && m.uid() == unsafe { libc::geteuid() },
+        "Directori de credencials no privat"
+    );
+    config::write(&dir.join(id), data, true)
+}
 #[test]
 fn private_only() -> Result<()> {
     use std::os::unix::fs::{PermissionsExt, symlink};

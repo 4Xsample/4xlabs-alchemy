@@ -31,6 +31,8 @@ def start(root, src):
                     events.append('parse')
                     return self.reply({'feature': {'originalLanguage': {'name': 'Spanish'}}})
                 return self.reply({'appName': 'Fixture', 'version': '3'})
+            if self.headers.get('Authorization') == 'Bearer fixture' and url.path.endswith('/categories'):
+                return self.reply({'radarr': {}})
             assert self.headers['Cookie'] == 'SID=fixture'
             if url.path.endswith('/categories'):
                 return self.reply({'radarr': {}})

@@ -3,7 +3,7 @@ use crate::{
     queue::{Queue, Shared},
     reports,
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use axum::{
     Json, Router,
     body::{Body, Bytes},
@@ -120,22 +120,20 @@ fn api(
         ("GET", "/api/config") => {
             let mut public = cfg;
             for id in ["radarr", "sonarr", "qbittorrent"] {
-                public[id]["credential_configured"] = json!(crate::secrets::get(id).is_ok());
+                public[id]["credential_configured"] =
+                    json!(crate::adapters::configured(&public, id));
             }
-            public["external_credentials"] = json!(true);
+            public["external_credentials"] = json!(crate::secrets::managed());
             public
         }
         ("PUT", "/api/config") => {
             let _l = app.guard.lock().unwrap();
             let mut state = q.lock().unwrap();
-            ensure!(!state.active());
+            ensure!(
+                !state.active(),
+                "Espera que acabi el lot o l’aturada abans de desar"
+            );
             for id in ["radarr", "sonarr", "qbittorrent"] {
-                for field in ["password", "api_key"] {
-                    ensure!(
-                        body[id][field].as_str().unwrap_or("").is_empty(),
-                        "Usa credencials externes"
-                    );
-                }
                 for field in ["url", "host"] {
                     ensure!(
                         !body[id][field]
@@ -155,6 +153,7 @@ fn api(
                     }
                 }
             }
+            crate::adapters::save(&c, &body)?;
             config::write(&config::file()?, &serde_json::to_vec_pretty(&c)?, true)?;
             state.plan = V::Null;
             state.catalog = json!({});
@@ -245,10 +244,9 @@ fn api(
             } else {
                 body["service"].as_str().context("Servei absent")?
             };
-            if body["url"].as_str().is_some_and(|x| x != cfg[id]["url"]) {
-                bail!("Desa i autoritza localment la URL abans de provar-la");
-            }
-            crate::adapters::test(&cfg, id)?
+            crate::adapters::test(&cfg, id, &body).unwrap_or_else(
+                |e| json!({"service":id,"success":false,"error":e.to_string(),"url":""}),
+            )
         }
         _ => return Ok(StatusCode::NOT_FOUND.into_response()),
     };

@@ -89,6 +89,25 @@ def main(binary, client, presets, video_case=None):
             if video_case:
                 providers['video']={'preset_movies':video_case.name}
             call("/api/config", {"paths": paths, **providers}, "PUT")
+            if server:
+                conf=d/'config/4xlabs-alchemy'
+                for name in ('radarr','sonarr','qbittorrent'):
+                    endpoint=providers[name]['url']
+                    route='/api/qbittorrent/test' if name=='qbittorrent' else '/api/arr/test'
+                    payload={'url':endpoint, 'password' if name=='qbittorrent' else 'api_key':'fixture'}
+                    assert call(route,dict(payload,service=name))['success']
+                    private=conf/'web-credentials'/name
+                    if name=='qbittorrent':
+                        assert call(route,{'url':endpoint,'api_key':'fixture','api_key_header':'Authorization'})['success']
+                    assert not private.exists()
+                    call('/api/config',{name:payload},'PUT')
+                    assert private.stat().st_mode & 0o777 == 0o600
+                    assert 'fixture' not in (conf/'config.json').read_text()
+                    call('/api/config',{name:{'api_key':'','password':''}},'PUT')
+                    assert call('/api/config')[name]['credential_configured']
+                    failure=call(route,{'service':name,'url':endpoint+'/other'})
+                    assert not failure['success'] and 'URL' in failure['error']
+                print('OK: drafts, private storage, empty fields, endpoint pinning')
             if server or real:
                 for name in ('sonarr', 'radarr'):
                     assert call('/api/arr/test', {'service': name})['success']

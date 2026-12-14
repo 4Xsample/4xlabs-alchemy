@@ -54,7 +54,61 @@ fn session_formats() {
         assert!(!session_cookie(value));
     }
 }
+fn draft(id: &str, url: &str, body: &V) -> Result<Option<V>> {
+    let api = body["api_key"].as_str().unwrap_or("").trim();
+    let pass = body["password"].as_str().unwrap_or("");
+    if api.is_empty() && pass.is_empty() {
+        return Ok(None);
+    }
+    ensure!(!secrets::managed(), "Credencials gestionades externament");
+    ensure!(
+        pass.is_empty() || (id == "qbittorrent" && api.is_empty()),
+        "Tria clau API o contrasenya, no totes dues"
+    );
+    let key = if api.is_empty() { pass } else { api };
+    ensure!(!key.contains(['\n', '\r', '\0']), "Credencial no vàlida");
+    let header = if id == "qbittorrent" && !api.is_empty() {
+        body["api_key_header"].as_str().unwrap_or("Authorization")
+    } else {
+        ""
+    };
+    ensure!(
+        header.is_empty()
+            || header.eq_ignore_ascii_case("Authorization")
+            || header.eq_ignore_ascii_case("X-API-Key"),
+        "Capçalera admesa: Authorization o X-API-Key"
+    );
+    let record = json!({"url":url,"key":key,"header":header});
+    ensure!(
+        serde_json::to_vec(&record)?.len() <= 8192,
+        "Credencial massa llarga"
+    );
+    Instance::from_record(url, &record)?;
+    Ok(Some(record))
+}
+pub fn save(cfg: &V, body: &V) -> Result<()> {
+    let mut pending = vec![];
+    for id in ["radarr", "sonarr", "qbittorrent"] {
+        let url = cfg[id]["url"].as_str().unwrap_or("");
+        if let Some(record) = draft(id, url, &body[id])? {
+            pending.push((id, serde_json::to_vec(&record)?));
+        } else if let Some(old) = secrets::web(id)?
+            && old["url"] != url
+            && cfg[id]["enabled"] == true
+        {
+            bail!("{id}: torna a introduir la credencial per canviar la URL");
+        }
+    }
+    for (id, data) in pending {
+        secrets::save_web(id, &data)?;
+    }
+    Ok(())
+}
+pub fn configured(cfg: &V, id: &str) -> bool {
+    Instance::pinned(cfg, id).is_ok()
+}
 struct Instance {
+    token: bool,
     http: Client,
     origin: String,
     key: String,
@@ -71,6 +125,7 @@ impl Instance {
                 && u.query().is_none()
         );
         Ok(Self {
+            token: false,
             origin: url.trim_end_matches('/').to_owned(),
             key,
             http: Client::builder()
@@ -81,10 +136,44 @@ impl Instance {
                 .build()?,
         })
     }
+    fn from_record(url: &str, r: &V) -> Result<Self> {
+        ensure!(url == r["url"], "URL diferent: introdueix una clau nova");
+        let mut i = Self::new(
+            url,
+            r["key"].as_str().context("Falta la credencial")?.to_owned(),
+        )?;
+        let h = r["header"].as_str().unwrap_or("");
+        if !h.is_empty() {
+            let mut headers = reqwest::header::HeaderMap::new();
+            let (name, value) = if h.eq_ignore_ascii_case("Authorization") {
+                ("authorization", format!("Bearer {}", i.key))
+            } else {
+                ("x-api-key", i.key.clone())
+            };
+            let mut v =
+                reqwest::header::HeaderValue::from_str(&value).context("Clau API no vàlida")?;
+            v.set_sensitive(true);
+            headers.insert(name, v);
+            i.http = Client::builder()
+                .default_headers(headers)
+                .connect_timeout(Duration::from_secs(3))
+                .timeout(Duration::from_secs(8))
+                .redirect(Policy::none())
+                .no_proxy()
+                .build()?;
+            i.token = true;
+        }
+        Ok(i)
+    }
     fn pinned(cfg: &V, id: &str) -> Result<Self> {
+        if let Some(record) = secrets::web(id)? {
+            return Self::from_record(cfg[id]["url"].as_str().unwrap_or(""), &record);
+        }
+
         let path = config::base("CONFIG")?.join("endpoints.json");
-        let allowed: V =
-            serde_json::from_slice(&std::fs::read(path).context("Cal configurar endpoints.json")?)?;
+        let allowed: V = serde_json::from_slice(
+            &std::fs::read(path).context("Falta la clau API o la contrasenya")?,
+        )?;
         let url = cfg[id]["url"].as_str().context("Falta URL")?;
         ensure!(
             !url.is_empty() && allowed[id] == url,
@@ -101,6 +190,9 @@ impl Instance {
             .header("X-Api-Key", &self.key)
     }
     fn login(&self, user: &str) -> Result<String> {
+        if self.token {
+            return Ok(String::new());
+        }
         let mut r = request(
             self.http
                 .post(format!("{}/api/v2/auth/login", self.origin))
@@ -197,9 +289,17 @@ pub fn original(cfg: &V, cat: &str, title: &str, services: &mut V) -> Option<Str
         }
     }
 }
-pub fn test(cfg: &V, id: &str) -> Result<V> {
+pub fn test(cfg: &V, id: &str, body: &V) -> Result<V> {
     ensure!(matches!(id, "radarr" | "sonarr" | "qbittorrent"));
-    let i = Instance::pinned(cfg, id)?;
+    let mut cfg = cfg.clone();
+    config::update(&mut cfg[id], body)?;
+    let url = cfg[id]["url"].as_str().unwrap_or("");
+    ensure!(!url.is_empty(), "Falta la URL");
+    let i = if let Some(r) = draft(id, url, body)? {
+        Instance::from_record(url, &r)?
+    } else {
+        Instance::pinned(&cfg, id)?
+    };
     if id == "qbittorrent" {
         let sid = i.login(cfg[id]["username"].as_str().unwrap_or(""))?;
         let cats = data(
@@ -217,6 +317,7 @@ pub fn test(cfg: &V, id: &str) -> Result<V> {
         );
     }
     let s = data(i.arr("system/status"))?;
+    ensure!(s["version"].is_string(), "Resposta ARR sense versió");
     Ok(
         json!({"success":true,"service":id,"url":i.origin,"app_name":s["appName"],"version":s["version"]}),
     )

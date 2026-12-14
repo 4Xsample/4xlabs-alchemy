@@ -19,6 +19,7 @@ export interface PipelineSelection {
 }
 
 export interface ArrServiceConfig {
+  credential_configured?: boolean;
   enabled: boolean;
   url: string;
   api_key: string;
@@ -33,6 +34,7 @@ export interface ApiConfig {
     plex_destination: string;
   };
   qbittorrent: {
+    credential_configured?: boolean;
     enabled: boolean;
     host: string;
     port: number;
