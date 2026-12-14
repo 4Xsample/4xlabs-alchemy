@@ -1,4 +1,5 @@
 mod config;
+mod storage;
 use anyhow::{Result, bail};
 use std::process::Command;
 fn doctor() -> Result<()> {
