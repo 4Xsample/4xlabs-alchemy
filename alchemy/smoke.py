@@ -49,6 +49,7 @@ def main(binary, client, presets, video_case=None):
             target.parent.mkdir(mode=0o700)
             src.rename(target)
             src=target
+        original_size = src.stat().st_size
         digest = hashlib.sha256(src.read_bytes()).digest()
         sp.run([binary, "import-presets", presets], env=env, check=True, timeout=10)
         service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
@@ -132,7 +133,13 @@ def main(binary, client, presets, video_case=None):
                     time.sleep(.1)
                 raise TimeoutError
             wait()
-            assert call("/api/report/latest")["summary"]["successes"] == 1
+            report = call('/api/report/latest')
+            assert report['summary']['successes'] == 1
+            row, = report['results']
+            assert row['original_size'] == report['summary']['total_original_size'] == original_size
+            output_size = Path(row['output_path']).stat().st_size
+            assert row['output_size'] == report['summary']['total_output_size'] == output_size
+            assert report['summary']['space_saved'] == max(0, original_size-output_size)
             out = d / 'plex_destination/radarr' / ('sample - PL00000 - Prova.mp4' if disc else 'sample.mp4')
             if not replace:
                 assert out.is_file() and hashlib.sha256(src.read_bytes()).digest() == digest

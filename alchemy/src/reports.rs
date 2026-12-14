@@ -11,13 +11,27 @@ fn summarize(rows: &[&V]) -> V {
             .map(|r| r[k].as_u64().unwrap_or(0) as i64)
             .sum::<i64>()
     };
-    let a = sum("original_size");
+    let a = rows
+        .iter()
+        .filter_map(|r| r["original_size"].as_i64())
+        .sum::<i64>();
     let b = sum("output_size");
+    // Failed jobs and unknown source sizes are not savings.
+    let comparable = rows.iter().filter(|r| {
+        r["success"] == true && r["original_size"].is_u64() && r["output_size"].is_u64()
+    });
+    let (source, output) = comparable.fold((0i64, 0i64), |(a, b), r| {
+        (
+            a + r["original_size"].as_i64().unwrap_or(0),
+            b + r["output_size"].as_i64().unwrap_or(0),
+        )
+    });
+    let saved = (source - output).max(0);
     let duration = rows
         .iter()
         .filter_map(|r| r["duration_seconds"].as_f64())
         .sum::<f64>();
-    json!({"total_results":total,"successes":ok,"failures":total-ok,"success_rate":100.*ok as f64/total.max(1)as f64,"total_original_size":a,"total_output_size":b,"original_size":a,"output_size":b,"duration_seconds":duration,"total_duration":duration,"space_saved":a-b,"compression_ratio":100.*(a-b)as f64/a.max(1)as f64})
+    json!({"total_results":total,"successes":ok,"failures":total-ok,"success_rate":100.*ok as f64/total.max(1)as f64,"total_original_size":a,"total_output_size":b,"original_size":a,"output_size":b,"duration_seconds":duration,"total_duration":duration,"space_saved":saved,"compression_ratio":100.*saved as f64/source.max(1)as f64})
 }
 pub fn save(dir: &Path, s: &V, rows: &[V]) -> Result<String> {
     let now = chrono::Utc::now();
@@ -90,6 +104,21 @@ pub fn history(dir: &Path, limit: usize) -> Result<Vec<V>> {
         out.push(item);
     }
     Ok(out)
+}
+#[test]
+fn comparable_sizes() {
+    let ok = json!({"success":true,"original_size":100,"output_size":60});
+    let failed = json!({"success":false,"original_size":200});
+    let disc = json!({"success":true,"output_size":300});
+    let summary = summarize(&[&ok, &failed, &disc]);
+    assert_eq!(summary["total_original_size"], 300);
+    assert_eq!(summary["total_output_size"], 360);
+    assert_eq!(summary["space_saved"], 40);
+    assert_eq!(summary["compression_ratio"], 40.0);
+    assert_eq!(
+        summarize(&[&json!({"success":true,"original_size":3,"output_size":8})])["space_saved"],
+        0
+    );
 }
 #[test]
 fn persisted() -> Result<()> {

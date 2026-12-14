@@ -400,6 +400,12 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                 job
             };
             let before = Instant::now();
+            // The input may be atomically replaced or retired before the report is saved.
+            let original_size = path(&j)
+                .ok()
+                .and_then(|p| p.metadata().ok())
+                .filter(|m| m.is_file())
+                .map(|m| m.len());
             let out = process(&q, &cfg, &scope, &j);
             let action = if out.is_ok() && checkpoint(&q).is_ok() {
                 crate::adapters::confirm(&cfg, &j)
@@ -432,7 +438,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     }
                 }
             }
-            rows.push(json!({"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":j["path"].as_str().and_then(|p|std::fs::metadata(p).ok()).map(|m|m.len()),"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+            rows.push(json!({"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
         }
         let mut s = q.lock().unwrap();
         s.status["pipeline"] = json!(if s.status["pipeline"] == "stopping" {

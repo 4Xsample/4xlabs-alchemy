@@ -22,7 +22,7 @@ API interna que consumeix Pipboy-Transfer. El contracte el defineixen [`src/web_
 
 ## Informes
 
-- `GET /api/report/latest`: últim informe disponible; `404` si no n’hi ha.
+- `GET /api/report/latest`: últim informe disponible; `404` si no n’hi ha. En Rust, `original_size` es captura abans de convertir o substituir el fitxer. Si la font és un directori, la mida desconeguda és `null`, no la mida de l’entrada del directori. `total_original_size` inclou totes les fonts de mida coneguda. `space_saved` i `compression_ratio` només comparen parelles reeixides amb les dues mides conegudes i no baixen de zero. Són diferències de mida multimèdia, no espai alliberat al disc.
 - `GET /api/report/history?limit=20`: retorna `reports`, amb les metadades dels informes. `limit` és enter, per defecte 20, limitat a l’interval 1–100.
 - `GET /api/report/{report_id}`: informe per identificador retornat a l’historial; `404` si no existeix.
 
