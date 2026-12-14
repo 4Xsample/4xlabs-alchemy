@@ -22,7 +22,7 @@ import {
   startPipeline,
 } from "@/lib/api";
 
-import AudioInspector from '@/components/AudioInspector';
+import AudioInspector, { TrackPlay } from '@/components/AudioInspector';
 
 export default function PlanPage() {
   const [editions, setEditions] = useState<Record<string,string>>({});
@@ -309,7 +309,7 @@ export default function PlanPage() {
                       [{openDiscs[id]?'−':'+'}] <b>{rows[0].display_title}</b> · BLU-RAY · {selected.length ? `${selected.length} en cua` : 'Sense selecció'}
                     </button>
                     {openDiscs[id] && <div className="space-y-2 pl-4">
-                      <div className="text-xs opacity-70 break-all">{rows[0].name} · {rows.length} playlists</div>
+                      <div className="text-xs opacity-70 break-all">{rows[0].name} · {rows.length} títols</div>
                       <button className="border px-2 text-xs" onClick={()=>setShowShort({...showShort,[id]:!showShort[id]})}>{showShort[id]?'Amaga':'Mostra'} títols de menys de 10 min</button>
                       <button className="ml-2 border px-2 text-xs" onClick={()=>setExcludedIds({...excludedIds,...Object.fromEntries(rows.map(r=>[r.id,true]))})}>Omet disc</button>
                       {Array.from(groups.entries()).map(([group, variants])=>{
@@ -317,7 +317,7 @@ export default function PlanPage() {
                         return <div key={group} className="border-l border-primary/40 pl-3 space-y-1">
                           <b>{new Date(d.duration*1000).toISOString().slice(11,19)} · {d.chapters} capítols</b>
                           {variants.map(row=><div key={row.id} className="flex gap-2 flex-wrap items-center text-xs">
-                            <label className="cursor-pointer"><input type="checkbox" disabled={!row.tracks.length} checked={!excludedIds[row.id]} onChange={()=>toggleExclude(row.id)}/> {String(row.disc!.playlist).padStart(5,'0')} · {row.source_resolution} {row.disc!.hdr?'HDR':''} · {row.tracks.length} pistes · {Array.from(new Set(row.tracks.map(t=>t.name))).join(' / ')}</label>
+                            <label className="cursor-pointer"><input type="checkbox" disabled={!row.tracks.length} checked={!excludedIds[row.id]} onChange={()=>toggleExclude(row.id)}/> {row.disc!.playlists.map(n=>String(n).padStart(5,'0')).join(' + ')} · {row.source_resolution} {row.disc!.hdr?'HDR':''} · {row.tracks.length} pistes · {Array.from(new Set(row.tracks.map(t=>t.name))).join(' / ')}</label>
                             {!excludedIds[row.id] && <input aria-label={`Edició ${row.disc!.playlist}`} maxLength={80} placeholder="Nom de l’edició" value={editions[row.id] || ''} className="border border-primary/60 bg-black p-1" onChange={e=>setEditions({...editions,[row.id]:e.target.value})}/>}
                           </div>)}
                         </div>;
@@ -445,7 +445,7 @@ export default function PlanPage() {
                             </div>
                           </div>
 
-                          <AudioInspector item={item}/>
+                          <AudioInspector item={item}>
                           {/* Active / Draggable Tracks */}
                           <div className="space-y-1.5">
                             {chosenTracks.map((track, idx) => {
@@ -492,8 +492,9 @@ export default function PlanPage() {
                                 >
                                   <GripVertical className="w-3.5 h-3.5 text-primary/55 shrink-0" />
                                   <span className="bg-primary text-black font-bold text-[10px] px-1.5 shrink-0">
-                                    #{idx + 1}
+                                    Sortida {idx + 1}
                                   </span>
+                                  <TrackPlay track={track} compact/>
                                   <span className="font-bold">
                                     {track.name}
                                     {track.is_vo && (
@@ -554,6 +555,7 @@ export default function PlanPage() {
                                   key={track.hb_index}
                                   className="flex items-center gap-2 px-2.5 py-1 border border-primary/20 text-xs text-primary/60"
                                 >
+                                  <TrackPlay track={track} compact/>
                                   <span>
                                     {track.name}
                                     {track.is_vo && (
@@ -577,6 +579,7 @@ export default function PlanPage() {
                             </div>
                           )}
 
+                          </AudioInspector>
                           <div className="text-[10px] text-primary/45 flex justify-between pt-1">
                             <span>Arxiu: {item.name}</span>
                             <span>

@@ -42,7 +42,8 @@ def audio(clip):
     codecs = {128: 'LPCM', 129: 'AC3', 130: 'DTS', 131: 'TrueHD', 132: 'EAC3',
               133: 'DTS-HD', 134: 'DTS-HD MA'}
     return [dict(index=i+1, language=s.lang.decode('ascii', 'replace') or 'und',
-                 pid=s.pid, codec=codecs.get(s.coding, ''), channels={1: 1, 3: 2}.get(s.format, 0),
+                 pid=s.pid, coding=s.coding, layout=s.format, rate=s.rate, subpath=s.sub,
+                 codec=codecs.get(s.coding, ''), channels={1: 1, 3: 2}.get(s.format, 0),
                  title=f'PID {s.pid:#x}') for i, s in enumerate(clip.streams[1][:clip.counts[1]])] if clip.counts[1] else []
 
 
@@ -54,7 +55,14 @@ def describe(t):
     dims = {1:'720x480', 2:'720x576', 3:'720x480', 4:'1920x1080', 5:'1280x720',
             6:'1920x1080', 7:'720x576', 8:'3840x2160'}
     chapters = [[x.start, x.start+x.duration] for x in t.chapter[:t.chapters]] if t.chapters else []
+    # Compare exact playlist times (90 kHz), not rounded runtime or clip count.
+    timeline = [(x.name.decode('ascii'), x.start, x.begin, x.end, x.packets,
+                 x.still, x.time) for x in clips]
+    mergeable = t.angles == 1 and all(
+        x.counts[0] == 1 and x.streams[0][0].sub == 255 and x.name and not x.still
+        for x in clips)
     return dict(playlist=t.playlist, duration=t.duration/90000, chapters=t.chapters,
+                timeline=timeline, mergeable=mergeable,
                 chapter_ticks=chapters, clips=t.count, group=f'{t.duration}:{t.chapters}',
                 tracks=tracks, resolution=dims.get(video.format, '?'), hdr=bool(video.hdr),
                 video_pid=video.pid, size=sum(x.packets*192 for x in clips),

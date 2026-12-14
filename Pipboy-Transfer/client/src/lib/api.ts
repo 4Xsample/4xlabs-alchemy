@@ -78,7 +78,7 @@ export interface PlanAudioTrack {
 
 export interface PlanVideoItem {
   fingerprint: string;
-  disc?: { id: string; playlist: number; duration: number; chapters: number; clips: number; group: string; hdr: boolean };
+  disc?: { id: string; playlist: number; playlists: number[]; duration: number; chapters: number; clips: number; group: string; hdr: boolean };
   id: string;
   name: string;
   path: string;

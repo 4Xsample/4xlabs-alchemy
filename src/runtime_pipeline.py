@@ -246,6 +246,7 @@ def build_execution_plan(
                 job_id = f'disc:{source.fingerprint}:{playlist:05d}'
                 disc = {k: info[k] for k in ('playlist', 'duration', 'chapters', 'clips', 'group', 'hdr')}
                 disc['id'] = key
+                disc['playlists'] = info.get('playlists', [playlist])
                 probe = sources.as_probe(info)
             else:
                 probe = probe_media_file(mf.path)

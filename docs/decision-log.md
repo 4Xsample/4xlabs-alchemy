@@ -47,3 +47,10 @@
 - **Context i opcions:** una ISO pot contenir més d’un muntatge, variants regionals i menús. Una cua separada duplica la revisió d’àudio; escollir el títol més llarg pot seleccionar contingut aliè a la pel·lícula.
 - **Decisió:** permetre zero o més playlists explícites dins el pla habitual. El remux local substitueix la còpia íntegra de la ISO de D001; l’original es conserva. No inferir una edició ni una VO. L’audició és compartida amb els fitxers normals.
 - **Conseqüències:** cal tenir accés a la font durant l’extracció, reservar espai i distingir l’èxit de cada edició del lliurament del conjunt. L’omissió d’un disc no impedeix convertir la resta.
+
+## D007 — Unificar només variants del mateix vídeo físic
+
+- **Data:** 2026-12-14. **Estat:** adoptada en desenvolupament.
+- **Context:** una autoria regional pot exposar diferents PID d’àudio sobre els mateixos clips. La mateixa durada no demostra identitat de muntatge.
+- **Decisió:** dins d’un sol disc, comparar l’ordre i els temps exactes dels clips, paquets, capítols, PID de vídeo, resolució i HDR. No combinar múltiples angles, subcamins d’àudio, formats de pista inestables o descripcions contradictòries d’un PID. Conservar els índexs de la playlist de número més baix i afegir els PID nous al final. No deduplicar mai per idioma.
+- **Conseqüències:** l’audició i el remux utilitzen el mateix catàleg. No hi ha sincronització aproximada ni barreja entre edicions. Una selecció antiga d’una variant absorbida no es trasllada per posició: podria apuntar a un altre àudio.

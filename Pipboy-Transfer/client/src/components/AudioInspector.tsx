@@ -1,8 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import type { PlanVideoItem } from '@/lib/api';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { PlanAudioTrack, PlanVideoItem } from '@/lib/api';
+
+const Playback = createContext<{play: (n: number) => void; active: number | null} | null>(null);
+
+export function TrackPlay({track, compact = false}: {track: PlanAudioTrack; compact?: boolean}) {
+  const playback = useContext(Playback)!;
+  const active = playback.active === track.hb_index;
+  return <button type="button" title={track.detail} aria-pressed={active}
+    aria-label={`Escolta pista ${track.hb_index} · ${track.name} · ${track.detail}`}
+    className={`shrink-0 border border-primary/40 px-2 py-1 cursor-pointer hover:bg-primary hover:text-black ${active ? 'bg-primary text-black' : 'text-primary'}`}
+    onClick={()=>playback.play(track.hb_index)}>▶ {track.hb_index}{!compact && ` ${track.name}`}</button>;
+}
 
 let playing: HTMLAudioElement | undefined;
-export default function AudioInspector({item}: {item: PlanVideoItem}) {
+export default function AudioInspector({item, children}: {item: PlanVideoItem; children: ReactNode}) {
+  const [active, setActive] = useState<number | null>(null);
   const [start, setStart] = useState(0);
   const [message, setMessage] = useState('');
   const ref = useRef<HTMLAudioElement>(null);
@@ -31,11 +43,13 @@ export default function AudioInspector({item}: {item: PlanVideoItem}) {
     const audio = ref.current!;
     playing?.pause(); playing = audio;
     audio.src = `/api/audition?${query}&track=${index}`;
+    setActive(index);
     setMessage(`Pista ${index} · ${start} s`);
-    audio.play().catch(e => { if (e.name !== 'AbortError') setMessage('Fragment no disponible'); });
+    audio.play().catch(e => { if (e.name !== 'AbortError') { setActive(null); setMessage('Fragment no disponible'); } });
   }
   const btn = 'border border-primary/40 px-2 py-1 hover:bg-primary hover:text-black cursor-pointer';
-  return <section className="space-y-2 text-xs text-primary">
+  return <Playback.Provider value={{play, active}}>
+  <section className="space-y-2 text-xs text-primary">
     <div className="flex flex-wrap gap-2 items-center"><b>AUDICIÓ · 10 s</b>
       <button className={btn} onClick={() => seek(start-30)}>−30 s</button>
       <input className="w-20 bg-black border border-primary/40 p-1" aria-label="Inici en segons" type="number" min={0} max={limit} value={start} onChange={e=>seek(Number(e.target.value))}/> s
@@ -44,7 +58,9 @@ export default function AudioInspector({item}: {item: PlanVideoItem}) {
       <button className={btn} onClick={()=>{ref.current?.pause(); setMessage('');}}>■ Atura</button>
       <span role="status">{message}</span>
     </div>
-    <div className="flex flex-wrap gap-1">{item.tracks.map(t => <button key={t.hb_index} title={t.detail} className={btn} onClick={()=>play(t.hb_index)}>▶ {t.hb_index} {t.name}</button>)}</div>
-    <audio ref={ref} preload="none" onEnded={()=>setMessage('')}/>
-  </section>;
+    <div className="flex flex-wrap gap-1">{item.tracks.map(t => <TrackPlay key={t.hb_index} track={t}/>)}</div>
+    <audio ref={ref} preload="none" onPause={e=>{if(e.currentTarget.paused){setActive(null);setMessage('');}}}/>
+  </section>
+  {children}
+  </Playback.Provider>;
 }

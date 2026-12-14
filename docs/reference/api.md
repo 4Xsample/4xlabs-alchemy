@@ -32,8 +32,8 @@ L’API no és una interfície pública versionada. No té el model d’autentic
 
 ## Discs i audició
 
-`POST /api/plan` afegeix `disc_errors` i una `fingerprint` a cada vídeo. Una playlist és un element amb identificador propi i `disc` (`id` de la font, `playlist`, `duration` en segons, `clips`, `chapters`, `group` i `hdr`). La coincidència de grup no certifica que dues edicions siguin idèntiques.
+`POST /api/plan` afegeix `disc_errors` i una `fingerprint` a cada vídeo. Cada muntatge té un identificador propi i `disc` (`id` de la font, `playlist` de referència, `playlists` amb totes les variants compatibles inclosa la de referència, `duration` en segons, `clips`, `chapters`, `group` i `hdr`). La coincidència de grup no certifica que dues edicions siguin idèntiques.
 
 - `GET /api/audition?key=…&track=1&start=0`: fragment WAV; `key` és l’`id` del vídeo del pla, `track` comença a 1 i `start` s’expressa en segons.
 - `GET /api/dialogue?key=…&start=0`: llista `times` de marques temporals orientatives; pot ser buida. No s’incorporen subtítols a la sortida.
-- `POST /api/pipeline/start`: `disc_editions` associa cada identificador escollit a una etiqueta d’edició. Cal aportar també `audio_plan` per a cada playlist triada. Si no hi ha mapa d’edicions no es processa cap disc. Si l’etiqueta és buida s’utilitza el número de playlist. Un pla obsolet o una selecció invàlida de disc retorna `409`; torna a generar el pla i revisa la selecció.
+- `POST /api/pipeline/start`: `disc_editions` associa cada identificador escollit a una etiqueta d’edició. Cal aportar també `audio_plan` per a cada muntatge triat. Si no hi ha mapa d’edicions no es processa cap disc. Si l’etiqueta és buida s’utilitza el número de playlist. Un pla obsolet o una selecció invàlida de disc retorna `409`; torna a generar el pla i revisa la selecció.

@@ -14,8 +14,43 @@ def _reader(path, *args):
     return json.loads(p.stdout)
 
 
+def _unify(rows):
+    """Union only main-path PIDs from the same physical edit of one disc."""
+    groups = {}
+    for row in sorted(rows, key=lambda x: x['playlist']):
+        tracks = row['tracks']
+        pids = {t['pid'] for t in tracks}
+        eligible = (row['stable'] and row['mergeable'] and row['timeline'] and tracks
+                    and len(pids) == len(tracks) and all(t['subpath'] == 255 for t in tracks))
+        if eligible:
+            key = (tuple(map(tuple, row['timeline'])), tuple(map(tuple, row['chapter_ticks'])),
+                   row['video_pid'], row['resolution'], row['hdr'], row['duration'])
+        else:
+            key = (row['playlist'],)
+        groups.setdefault(key, []).append(row)
+
+    merged = []
+    for variants in groups.values():
+        base = variants[0]
+        union = {}
+        conflict = False
+        for row in variants:
+            for track in row['tracks']:
+                pid = track['pid']
+                signature = {k: v for k, v in track.items() if k != 'index'}
+                if union.setdefault(pid, signature) != signature:
+                    conflict = True
+        if conflict or len(union) > 255 or len(variants) == 1:
+            merged.extend(variants)
+            continue
+        # Preserve the first playlist's indices; append new PIDs deterministically.
+        tracks = [dict(t, index=i) for i, t in enumerate(union.values(), 1)]
+        merged.append(dict(base, tracks=tracks, playlists=[v['playlist'] for v in variants]))
+    return merged
+
+
 def scan_disc(path):
-    return _reader(path)
+    return _unify(_reader(path))
 
 
 def _title(path, playlist):
