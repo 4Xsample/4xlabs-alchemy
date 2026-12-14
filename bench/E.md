@@ -33,6 +33,10 @@ Paquet `f936312` amb `check-services.sh`: Radarr 7.0.3.10918 i Sonarr 4.0.20.301
 
 Segona passada amb els mateixos binaris: catàlegs sintètics carregats en bases noves amb Radarr i Sonarr aturats, llegits després a través de les API reals. Pel·lícula castellana identificada, pel·lícula desconeguda sense inferència, sèrie japonesa amb avís quan manca la VO. Amb quatre pistes i sense marques de VO, Sonarr permet seleccionar 2, 1 i 4. FFprobe confirma AAC català estèreo, castellà estèreo i japonès mono, sense doblatge anglès. Hash de la font intacte i tres informes. No prova la importació de metadades d’Internet ni cues ARR actives.
 
+### D017 · Fragments reals, no redistribuïts
+
+`alchemy/compare_hdr.py BINARI CLIENT PRESETS --sample fragment.mkv` amb un vídeo PQ i dos àudios etiquetats, castellà i català o castellà i anglès. Prova sense proveïdors, amb ordre explícit. Dos fragments de discos diferents prop del minut 20, HEVC 3840×2160 BT.2020 PQ, àudio multicanal DTS i AC3. Perfil 4Xmovie, Hable contra l’arxiu Git `a8eea32`: 95/95 i 85/85 fotogrames descodificats idèntics, 1920×800 a 24000/1001, H.264 BT.709 limitat i dues pistes AAC estèreo amb ordre conservat. En el disc de doble capa només es compara la base HDR10. No és una prova de pel·lícula completa, de Dolby Vision, de sincronització labial ni de reproducció al dispositiu final.
+
 ## Condicions pendents per a E25
 
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.

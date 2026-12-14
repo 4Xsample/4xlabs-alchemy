@@ -155,11 +155,13 @@ def main(binary, client, presets, video_case=None):
             if real:
                 assert plan['services']['radarr']['online'] and category() == 'radarr', plan['services']
             item, = plan["video_items"]
-            assert item["selected_tracks"] == [2, 1]
+            order = getattr(video_case, 'order', [2, 1])
+            if not getattr(video_case, 'sample', None):
+                assert item["selected_tracks"] == order
             if server:
                 assert item['vo_lang'] == 'spa' and events == ['parse']
             assert call("/api/audition?key=" + item["id"] + "&track=1&start=0")[:4] == b"RIFF"
-            body = {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}}
+            body = {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: order}}
             if disc:
                 assert item['disc']['playlists'] == [0]
                 for invalid in [{}, {item['id']: '../bad'}]:
