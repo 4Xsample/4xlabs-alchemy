@@ -3,6 +3,14 @@
 1. En un clon de prova, dins `alchemy/`, executa `cargo test --locked` i `cargo run --locked -- doctor`. Calen Rust, Cargo i FFmpeg/FFprobe del sistema. El diagnòstic ha de retornar `OK` per als codificadors i filtres necessaris.
 2. Si falta una capacitat, revisa el paquet de la distribució. No instal·lis aquest desenvolupament damunt de l’alfa. No és una beta publicada. Usa només fonts descartables i configuració sintètica.
 
+## Alfa supervisada · servei opcional per a una LAN de confiança
+
+`bash alchemy/pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE` des del repositori amb el paquet extret de confiança, el JSON HandBrake, una carpeta nova i l’identificador complet de l’arbre compilat. No reutilitza cap perfil ni modifica el servei anterior. Necessita Python, Bubblewrap, systemd d’usuari, FFmpeg i libbluray. Instal·la al perfil XDG de l’usuari, sense privilegis. `systemctl --user daemon-reload` i `systemctl --user start 4xlabs-alchemy` inicien la prova manual. No activa l’arrencada automàtica.
+
+Amb `ALCHEMY_SUPERVISED_LAN=1` el servei escolta a `0.0.0.0:1313`. Obre `http://IP_DEL_NODE:1313` directament. Sense autenticació ni TLS: qualsevol client amb connectivitat pot llegir informes i controlar la cua compartida. No publicar a internet. Sense aquesta variable el binari escolta només en loopback. Els canvis de configuració invaliden el pla; evita preparar simultàniament dos lots en navegadors diferents.
+
+Copia les fonts a `Entrada/radarr`, `Entrada/tv-sonarr` o `Entrada/lidarr`. El servei només hi té lectura. Importar copia a `Treball`, convertir escriu a `Sortida` i enviar copia a `Lliurament` (no a la biblioteca real). Amb ISO, seleccionar conversió i edició explícita. Les integracions estan desactivades inicialment. L’espai de treball queda confinat; per repetir una prova amb el mateix nom aparta les sortides anteriors o canvia el nom de l’entrada. No es purga res automàticament. Per aturar, comprova la cua i executa `systemctl --user stop 4xlabs-alchemy`. Les dades i informes persisteixen.
+
 ## Configuració
 
 `4xlabs-alchemy paths` resol XDG, sense crear directoris. `import-config /ruta/exemple.yaml` crea `config.json` sense substituir res, només amb els camps admesos. No trasllada les credencials ni activa serveis. Comprova els camins, perfils i opcions no admeses abans d’utilitzar-ho. L’alfa no llegeix aquest fitxer. No utilitzis el mateix directori de treball que l’alfa.
