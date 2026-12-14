@@ -45,12 +45,24 @@ def main(binary, client, presets):
                 raise AssertionError("cross-origin write")
             except HTTPError as exc:
                 assert exc.code == 403
-            call("/api/config", {"paths": paths}, "PUT")
+            server = None
+            providers = {}
+            if os.environ.get('ALCHEMY_MOCK') == '1':
+                import mock_services
+                server, events, providers = mock_services.start(d, src)
+            call("/api/config", {"paths": paths, **providers}, "PUT")
+            if server:
+                for name in ('sonarr', 'radarr'):
+                    assert call('/api/arr/test', {'service': name})['success']
+                assert call('/api/qbittorrent/test', {})['success']
+                assert 'fixture' not in json.dumps(call('/api/config'))
             assert call("/api/config")["paths"] == paths
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
             plan = call("/api/plan", {"pipeline_selection": sel})
             item, = plan["video_items"]
             assert item["selected_tracks"] == [2, 1]
+            if server:
+                assert item['vo_lang'] == 'spa' and events == ['parse']
             assert call("/api/audition?key=" + item["id"] + "&track=1&start=0")[:4] == b"RIFF"
             call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"], "audio_plan": {item["id"]: [2, 1]}})
             call("/api/pipeline/pause", {})
@@ -76,6 +88,11 @@ def main(binary, client, presets):
             wait()
             assert out.read_bytes() == original
             assert len(call("/api/report/history")["reports"]) == 2
+            if server:
+                assert events == ['parse', 'confirmed'], events
+                server.shutdown()
+                server.server_close()
+                print('OK: second provider, VO, credentials, post-delivery category exactly once')
             print("OK: loopback, config, origin, plan, WAV, pause/resume, conversion, delivery, retry, history")
         finally:
             service.terminate()
