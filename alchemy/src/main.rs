@@ -5,6 +5,7 @@ mod engine;
 mod jobs;
 mod probe;
 mod profiles;
+mod providers;
 mod queue;
 mod reports;
 mod secrets;
