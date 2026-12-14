@@ -46,6 +46,10 @@ def main(binary, client, presets):
                 with urlopen(req, timeout=30) as resp:
                     return json.load(resp) if "json" in resp.headers.get_content_type() else resp.read()
             assert b"<html" in call("/").lower()
+            if os.environ.get('ALCHEMY_BROWSER') == '1':
+                dom = sp.run(['chromium','--headless','--disable-gpu','--disable-background-networking','--no-first-run','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+str(d/'browser'),'--virtual-time-budget=3000','--dump-dom',base], env=env, stdout=sp.PIPE, stderr=sp.PIPE,timeout=45,check=True).stdout
+                assert b'<div id="root"><' in dom and b'<button' in dom, dom[-500:]
+                print('Chromium OK:', len(dom), 'bytes DOM')
             try:
                 call("/api/config", {}, "PUT", "https://example.com")
                 raise AssertionError("cross-origin write")
