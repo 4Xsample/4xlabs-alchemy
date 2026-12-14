@@ -1,18 +1,22 @@
 # E24–E25 · Avaluació del candidat intern
 
-**Decisió tècnica: no publicar ni migrar.** L’arbre `10c9266d67802fe9f0e225e009b0ea3c3a13787a` (`2d4559b`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lació. És una prova del candidat, no una acceptació de la beta.
+**Decisió tècnica: no publicar ni migrar.** L’arbre `be5a41bce63f13c5c9bb632c0148e5132af4abdf` (`af41e1f`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lar-lo a l’amfitrió. És una prova del candidat, no una acceptació de la beta.
 
 ## Repetició
 
 Des de l’arrel d’un clon de laboratori, amb les eines de [compilació](../alchemy/README.md), Chromium i ChromeDriver compatibles, HandBrakeCLI, un paquet anterior extret en una carpeta independent, els dos presets JSON 72 i la ISO sintètica de [D6](D.md):
 
 ```sh
-bash alchemy/check-candidate.sh /ruta/anterior /ruta/presets.json /ruta/disc.iso 2d4559b
+bash alchemy/check-candidate.sh /ruta/anterior /ruta/presets.json /ruta/disc.iso af41e1f
 ```
 
 Cal veure `OK candidate tree` amb l’arbre anterior. Es destrueix la còpia temporal; no hi ha instal·lació ni reinici. El codi de proves s’executa des del clon. No usar dades de treball.
 
+En un contenidor Arch net, executar separadament `bash alchemy/check-arch.sh /ruta/paquet.pkg.tar.zst af41e1f` amb el paquet generat per `bash alchemy/package.sh af41e1f /ruta/buida`.
+
 ## Evidència
+
+- Arch base exclou `usr/share/doc/*` amb `NoExtract`: el paquet anterior perdia el marcador. Amb `0.1.0.alpha-2`, `pacman -U` ha resolt les dependències (FFmpeg `2:9.1-2`), `pacman -Qkk` ha comprovat 19 entrades sense alteracions, i `libbluray.so.4` s’ha resolt. Doctor, XDG, client web i API en repòs verificats amb UID 1000, seguits de `pacman -R` sense restes del paquet ni pèrdua del marcador de l’usuari. Retorn comprovat des de `2d4559b` al nou format i enrere. No és una arrencada de sistema ni una prova amb serveis de producció.
 
 - [D3 i D017](D.md): banc independent amb 24/24 coincidències d’etiquetes SDR i 96/96 fotogrames HDR idèntics a la referència. Al paquet, el segon proveïdor identifica la VO mono: −17,275 dBFS en lloc de −20,285 dBFS en la prova de to; HandBrake dona −17,276 dBFS. La pista doblada conserva el perfil estèreo.
 - 22 proves Rust superades amb els presets, inclosa la descodificació SDR, PQ i HLG. Prova separada de les còpies Python: 201 a `a8eea32`, 209 a `3610af2`, paritat dels informes de referència Python. No són 209 proves del motor Rust.
@@ -26,4 +30,4 @@ Cal veure `OK candidate tree` amb l’arbre anterior. Es destrueix la còpia tem
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.
 2. Verificar la paritat d’informes, cues, diàlegs de disc i integracions amb entorns de prova representatius. No extrapolar un simulador als serveis de l’operador.
 3. Mantenir D016 dins el laboratori: falten garanties d’exclusivitat davant compartició externa, proves de recuperació després de pèrdua d’alimentació i validació sobre els sistemes de fitxers objectiu.
-4. Revisar llicències, artefactes i signatures; provar instal·lació en un Arch net i validar l’operació en paral·lel amb autorització. No s’ha instal·lat cap unitat d’usuari ni migrat dades. Publicació i substitució de l’alfa requereixen confirmació separada.
+4. Revisar llicències, artefactes i signatures; validar l’operació en paral·lel amb autorització. No s’ha instal·lat cap unitat d’usuari ni migrat dades. Publicació i substitució de l’alfa requereixen confirmació separada.
