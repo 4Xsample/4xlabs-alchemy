@@ -116,7 +116,19 @@ def main(binary, client, presets, video_case=None):
                 episode.write_bytes(src.read_bytes())
                 series = call('/api/plan', {'pipeline_selection': {'tv-sonarr': sel['radarr']}})
                 assert series['services']['sonarr']['online'], series['services']
-                assert len(series['video_items']) == 1 and not series['video_items'][0]['vo_lang']
+                show, = series['video_items']
+                assert show['vo_lang'] == 'jpn', show['vo_lang']
+                assert show['selected_tracks'] == [2, 1] and 'VO no disponible' in show['warnings']
+                film = src.with_name('Alchemyfilm.2020.1080p.mkv')
+                film.write_bytes(src.read_bytes())
+                catalog = call('/api/plan', {'pipeline_selection': sel})
+                matches = {v['name']: v['vo_lang'] for v in catalog['video_items']}
+                assert matches == {film.name: 'spa', src.name: None}, matches
+                items = {v['name']: v for v in catalog['video_items']}
+                assert items[film.name]['mono_vo'] == [1] and items[film.name]['selected_tracks'] == [2, 1]
+                assert 'VO sense confirmar' in items[src.name]['warnings'] and not items[src.name]['mono_vo']
+                film.unlink()
+                print('OK catalog: Japanese series, Spanish movie, unknown film without inferred VO')
             if replace:
                 sel['radarr'].update(importar=False, enviar=False)
             if replace:
@@ -199,7 +211,8 @@ def main(binary, client, presets, video_case=None):
             if real:
                 assert category() == 'processat' and not call('/api/status')['qbittorrent']['actions']
                 print('OK real ARR and qBittorrent: delivery confirmed, retry without new action')
-            assert len(call("/api/report/history")["reports"]) == 2
+                real_services.check_episode(episode, d, call, wait)
+            assert len(call("/api/report/history")["reports"]) == (3 if real else 2)
             if server:
                 assert events == ['parse', 'confirmed'], events
                 server.shutdown()

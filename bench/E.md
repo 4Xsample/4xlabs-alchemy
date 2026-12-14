@@ -27,7 +27,9 @@ En un contenidor Arch net, executar separadament `bash alchemy/check-arch.sh /ru
 
 ### E12–E15 · Integracions reals aïllades
 
-Paquet `f936312` amb `check-services.sh`: Radarr 7.0.3.10918 i Sonarr 4.0.20.3014 amb catàlegs buits, comprovacions de servei i plans de pel·lícula i episodi. No acredita la identificació de VO amb catàleg poblat. qBittorrent-nox 5.3.1-1 ha revelat una incompatibilitat del simulador: la sessió porta `QBT_SID_<port>` amb cos buit. Corregida sense perdre `SID` i `Ok.`. Confirmació independent del hash, ruta, progrés i categoria abans i després del lliurament; sense acció al reintent. Xarxa desconnectada excepte loopback. 23 proves Rust superades, inclosos els formats de sessió.
+Paquet `f936312` amb `check-services.sh`: Radarr 7.0.3.10918 i Sonarr 4.0.20.3014 amb catàlegs buits, comprovacions de servei i plans de pel·lícula i episodi. Aquesta primera passada no acreditava la identificació de VO amb catàleg poblat. qBittorrent-nox 5.3.1-1 ha revelat una incompatibilitat del simulador: la sessió porta `QBT_SID_<port>` amb cos buit. Corregida sense perdre `SID` i `Ok.`. Confirmació independent del hash, ruta, progrés i categoria abans i després del lliurament; sense acció al reintent. Xarxa desconnectada excepte loopback. 23 proves Rust superades, inclosos els formats de sessió.
+
+Segona passada amb els mateixos binaris: catàlegs sintètics carregats en bases noves amb Radarr i Sonarr aturats, llegits després a través de les API reals. Pel·lícula castellana identificada, pel·lícula desconeguda sense inferència, sèrie japonesa amb avís quan manca la VO. Amb quatre pistes i sense marques de VO, Sonarr permet seleccionar 2, 1 i 4. FFprobe confirma AAC català estèreo, castellà estèreo i japonès mono, sense doblatge anglès. Hash de la font intacte i tres informes. No prova la importació de metadades d’Internet ni cues ARR actives.
 
 ## Condicions pendents per a E25
 
