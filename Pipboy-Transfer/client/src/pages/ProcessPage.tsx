@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useLayoutEffect, useRef } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { ArrowLeft, Play, Pause, Square, ChevronRight, GripVertical } from "lucide-react";
 import Layout from "@/components/Layout";
@@ -16,31 +16,45 @@ import {
 } from "@/lib/api";
 
 const FileProgressText = ({ text, progress, isSource }: { text: string, progress: number, isSource: boolean }) => {
-  const splitIndex = Math.floor(text.length * (progress / 100));
-
-  const transferredPart = text.slice(0, splitIndex);
-  const currentPart = text.slice(splitIndex, splitIndex + 1);
-  const remainingPart = text.slice(splitIndex + 1);
-
-  if (isSource) {
-    // Origen: text en clar inicialment (hi es tot) -> s'enfosqueix a mesura que es buida
-    return (
-      <span className="font-mono tracking-wider font-bold">
-        <span className="text-primary/20 transition-colors duration-300">{transferredPart}</span>
-        <span className="text-primary animate-pulse">{currentPart}</span>
-        <span className="text-primary glow-text transition-colors duration-300">{remainingPart}</span>
-      </span>
-    );
-  } else {
-    // Destí: text fosc inicialment (buit) -> s'aclareix a mesura que s'omple
-    return (
-      <span className="font-mono tracking-wider font-bold">
-        <span className="text-primary glow-text transition-colors duration-300">{transferredPart}</span>
-        <span className="text-primary animate-pulse">{currentPart}</span>
-        <span className="text-primary/20 transition-colors duration-300">{remainingPart}</span>
-      </span>
-    );
-  }
+  const box = useRef<HTMLSpanElement>(null);
+  const sample = useRef<HTMLSpanElement>(null);
+  const letters = useMemo(() => Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), part => part.segment), [text]);
+  const [count, setCount] = useState(letters.length);
+  useLayoutEffect(() => {
+    const container = box.current!;
+    const ruler = sample.current!;
+    const fit = () => {
+      const available = container.getBoundingClientRect().width;
+      const fits = (value: string) => {
+        ruler.textContent = value;
+        return ruler.getBoundingClientRect().width <= available;
+      };
+      if (fits(text)) { setCount(letters.length); return; }
+      let low = 0, high = letters.length;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (fits(letters.slice(0, middle).join("") + "…")) low = middle;
+        else high = middle - 1;
+      }
+      setCount(low);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => { observer.disconnect(); document.fonts.removeEventListener("loadingdone", fit); };
+  }, [letters, text]);
+  const splitIndex = Math.floor(count * Math.max(0, Math.min(100, progress)) / 100);
+  const bright = "text-primary glow-text";
+  const dim = "text-primary/20";
+  return (
+    <span ref={box} title={text} aria-label={text} className="relative block overflow-hidden whitespace-nowrap font-mono tracking-wider font-bold">
+      <span ref={sample} aria-hidden="true" className="invisible absolute left-0 top-0 w-max pointer-events-none" />
+      <span data-part="done" className={isSource ? dim : bright}>{letters.slice(0, splitIndex).join("")}</span>
+      <span data-part="remaining" className={isSource ? bright : dim}>{letters.slice(splitIndex, count).join("")}</span>
+      {count < letters.length && <span className="text-primary/50">…</span>}
+    </span>
+  );
 };
 
 export default function ProcessPage() {
@@ -235,7 +249,7 @@ export default function ProcessPage() {
                   void handleDrop(file.id);
                 }}
                 onDragEnd={() => setDraggedId(null)}
-                className={`grid grid-cols-[auto_2fr_1fr_2fr] gap-4 p-3 items-center border border-primary/10 transition-colors relative z-10 ${file.status === 'active' ? 'bg-primary/5 border-primary/30 shadow-[inset_0_0_20px_rgba(16,255,16,0.05)]' : ''} ${draggedId === file.id ? 'opacity-40' : ''} ${draggable ? 'cursor-grab' : ''}`}
+                className={`grid grid-cols-[auto_2fr_1fr_2fr] gap-4 p-3 items-center border border-primary/10 transition-colors relative z-10 ${(file.status === 'active' || file.status === 'running') ? 'bg-primary/5 border-primary/30 shadow-[inset_0_0_20px_rgba(16,255,16,0.05)]' : ''} ${draggedId === file.id ? 'opacity-40' : ''} ${draggable ? 'cursor-grab' : ''}`}
               >
                 <div className="flex justify-center text-primary/35">
                   {file.status === "pending" ? <GripVertical className={`w-4 h-4 ${draggable ? "text-primary/55" : "text-primary/20"}`} /> : <span className="w-4" />}

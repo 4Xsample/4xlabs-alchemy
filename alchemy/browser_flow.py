@@ -62,6 +62,28 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             click('Test '+name)
             wait(f'document.body.innerText.match(/ERROR:/g)?.length === {index}')
         print('OK Chromium: integration fields and three visible failures')
+        # Browser-only fixture; the real queue stays idle until Initialize.
+        wd('/url', {'url':base+'/process/movies/convert'})
+        js("""(() => {
+          const original = window.fetch;
+          window.fetch = async (...args) => {
+            const response = await original(...args);
+            if (args[0] !== '/api/status') return response;
+            const status = await response.json();
+            status.pipeline = 'running';
+            status.files = [{id:'test',name:'ABCDEFGHIJKLMNOPQRSTUVWXYZ1',category:'radarr',status:'running',progress:50}];
+            return Response.json(status);
+          };
+        })()""")
+        wait('document.querySelectorAll("[data-part=done]").length===2')
+        for count in (10, 6, 27):
+            js(f"""Array.from(document.querySelectorAll('[data-part=done]'), node => {{
+                const box=node.parentElement, ruler=box.firstElementChild;
+                ruler.textContent=box.title.slice(0,{count})+({count}<27?'…':'');
+                box.style.width=(ruler.getBoundingClientRect().width+0.25)+'px';
+            }})""")
+            wait(f"[...document.querySelectorAll('[data-part=done]')].every(el=>el.textContent.length==={count//2} && el.nextElementSibling.textContent.length==={count-count//2})")
+        print('OK Chromium: 50% on both columns at 10, 6 and 27 visible characters')
         wd('/url', {'url':base})
         wait('document.querySelectorAll("button[role=switch]:enabled").length===9')
         click('PELICULES')
