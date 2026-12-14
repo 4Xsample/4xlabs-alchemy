@@ -57,7 +57,11 @@ fn api(
     let cfg = config::load()?;
     let result = match (method, url) {
         ("GET", "/api/status") => q.lock().unwrap().status.clone(),
-        ("GET", "/api/config") => cfg,
+        ("GET", "/api/config") => {
+            let mut public = cfg;
+            public["external_credentials"] = json!(true);
+            public
+        }
         ("PUT", "/api/config") => {
             let _l = app.guard.lock().unwrap();
             let mut state = q.lock().unwrap();

@@ -25,6 +25,8 @@ export interface ArrServiceConfig {
 }
 
 export interface ApiConfig {
+  video?: { preset_movies: string; preset_series: string };
+  external_credentials?: boolean;
   paths: {
     torrent_base: string;
     tmp_staging: string;

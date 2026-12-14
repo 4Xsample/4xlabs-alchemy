@@ -23,6 +23,8 @@ const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
+  const [external, setExternal] = useState(true);
   const [form, setForm] = useState({
     torrent_base: "",
     tmp_staging: "",
@@ -62,6 +64,8 @@ export default function SettingsPage() {
     getConfig()
       .then((config) => {
         if (cancelled) return;
+        setProfiles(config.video);
+        setExternal(config.external_credentials === true);
         setForm({
           torrent_base: config.paths.torrent_base,
           tmp_staging: config.paths.tmp_staging,
@@ -72,9 +76,9 @@ export default function SettingsPage() {
           port: String(config.qbittorrent.port || 8080),
           url: config.qbittorrent.url,
           username: config.qbittorrent.username,
-          password: config.qbittorrent.password,
-          api_key: config.qbittorrent.api_key,
-          api_key_header: config.qbittorrent.api_key_header,
+          password: config.qbittorrent.password || "",
+          api_key: config.qbittorrent.api_key || "",
+          api_key_header: config.qbittorrent.api_key_header || "X-API-Key",
           processed_category: config.qbittorrent.processed_category,
           modify_torrent_category: config.qbittorrent.modify_torrent_category,
           radarr_enabled: Boolean(config.radarr?.enabled),
@@ -127,6 +131,7 @@ export default function SettingsPage() {
     setSaveSuccess(false);
     try {
       await saveConfig({
+        ...(profiles && { video: profiles }),
         paths: {
           torrent_base: form.torrent_base,
           tmp_staging: form.tmp_staging,
@@ -247,6 +252,18 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              {profiles && <fieldset className="grid gap-2 border border-primary/40 p-3">
+                <legend>Perfils HandBrake · JSON importat</legend>
+                {(["preset_movies", "preset_series"] as const).map(key => (
+                  <div key={key}>
+                    <Label htmlFor={key}>{key === "preset_movies" ? "Pel·lícules" : "Sèries"}</Label>
+                    <Input id={key} value={profiles[key]} disabled={loading || saving} onChange={e => {
+                      setProfiles({ ...profiles, [key]: e.target.value }); setSaveSuccess(false);
+                    }} />
+                  </div>
+                ))}
+                <p className="text-xs">Importa el JSON amb 4xlabs-alchemy import-presets. S’utilitza el nom exacte del perfil.</p>
+              </fieldset>}
               <div className="grid gap-2">
                 <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destination Path (Network Share)</Label>
                 <div className="flex gap-2">
@@ -283,7 +300,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="radarr-key" className="uppercase text-xs tracking-widest">Radarr API Key</Label>
-                    <Input id="radarr-key" type="password" value={form.radarr_api_key} onChange={(e) => updateField("radarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />
+                    {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="radarr-key" type="password" value={form.radarr_api_key} onChange={(e) => updateField("radarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-4 pt-2">
@@ -316,7 +333,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="sonarr-key" className="uppercase text-xs tracking-widest">Sonarr API Key</Label>
-                    <Input id="sonarr-key" type="password" value={form.sonarr_api_key} onChange={(e) => updateField("sonarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />
+                    {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="sonarr-key" type="password" value={form.sonarr_api_key} onChange={(e) => updateField("sonarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-4 pt-2">
@@ -408,17 +425,17 @@ export default function SettingsPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-pass" className="uppercase text-xs tracking-widest">Password</Label>
-                  <Input id="qbt-pass" type="password" value={form.password} onChange={(e) => updateField("password", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-pass" type="password" value={form.password} onChange={(e) => updateField("password", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key" className="uppercase text-xs tracking-widest">API Key</Label>
-                  <Input id="qbt-api-key" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key-header" className="uppercase text-xs tracking-widest">API Key Header</Label>
-                  <Input id="qbt-api-key-header" value={form.api_key_header} onChange={(e) => updateField("api_key_header", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key-header" value={form.api_key_header} onChange={(e) => updateField("api_key_header", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
