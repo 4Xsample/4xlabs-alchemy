@@ -21,6 +21,18 @@ def compare(src, out, presets, name, env):
             v,cat,spa = info['streams']
             assert [cat['tags']['language'],spa['tags']['language']] == ['cat','spa']
             assert v['codec_name']=='h264' and v['avg_frame_rate']=='30/1'
+            for idx, (stream, hz) in enumerate([(cat, 880), (spa, 440)]):
+                import array
+                import math
+                print(path.name,stream['codec_name'],stream['channels'],'channels')
+                assert stream['codec_name']=='aac' and stream['channels']==(1 if path==hb else 2)
+                raw = sp.check_output(['ffmpeg','-v','error','-i',path,'-map',f'0:a:{idx}','-ss','1','-t','3','-ac','1','-ar','48000','-f','s16le','-'],timeout=20)
+                pcm = array.array('h',raw)
+                crossings = sum(a<0<=b for a,b in zip(pcm,pcm[1:]))
+                frequency = crossings*48000/len(pcm)
+                assert abs(frequency-hz)<2 and len(pcm)==144000
+                rms = 10*math.log10(sum(v*v for v in pcm)/len(pcm)/32768**2)
+                print(stream['tags']['language'],round(frequency,2),'Hz',round(rms,3),'dBFS',stream.get('start_time'),stream.get('duration'),stream.get('bit_rate'))
             print(name,path.name,info['format']['size'],{k:v.get(k) for k in ('profile','level','width','height','nb_frames','color_space','color_transfer','color_primaries','sample_aspect_ratio')})
         data = sp.run(['ffmpeg','-nostdin','-i',hb,'-i',out,'-filter_complex','[0:v][1:v]ssim=shortest=1','-an','-f','null','-'],capture_output=True,check=True,timeout=60)
         print('SSIM',re.findall(rb'All:([0-9.]+)',data.stderr)[-1].decode())

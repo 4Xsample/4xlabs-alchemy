@@ -33,6 +33,10 @@ Executa `smoke.py` amb `ALCHEMY_COMPARE=4Xmovie` i després `ALCHEMY_COMPARE=4Xs
 
 `ALCHEMY_TEST_PRESETS=/ruta/presets.json cargo test --locked` des d’`alchemy/`: dos perfils × PQ i HLG (10 bits BT.2020), quatre sortides descodificades. Comprovats BT.709 en matriu, transferència i primàries, H.264 YUV420P, durada amb desviació inferior a 250 ms, AAC estèreo i ordre. Rebuig DV5 comprovat sobre metadades simulades, no un flux Dolby Vision. La senyalització no avala la fidelitat visual del mapatge tonal.
 
+## D5 · Àudio
+
+Sobre la mostra D3, en ambdós perfils, les pistes descodificades corresponen als tons esperats (cat 880 Hz, spa 440 Hz, desviació inferior a 1 Hz), inici a 0. HandBrake conserva l’AC3 mono com a AAC mono malgrat `--mixdown stereo`; el candidat força AAC estèreo. Durada d’àudio 6,013991 contra 6,000000 s. RMS després de reduir a mono a 48 kHz entre els segons 1 i 4: −17,275/−17,276 contra −20,285 dBFS. Això no mesura sonoritat percebuda ni equivalència del DRC. No compensar el guany globalment. Falta comparar veu, mescles multicanal i sincronització amb marques temporals. VO: proves de metadades explícites, font desconeguda i parser simulat a `alchemy/`.
+
 ## D6 · Disc positiu
 
 `python3 bench/disc_fixture.py /ruta/nova /ruta/tsmuxer` (tsMuxer `c6b1186`, només per a proves). ISO i carpeta BDMV sense xifrar: 181,042 s, playlist 0, vídeo 4113, AC3 spa 4352 i cat 4353. Lectura amb libbluray, remux per PID i descodificació sencera superats en tots dos formats. Avís de libbluray al primer paquet (SPN 0); la mostra curta de 6 s es pot catalogar però FFmpeg no hi troba cap playlist utilitzable. FFprobe no ha indicat les llengües al transport: cal conservar-les des de la playlist. No acredita discs comercials ni variants complexes.
