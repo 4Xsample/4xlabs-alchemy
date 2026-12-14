@@ -1,6 +1,6 @@
 """One private workspace per edition. Never convert or unlink a source directly."""
 from contextlib import contextmanager
-import fcntl
+from .platform_ops import exclusive_workspace
 import os
 from pathlib import Path
 import shutil
@@ -14,11 +14,7 @@ from .sources import Job
 
 @contextmanager
 def workspace(root: Path):
-    root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if root.is_symlink() or root.stat().st_uid != os.getuid():
-        raise ValueError('Unsafe staging directory')
-    with (root / 'lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_workspace(root):
         for orphan in root.glob('job-*'):
             if not orphan.is_symlink() and (orphan / '.owned').is_file():
                 shutil.rmtree(orphan)

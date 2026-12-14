@@ -1,0 +1,17 @@
+"""Linux contracts kept outside media processing. Fail closed if unsupported."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+
+
+@contextmanager
+def exclusive_workspace(root: Path):
+    """Keep the lock descriptor open until cleanup has finished."""
+    import fcntl
+
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if root.is_symlink() or root.stat().st_uid != os.getuid():
+        raise ValueError('Unsafe staging directory')
+    with (root / 'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
