@@ -13,7 +13,42 @@ set -o pipefail
 app=4xlabs-alchemy
 if pacman -Q "$app" 2>/dev/null || pacman -Q ffmpeg 2>/dev/null; then exit 1; fi
 pacman -Syu --noconfirm --noprogressbar
-pacman -U --noconfirm --noprogressbar /candidate.pkg.tar.zst
+# Only the disposable container trusts this short-lived lab key. Sign a copy.
+work=$(mktemp -d)
+cp /candidate.pkg.tar.zst "$work/lab.pkg.tar.zst"
+cd "$work"
+install -d -m 700 keys
+gpg_lab=(gpg --homedir "$work/keys" --batch --no-options)
+"${gpg_lab[@]}" --pinentry-mode loopback --passphrase '' --quick-generate-key 'Alchemy disposable test <lab@example.invalid>' ed25519 sign 1d
+fingerprint=$("${gpg_lab[@]}" --with-colons --list-secret-keys | awk -F: '$1=="fpr" {print $10}')
+[[ $fingerprint =~ ^[0-9A-F]{40}$ ]]
+"${gpg_lab[@]}" --export "$fingerprint" >lab.gpg
+"${gpg_lab[@]}" --local-user "$fingerprint" --detach-sign lab.pkg.tar.zst
+gpgconf --homedir "$work/keys" --kill gpg-agent
+# Enforce signatures even though the base image allows unsigned local packages.
+awk '/^\[options\]/{print; print "LocalFileSigLevel = Required TrustedOnly"; next} !/^[[:space:]]*LocalFileSigLevel[[:space:]]*=/' /etc/pacman.conf >strict.conf
+pacman-conf --config strict.conf LocalFileSigLevel | grep -Fx PackageRequired
+pacman-conf --config strict.conf LocalFileSigLevel | grep -Fx PackageTrustedOnly
+install_pkg() { LC_ALL=C pacman --config "$work/strict.conf" -U --noconfirm --noprogressbar "$work/$1"; }
+reject() {
+    if install_pkg "$1.pkg.tar.zst" >rejection.log 2>&1 || pacman -Q "$app" 2>/dev/null; then exit 1; fi
+    grep -Ei 'signature|unknown trust|unknown public key|not signed' rejection.log
+    printf 'OK rejected: %s\n' "$1"
+}
+cp lab.pkg.tar.zst unsigned.pkg.tar.zst
+reject unsigned
+pacman-key --init
+pacman-key --add lab.gpg
+reject lab
+pacman-key --lsign-key "$fingerprint"
+cp lab.pkg.tar.zst tampered.pkg.tar.zst
+printf 'tamper' >>tampered.pkg.tar.zst
+cp lab.pkg.tar.zst.sig tampered.pkg.tar.zst.sig
+reject tampered
+test "$(sha256sum <lab.pkg.tar.zst)" = "$(sha256sum </candidate.pkg.tar.zst)"
+install_pkg lab.pkg.tar.zst
+pacman -Qi "$app" | grep -E '^Validated By +: Signature$'
+cd /
 pacman -Q "$app" ffmpeg
 pacman -Qkk "$app"
 ldd /usr/bin/alchemy-bd | grep -F 'libbluray.so' | grep -F ' => /'
