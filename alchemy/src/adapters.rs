@@ -22,6 +22,38 @@ fn data(r: RequestBuilder) -> Result<V> {
     ensure!(buf.len() <= 4_194_304);
     serde_json::from_slice(&buf).map_err(|_| anyhow::anyhow!("JSON no vàlid"))
 }
+// qBittorrent 5.3 scopes the session cookie to the internal WebUI port.
+// A reverse proxy may expose a different port; never send it to another origin.
+fn session_cookie(pair: &str) -> bool {
+    let Some((name, value)) = pair.split_once('=') else {
+        return false;
+    };
+    let scoped = name.strip_prefix("QBT_SID_").is_some_and(|port| {
+        port.bytes().all(|c| c.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|n| n > 0)
+    });
+    (name == "SID" || scoped)
+        && !value.is_empty()
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_graphic() && !matches!(c, b';' | b','))
+}
+
+#[test]
+fn session_formats() {
+    for value in ["SID=old", "QBT_SID_18080=new"] {
+        assert!(session_cookie(value));
+    }
+    for value in [
+        "SID=",
+        "other=x",
+        "QBT_SID_=x",
+        "QBT_SID_65536=x",
+        "QBT_SID_0=x",
+        "SID=x; other=y",
+    ] {
+        assert!(!session_cookie(value));
+    }
+}
 struct Instance {
     http: Client,
     origin: String,
@@ -80,12 +112,15 @@ impl Instance {
             .get_all("set-cookie")
             .iter()
             .filter_map(|s| s.to_str().ok()?.split(';').next())
-            .find(|s| s.starts_with("SID=") && s.len() > 4)
+            .find(|s| session_cookie(s))
             .context("Sessió no concedida")?
             .to_owned();
         let mut reply = String::new();
         r.by_ref().take(128).read_to_string(&mut reply)?;
-        ensure!(reply.trim() == "Ok.", "Autenticació fallida");
+        ensure!(
+            reply.is_empty() || reply.trim() == "Ok.",
+            "Autenticació fallida"
+        );
         Ok(cookie)
     }
     fn torrents(&self, sid: &str, cat: &str) -> Result<V> {
