@@ -28,3 +28,7 @@ def control_group(pid: int, action: str) -> None:
     if pid <= 0 or os.getpgid(pid) != pid or pid == os.getpgrp():
         raise ProcessLookupError("Process is not an isolated group leader")
     os.killpg(pid, signals[action])
+
+def publish_new(source: Path, destination: Path) -> None:
+    """Publish atomically on one filesystem; never fall back to replacing a file."""
+    os.link(source, destination)

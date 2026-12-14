@@ -17,3 +17,14 @@ def test_never_signal_own_group(monkeypatch):
     monkeypatch.setattr(ops.os, "killpg", lambda *_: pytest.fail("own group"))
     with pytest.raises(ProcessLookupError):
         ops.control_group(ops.os.getpgrp(), "pause")
+
+def test_publish_conflict_preserves_first_writer(tmp_path):
+    first, second, final = (tmp_path / name for name in ("a", "b", "final"))
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    ops.publish_new(first, final)
+    first.unlink()
+    with pytest.raises(FileExistsError):
+        ops.publish_new(second, final)
+    assert final.read_bytes() == b"first"
+    assert second.read_bytes() == b"second"
