@@ -41,6 +41,10 @@ Sobre la mostra D3, en ambdós perfils, les pistes descodificades corresponen al
 
 `python3 bench/disc_fixture.py /ruta/nova /ruta/tsmuxer` (tsMuxer `c6b1186`, només per a proves). ISO i carpeta BDMV sense xifrar: 181,042 s, playlist 0, vídeo 4113, AC3 spa 4352 i cat 4353. Lectura amb libbluray, remux per PID i descodificació sencera superats en tots dos formats. Avís de libbluray al primer paquet (SPN 0); la mostra curta de 6 s es pot catalogar però FFmpeg no hi troba cap playlist utilitzable. FFprobe no ha indicat les llengües al transport: cal conservar-les des de la playlist. No acredita discs comercials ni variants complexes.
 
+## D8 · Dictamen de migració
+
+C2 continua com a motor experimental. **No substituir l’alfa**: els resultats de D3 i D5 no són equivalents. Recomanació: recuperar les regles de color de la referència amb mostres SD/HD i conservar el mono quan l’entrada és mono en lloc de duplicar-lo. Aquesta excepció al perfil estèreo requereix decisió. Mantenir l’ordre explícit, el guany dels presets i la verificació estricta mentrestant. No activar la substitució D016 sobre dades reals. Les proves de disc, control i HDR no substitueixen una revisió de reproducció directa i qualitat per l’operador.
+
 ## D7 · Control del procés extern
 
 `python3 bench/control.py` a Linux: comprovat progrés de `out_time_us`, pausa estable, represa i disminució del temps de mèdia pendent, cancel·lació del grup, retirada del parcial, error ENOSPC real amb el dispositiu `/dev/full`, reexecució completa, descodificació i publicació. No s’ha omplert un disc ni provat una caiguda elèctrica. La precisió de l’ETA de la interfície i la recuperació persistent del producte requereixen proves separades.
