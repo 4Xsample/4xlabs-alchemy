@@ -49,6 +49,8 @@ IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadC
 
 ## Adaptadors de prova
 
+`bash alchemy/check-services.sh /ruta/paquet.pkg.tar.zst /ruta/presets.json` des de l’arrel del repositori: Docker local i paquet propi de confiança. Instal·la dependències en un contenidor descartable, en desconnecta la xarxa i hi executa Radarr, Sonarr i qBittorrent amb perfils nous. L’amfitrió descarrega dues distribucions ARR amb versions i SHA-256 fixats; no es redistribueixen. Prova les API v3 sense catàleg i un torrent privat sintètic sense tracker. No utilitza credencials ni biblioteques existents.
+
 `providers.json` defineix el format 1 i els vincles. Es pot substituir al directori de configuració XDG. A `endpoints.json`, autoritza localment les URL exactes per identificador (`radarr`, `sonarr`, `qbittorrent`); la web no pot canviar aquesta llista. Només calen si s’activen les integracions. Usa HTTPS fora d’un simulador local. ARR v3 consulta cua i parser; no s’infereix la VO quan no hi ha evidència. La recategorització requereix activació explícita, importació, conversió i lliurament reeixits i un únic torrent acabat amb ruta exacta. No s’aplica a paquets, discs ni reenviaments. No utilitzis serveis reals en aquesta fase.
 
 ## Blu-ray de laboratori

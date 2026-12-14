@@ -25,6 +25,10 @@ En un contenidor Arch net, executar separadament `bash alchemy/check-arch.sh /ru
 - D016: MKV→MP4 i MP4→MP4 sintètics. Proves de sortida invàlida, cancel·lació, canvi de metadades de la font, ENOSPC injectat, interrupció simulada després de publicar i reintent amb col·lisió. Els diaris en fase `prepared`, `published`, `done` o malformats bloquegen la carpeta sense modificar la font ni el diari. Les mides de l’informe es contrasten amb les de la font anterior i la sortida. Quatre processos fill surten sense executar destructors després de preparar, reanomenar, publicar o marcar com a fet. En reobrir, cua aturada, diari intacte i contingut esperat comprovat per hash. No és una prova de tall elèctric ni d’exclusió de clients externs.
 - Retorn A→B→A, objectiu invàlid i doble importació rebutjats. Client Vite: 42/42 entrades amb identificador i text, inclosos set components Radix i wouter recuperats dels commits originals segons npm. Inventari ampli de 145 dependències Cargo i 270 npm: 25 sense text local detectat a l’arrel i 3 sense declaració detectada. No equival a 28 infraccions ni a una revisió legal.
 
+### E12–E15 · Integracions reals aïllades
+
+Paquet `f936312` amb `check-services.sh`: Radarr 7.0.3.10918 i Sonarr 4.0.20.3014 amb catàlegs buits, comprovacions de servei i plans de pel·lícula i episodi. No acredita la identificació de VO amb catàleg poblat. qBittorrent-nox 5.3.1-1 ha revelat una incompatibilitat del simulador: la sessió porta `QBT_SID_<port>` amb cos buit. Corregida sense perdre `SID` i `Ok.`. Confirmació independent del hash, ruta, progrés i categoria abans i després del lliurament; sense acció al reintent. Xarxa desconnectada excepte loopback. 23 proves Rust superades, inclosos els formats de sessió.
+
 ## Condicions pendents per a E25
 
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.

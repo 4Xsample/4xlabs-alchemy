@@ -1,6 +1,7 @@
 """Exercise the Linux worker through HTTP, without the operator's configuration."""
 from pathlib import Path
 import hashlib
+from contextlib import ExitStack
 import json
 import os
 import subprocess as sp
@@ -12,7 +13,7 @@ from urllib.error import HTTPError
 
 
 def main(binary, client, presets, video_case=None):
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
         d = Path(temp)
         env = dict(PATH="/usr/bin:/bin", HOME=temp, XDG_STATE_HOME=str(d / "state"),
                    XDG_CONFIG_HOME=str(d / "config"), XDG_DATA_HOME=str(d / "data"))
@@ -75,6 +76,10 @@ def main(binary, client, presets, video_case=None):
                 assert exc.code == 403
             server = None
             providers = {}
+            real = os.environ.get('ALCHEMY_REAL_LAB') == '1'
+            if real:
+                import real_services
+                providers, category = real_services.setup(d, src, stack)
             if os.environ.get('ALCHEMY_MOCK') == '1':
                 import mock_services
                 server, events, providers = mock_services.start(d, src)
@@ -85,7 +90,7 @@ def main(binary, client, presets, video_case=None):
             if video_case:
                 providers['video']={'preset_movies':video_case.name}
             call("/api/config", {"paths": paths, **providers}, "PUT")
-            if server:
+            if server or real:
                 for name in ('sonarr', 'radarr'):
                     assert call('/api/arr/test', {'service': name})['success']
                 assert call('/api/qbittorrent/test', {})['success']
@@ -105,6 +110,13 @@ def main(binary, client, presets, video_case=None):
                 assert hashlib.sha256(src.read_bytes()).digest() == digest
                 return
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
+            if real:
+                episode = d / 'torrent_base/tv-sonarr/Prova/Prova.S01E01.mkv'
+                episode.parent.mkdir(parents=True)
+                episode.write_bytes(src.read_bytes())
+                series = call('/api/plan', {'pipeline_selection': {'tv-sonarr': sel['radarr']}})
+                assert series['services']['sonarr']['online'], series['services']
+                assert len(series['video_items']) == 1 and not series['video_items'][0]['vo_lang']
             if replace:
                 sel['radarr'].update(importar=False, enviar=False)
             if replace:
@@ -119,6 +131,8 @@ def main(binary, client, presets, video_case=None):
                     journal.unlink()  # only the disposable fixture created above
                 print('OK: pending journals block the directory without changing the source')
             plan = call("/api/plan", {"pipeline_selection": sel})
+            if real:
+                assert plan['services']['radarr']['online'] and category() == 'radarr', plan['services']
             item, = plan["video_items"]
             assert item["selected_tracks"] == [2, 1]
             if server:
@@ -150,6 +164,10 @@ def main(binary, client, presets, video_case=None):
                     time.sleep(.1)
                 raise TimeoutError
             wait()
+            if real:
+                action = call('/api/status')['qbittorrent']
+                assert action['successes'] == 1 and not action['failures'], action
+                assert category() == 'processat'
             report = call('/api/report/latest')
             assert report['summary']['successes'] == 1
             row, = report['results']
@@ -178,6 +196,9 @@ def main(binary, client, presets, video_case=None):
             call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"]})
             wait()
             assert out.read_bytes() == original
+            if real:
+                assert category() == 'processat' and not call('/api/status')['qbittorrent']['actions']
+                print('OK real ARR and qBittorrent: delivery confirmed, retry without new action')
             assert len(call("/api/report/history")["reports"]) == 2
             if server:
                 assert events == ['parse', 'confirmed'], events
