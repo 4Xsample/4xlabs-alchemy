@@ -38,3 +38,7 @@ La interfície i l’API són locals i per a entorns de confiança. La configura
 La còpia general exclou ISO i BDMV. [`disc_jobs.py`](../src/disc_jobs.py) llegeix la font en origen i prepara un MKV local per edició, de manera seqüencial. El directori de treball és fora de les categories escanejades. El convertidor habitual escriu a una àrea privada; només quan té èxit es publica l’MP4 mitjançant un enllaç dur sense sobreescriptura. Requereix que el directori de sortida i l’àrea privada de sortida comparteixin sistema de fitxers amb suport d’enllaços durs. La neteja no rep la ruta original del disc.
 
 En reprendre després d’una interrupció es tornen a generar els intermedis; no es reprèn una codificació al fotograma exacte. La següent feina elimina els temporals propis marcats sota bloqueig exclusiu. La recuperació del pla no equival a una ordre d’execució.
+
+## Frontera Linux
+
+`src/platform_ops.py` conserva el bloqueig exclusiu fins després de netejar els temporals, aïlla cada grup de processos controlat i publica amb un enllaç dur sense alternativa destructiva. `reader_command` diferencia l’intèrpret aïllat del binari congelat (`--bd-reader`). Només el lector carrega `libbluray.so.4` mitjançant `load_bluray`. Això no implica suport fora de Linux.
