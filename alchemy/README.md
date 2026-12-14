@@ -32,3 +32,9 @@ Executa `bash package.sh HEAD /ruta/buida` amb `base-devel`, npm, Node, FFmpeg i
 ## Credencials
 
 IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadCredentialEncrypted=` i un directori de credencials de la unitat. En mode manual només s’accepten fitxers regulars 0600 del mateix usuari a `credentials/` (0700) sota el directori de configuració d’Alchemy. El servidor només indica `credential_configured`. No enviïs secrets a la web. Només s’admet loopback amb origen coincident per a escriptures; no és autenticació multiusuari. No connectis aquest candidat a serveis de producció.
+
+## Actualització i retorn de laboratori
+
+1. Amb els serveis de prova aturats, verifica la procedència dels paquets i extreu-los en directoris nous. Executa `bash check-release.sh /ruta/A /ruta/B ../config.example.yaml` des d’`alchemy/`. Cal obtenir `OK A → B → A`. El selector no valida signatures: només s’admeten artefactes propis ja verificats.
+2. En un directori privat descartable amb `.alchemy-test`, conserva cada versió a `releases/<SHA-arbre>/usr`. `bash release.sh /arrel/absoluta SHA-arbre` comprova identitat i diagnòstic, i canvia l’enllaç `current` atòmicament. No instal·la ni inicia serveis.
+3. Per a cada arrencada manual, fixa les bases XDG a directoris independents de `profiles/<SHA-arbre>/` per a configuració, dades, cache i estat. Importa una còpia del YAML sense secrets i els perfils. No comparteixis l’estat modificable entre versions. Per tornar enrere selecciona l’arbre anterior i les seves bases XDG. No es migren informes ni es desfan els efectes d’un lliurament. L’actualització del sistema i la migració real no estan autoritzades.
