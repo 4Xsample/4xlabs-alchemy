@@ -265,6 +265,7 @@ fn profiles_smoke() -> Result<()> {
         for name in ["4Xmovie", "4Xseries"] {
             let out = dir.path().join(format!("{transfer}{name}.mp4"));
             video_job(&q, &input, &out, profiles::select(&doc, name)?, &[2, 1])?;
+            crate::verify::verify(&input, &out, &[2, 1])?;
             let probe = probe(&out)?;
             assert_eq!(
                 tracks(&probe, "audio")
