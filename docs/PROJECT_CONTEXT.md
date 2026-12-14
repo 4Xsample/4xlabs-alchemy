@@ -8,7 +8,7 @@ La font de veritat és el repositori de GitLab. Abans de reprendre la feina, act
 
 **Fase A · Informes i dependències.** Base `3c095f4`: 201 proves superades. Amb el desacoblament: 204 proves superades, inclosa l’obertura i el tancament de l’informe a la TUI Textual. Totes dues suites mantenen un avís de Starlette sobre `httpx`. En entorns nous amb configuració sintètica, `pip check` passa i el perfil `--web` redueix els paquets Python fixats de 34 a 26. Sense Textual ni Rich, el servidor genera Markdown i JSON i retorna HTTP 200 a `/`, `/api/report/latest` i `/api/report/history`. Client compilat amb `npm ci`, `npm run check` i `npm run build`, obert en Chromium sobre loopback sense Node.js ni npm al PATH del servidor.
 
-**Següent increment:** D1, contrastar les mesures del banc i separar dependències d’instal·lació i de manteniment en condicions equivalents. Validar C2 contra l’alfa; no donar per demostrada la paritat.
+**Següent increment:** D2–D8, [validar la migració](../bench/D.md). D1 compara treballadors equivalents sense client. No s’ha acreditat la paritat de producte.
 
 Fora de l’alfa, cada fase requereix commit i push a la branca de treball i verificació del SHA a GitLab (D012). No modifiquis l’alfa (`main` ni la instal·lació en ús) sense confirmació prèvia. No facis desplegaments, reinicis, canvis de nom operatius ni migracions de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
 
