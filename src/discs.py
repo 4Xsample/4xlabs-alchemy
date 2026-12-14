@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import subprocess
+from . import platform_ops
 import sys
 import tempfile
 
@@ -106,7 +107,7 @@ def extract_disc(path, playlist, output, handle, progress):
         dest = Path(tmp) / 'remux.mkv'
         cmd += ['-c', 'copy', str(dest)]
         with tempfile.TemporaryFile(dir=tmp) as err, subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=err, start_new_session=True, text=True) as proc:
+                cmd, stdout=subprocess.PIPE, stderr=err, **platform_ops.session_options(), text=True) as proc:
             handle.process = proc
             try:
                 assert proc.stdout is not None

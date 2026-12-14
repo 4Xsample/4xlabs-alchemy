@@ -12,8 +12,8 @@ import json
 import os
 import queue
 import re
-import signal
 import subprocess
+from . import platform_ops
 import shutil
 import sys
 import threading
@@ -218,7 +218,7 @@ class ProcessHandle:
         if self.process is None or self.process.poll() is not None:
             return
         try:
-            os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
+            platform_ops.control_group(self.process.pid, "kill")
         except (ProcessLookupError, OSError):
             try:
                 self.process.kill()
@@ -231,7 +231,7 @@ class ProcessHandle:
         if self.process is None or self.process.poll() is not None or self._paused:
             return
         try:
-            os.killpg(os.getpgid(self.process.pid), signal.SIGSTOP)
+            platform_ops.control_group(self.process.pid, "pause")
             self._paused = True
         except (ProcessLookupError, OSError):
             pass
@@ -241,7 +241,7 @@ class ProcessHandle:
         if self.process is None or self.process.poll() is not None or not self._paused:
             return
         try:
-            os.killpg(os.getpgid(self.process.pid), signal.SIGCONT)
+            platform_ops.control_group(self.process.pid, "resume")
             self._paused = False
         except (ProcessLookupError, OSError):
             pass
@@ -400,7 +400,7 @@ class VideoConverter:
                         stderr=subprocess.PIPE,
                         universal_newlines=True,
                         bufsize=1,
-                        start_new_session=True,
+                        **platform_ops.session_options(),
                     )
                     os.close(slave_fd)
                     slave_fd = None
@@ -423,7 +423,7 @@ class VideoConverter:
                     stderr=subprocess.PIPE,
                     universal_newlines=True,
                     bufsize=1,
-                    start_new_session=True,
+                    **platform_ops.session_options(),
                 )
                 stdout_stream = process.stdout
 
@@ -740,7 +740,7 @@ class AudioConverter:
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
                 bufsize=1,
-                start_new_session=True,
+                **platform_ops.session_options(),
             )
             if process_handle is not None:
                 process_handle.process = process

@@ -12,3 +12,8 @@ def test_workspace_released_on_error(tmp_path):
             raise RuntimeError
     with ops.exclusive_workspace(tmp_path):
         assert (tmp_path / "lock").exists()
+
+def test_never_signal_own_group(monkeypatch):
+    monkeypatch.setattr(ops.os, "killpg", lambda *_: pytest.fail("own group"))
+    with pytest.raises(ProcessLookupError):
+        ops.control_group(ops.os.getpgrp(), "pause")

@@ -15,3 +15,16 @@ def exclusive_workspace(root: Path):
     with (root / 'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
+
+def session_options():
+    """Every controlled subprocess must lead its own process group."""
+    return {"start_new_session": True}
+
+
+def control_group(pid: int, action: str) -> None:
+    import signal
+
+    signals = {"kill": signal.SIGKILL, "pause": signal.SIGSTOP, "resume": signal.SIGCONT}
+    if pid <= 0 or os.getpgid(pid) != pid or pid == os.getpgrp():
+        raise ProcessLookupError("Process is not an isolated group leader")
+    os.killpg(pid, signals[action])
