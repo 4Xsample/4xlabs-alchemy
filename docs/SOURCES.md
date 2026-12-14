@@ -23,3 +23,9 @@ Enllaços i especificacions consultats el **2026-12-01**. La consulta és docume
 - [Python 3.14 — venv](https://docs.python.org/3.14/library/venv.html) i [npm ci](https://docs.npmjs.com/cli/commands/npm-ci/): aïllament de l’entorn i instal·lació a partir del lockfile del client.
 - [Fallout4TerminalTheme](https://github.com/B4T3S/Fallout4TerminalTheme): inspiració visual original; vegeu les [notes del tema](history/pipboy-theme-notes.md).
 - [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/): ubicació de la configuració d’usuari; la migració dels informes queda pendent.
+
+## Distribució i substitució de fitxers · verificació 2026-12-14
+
+- [FFmpeg: llicències](https://ffmpeg.org/legal.html): opcions LGPL/GPL i consideracions de redistribució i patents (D014).
+- [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html): `LoadCredentialEncrypted=` i credencials d’unitat (D015).
+- [rename(2)](https://man7.org/linux/man-pages/man2/rename.2.html): substitució atòmica a la mateixa ruta i restricció de sistema de fitxers (D016).

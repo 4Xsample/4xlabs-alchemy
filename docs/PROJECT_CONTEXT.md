@@ -4,7 +4,7 @@
 
 ## Per reprendre la feina
 
-La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D013](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. L’arquitectura objectiu és Rust amb FFmpeg extern (C2, D013). L’empaquetament i la migració dels identificadors continuen oberts. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els [resultats de C](../bench/RESULTS.md) i les dades individuals estan disponibles. Els prototips romanen a les seves branques, fora del flux de l’alfa.
+La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D016](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. L’arquitectura objectiu és Rust amb FFmpeg extern (C2, D013). FFmpeg i FFprobe provenen del sistema. Conservar la web actual; la TUI queda fora de la migració. Identitat objectiu: `4xlabs-alchemy`. Credencials externes per instància. Vegeu D014–D016 abans d’implementar aquests canvis. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els [resultats de C](../bench/RESULTS.md) i les dades individuals estan disponibles. Els prototips romanen a les seves branques, fora del flux de l’alfa.
 
 **Fase A · Informes i dependències.** Base `3c095f4`: 201 proves superades. Amb el desacoblament: 204 proves superades, inclosa l’obertura i el tancament de l’informe a la TUI Textual. Totes dues suites mantenen un avís de Starlette sobre `httpx`. En entorns nous amb configuració sintètica, `pip check` passa i el perfil `--web` redueix els paquets Python fixats de 34 a 26. Sense Textual ni Rich, el servidor genera Markdown i JSON i retorna HTTP 200 a `/`, `/api/report/latest` i `/api/report/history`. Client compilat amb `npm ci`, `npm run check` i `npm run build`, obert en Chromium sobre loopback sense Node.js ni npm al PATH del servidor.
 
@@ -14,7 +14,7 @@ Fora de l’alfa, cada fase requereix commit i push a la branca de treball i ver
 
 ## Estat actual
 
-Transmutator és un projecte Linux mantingut (versió interna `0.9.2`). La web és la interfície principal i la TUI continua disponible. L’[arquitectura](architecture.md) i la [referència](reference/api.md) descriuen el comportament implementat, no les propostes històriques.
+Transmutator és un projecte Linux mantingut (versió interna `0.9.2`). A l’alfa la web és la interfície principal i la TUI continua disponible. L’[arquitectura](architecture.md) i la [referència](reference/api.md) descriuen el comportament implementat, no les propostes històriques.
 
 L’increment fixa Python 3.14 i separa les dependències de desenvolupament de les d’execució. El YAML de configuració es llegeix i es desa fora del repo, a XDG o a la ruta indicada per `TRANSMUTATOR_CONFIG`. Els informes no es migren de lloc ara. L’aplicació no s’ha de tractar com a servei de xarxa: la protecció de les credencials de la configuració i el redisseny de l’API queden fora d’aquest increment.
 
@@ -28,9 +28,9 @@ L’alfa de referència inclou el [pla web](reference/api.md) amb audició i sel
 
 ## Producte i abast de l’alfa
 
-Alchemy simplifica i uniformitza fitxers multimèdia: l’operador defineix l’estàndard de vídeo i àudio, tria un origen i una destinació i revisa les excepcions. La destinació pot coincidir amb l’origen com a objectiu de disseny; no és encara una operació validada. Abans d’habilitar-la cal decidir què passa amb l’original, evitar sobreescriptures i reprocessament, i protegir el contingut compartit. Les integracions amb serveis externs no defineixen el producte ni han de ser imprescindibles per processar carpetes locals.
+Alchemy simplifica i uniformitza fitxers multimèdia: l’operador defineix l’estàndard de vídeo i àudio, tria un origen i una destinació i revisa les excepcions. La destinació pot coincidir amb l’origen com a objectiu de disseny; no és encara una operació validada. D016 fixa la casella opcional de substitució, el temporal verificat i la publicació segura. Cal provar-ho abans d’habilitar-ho. Les integracions amb serveis externs no defineixen el producte ni han de ser imprescindibles per processar carpetes locals.
 
-La precisió dels presets és un requisit. Estudiar la importació del JSON versionat de HandBrake sense confondre-la amb l’execució fidel de tots els paràmetres. Distingir els ajustos reproduïts, els substituïts per una política explícita i els no suportats. No acceptar degradacions silencioses. Conserva el preset original i identifica també les aproximacions. Consulta les [fonts de HandBrake](SOURCES.md).
+La precisió dels presets és un requisit. Mantenir el JSON versionat de HandBrake com a format canònic sense confondre-la amb l’execució fidel de tots els paràmetres. Distingir els ajustos reproduïts, els substituïts per una política explícita i els no suportats. No acceptar degradacions silencioses. Conserva el preset original i identifica també les aproximacions. Consulta les [fonts de HandBrake](SOURCES.md).
 
 ## Aplicació, motor i integracions
 
