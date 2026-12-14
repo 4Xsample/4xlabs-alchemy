@@ -90,10 +90,41 @@ pub fn hdr(s: &Value) -> Result<bool> {
     for x in s["side_data_list"].as_array().into_iter().flatten() {
         ensure!(x["dv_profile"] != 5, "Dolby Vision 5 sense capa compatible");
     }
-    Ok(matches!(
+    let hdr = matches!(
         s["color_transfer"].as_str(),
         Some("smpte2084" | "arib-std-b67")
-    ))
+    );
+    let wide = s["color_primaries"] == "bt2020"
+        || matches!(s["color_space"].as_str(), Some("bt2020nc" | "bt2020c"));
+    let evidence = s["side_data_list"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|x| {
+            x["dv_profile"].is_number()
+                || matches!(
+                    x["side_data_type"].as_str(),
+                    Some("Mastering display metadata" | "Content light level metadata")
+                )
+        });
+    ensure!(
+        hdr || !(wide || evidence),
+        "Color ambigu: revisa la transferència i el gamut abans de convertir a SDR"
+    );
+    Ok(hdr)
+}
+#[test]
+fn color_not_resolution() -> Result<()> {
+    use serde_json::json;
+    assert!(!hdr(
+        &json!({"width":3840,"height":2160,"color_transfer":"bt709"})
+    )?);
+    assert!(hdr(&json!({"color_primaries":"bt2020"})).is_err());
+    assert!(
+        hdr(&json!({"side_data_list":[{"side_data_type":"Mastering display metadata"}]})).is_err()
+    );
+    assert!(hdr(&json!({"width":1280,"color_transfer":"smpte2084"}))?);
+    Ok(())
 }
 #[test]
 fn synthetic_probe() -> Result<()> {

@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 
-def main(binary, client, presets):
+def main(binary, client, presets, hdr_case=None):
     with tempfile.TemporaryDirectory() as temp:
         d = Path(temp)
         env = dict(PATH="/usr/bin:/bin", HOME=temp, XDG_STATE_HOME=str(d / "state"),
@@ -26,6 +26,8 @@ def main(binary, client, presets):
                 "-f", "lavfi", "-i", "sine=d=6", "-f", "lavfi", "-i", "sine=f=880:d=6",
                 "-map", "0:v", "-map", "1:a", "-map", "2:a", "-metadata:s:a:0", "language=spa",
                 "-metadata:s:a:1", "language=cat", "-c:v", "ffv1", "-c:a", "ac3", src], check=True, timeout=30)
+        if hdr_case:
+            hdr_case.generate(src)
         disc = os.environ.get('ALCHEMY_DISC')
         if disc:
             import shutil
@@ -79,6 +81,8 @@ def main(binary, client, presets):
             if reference:
                 assert reference in ('4Xmovie', '4Xseries') and not disc
                 providers['video'] = {'preset_movies': reference}
+            if hdr_case:
+                providers['video']={'preset_movies':hdr_case.name}
             call("/api/config", {"paths": paths, **providers}, "PUT")
             if server:
                 for name in ('sonarr', 'radarr'):
@@ -131,6 +135,8 @@ def main(binary, client, presets):
                 assert (src==final or not src.exists()) and not list(final.parent.glob('.alchemy*'))
                 print('OK replacement', replace, '→ mp4')
                 return
+            if hdr_case:
+                hdr_case.compare(src,out,presets)
             if reference:
                 from compare_sdr import compare
                 compare(src, out, presets, reference, env)

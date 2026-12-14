@@ -33,6 +33,10 @@ Executa `smoke.py` amb `ALCHEMY_COMPARE=4Xmovie` i després `ALCHEMY_COMPARE=4Xs
 
 `ALCHEMY_TEST_PRESETS=/ruta/presets.json cargo test --locked` des d’`alchemy/`: dos perfils × PQ i HLG (10 bits BT.2020), quatre sortides descodificades. Comprovats BT.709 en matriu, transferència i primàries, H.264 YUV420P, durada amb desviació inferior a 250 ms, AAC estèreo i ordre. Rebuig DV5 comprovat sobre metadades simulades, no un flux Dolby Vision. La senyalització no avala la fidelitat visual del mapatge tonal.
 
+### Regressió D017 · imatge UHD descodificada
+
+Des de l’arrel, amb l’entorn de proves Python de referència: `python alchemy/compare_hdr.py /ruta/binari /ruta/client /ruta/presets.json`. Extreu només `src/` de `a8eea32` en un entorn temporal. Compara els hash de cada fotograma i els temps de presentació contra la ruta Hable de l’alfa. Mostres sintètiques UHD de 10 bits BT.2020 a 24 fps: PQ i HLG, cadascuna amb 4Xmovie (1080p) i 4Xseries (720p). 24/24 coincidències en cada cas, BT.709 i rang TV verificats. Són patrons de prova, no una validació perceptiva de material cinematogràfic ni de tots els retalls, pics de llum o metadades dinàmiques.
+
 ## D5 · Àudio
 
 Sobre la mostra D3, en ambdós perfils, les pistes descodificades corresponen als tons esperats (cat 880 Hz, spa 440 Hz, desviació inferior a 1 Hz), inici a 0. HandBrake conserva l’AC3 mono com a AAC mono malgrat `--mixdown stereo`; el candidat força AAC estèreo. Durada d’àudio 6,013991 contra 6,000000 s. RMS després de reduir a mono a 48 kHz entre els segons 1 i 4: −17,275/−17,276 contra −20,285 dBFS. Això no mesura sonoritat percebuda ni equivalència del DRC. No compensar el guany globalment. Falta comparar veu, mescles multicanal i sincronització amb marques temporals. VO: proves de metadades explícites, font desconeguda i parser simulat a `alchemy/`.

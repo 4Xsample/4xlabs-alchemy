@@ -130,7 +130,10 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         probe::probe(p)?
                     };
                     let v = probe::video(&media)?;
-                    probe::hdr(v)?;
+                    if let Err(error) = probe::hdr(v) {
+                        errors.push(format!("{name}: {error}"));
+                        continue;
+                    }
                     let vo = crate::adapters::original(cfg, c, &name, &mut services);
                     let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
                     info["warnings"].as_array_mut().unwrap().push(json!("Prova experimental: decomb, retall, color, DRC i alineació sense paritat garantida."));

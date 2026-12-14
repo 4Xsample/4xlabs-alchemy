@@ -28,7 +28,14 @@ fn doctor() -> Result<()> {
         (
             "ffmpeg",
             "-filters",
-            vec![" zscale ", " tonemap ", " cropdetect "],
+            vec![
+                " zscale ",
+                " tonemap ",
+                " cropdetect ",
+                " setparams ",
+                " alimiter ",
+                " bwdif ",
+            ],
         ),
     ] {
         let out = Command::new(tool).args(["-hide_banner", flag]).output()?;

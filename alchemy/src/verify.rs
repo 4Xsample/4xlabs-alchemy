@@ -28,6 +28,7 @@ pub fn verify(src: &Path, out: &Path, order: &[usize]) -> Result<()> {
                 v["color_transfer"] == "bt709"
                     && v["color_space"] == "bt709"
                     && v["color_primaries"] == "bt709"
+                    && v["color_range"] == "tv"
             );
         }
         ensure!(audios.len() == order.len());

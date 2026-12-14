@@ -130,6 +130,12 @@
 - **Decisió:** `4xlabs-alchemy` com a paquet, executable i subdirectori XDG de configuració, dades, estat i memòria cau; `4xlabs-alchemy.service` com a unitat d’usuari. Evita la denominació genèrica `alchemy`. Transmutator identifica el motor. Revalidar col·lisions abans de publicar. No canviar ara el repositori, el servei, les rutes ni l’historial existents.
 - **Secrets:** desar només identificadors per instància. Amb systemd, prioritzar `LoadCredentialEncrypted=` i llegir del directori de credencials de la unitat. Sense systemd, admetre fitxers privats subministrats externament (directori 0700, fitxer regular 0600 del mateix usuari, sense enllaços). No guardar valors al YAML, navegador, arguments, registres ni informes; l’API només indica si la credencial està configurada. No passar secrets als processos multimèdia. Si falten, desactivar només la integració afectada i explicar-ho. Evitar la dependència obligatòria d’una sessió gràfica o d’un proveïdor concret.
 
+## D017 — Referència de color i continuïtat de la VO
+
+- **Decisió:** no reduir el tractament HDR al de HandBrake. La referència per a PQ i HLG és el camí FFmpeg de `705b887` amb la correcció `2929683`: escalat en llum lineal, primàries BT.709, mapatge tonal Hable per defecte, rang limitat i etiquetes als fotogrames i a la sortida. Preservar la cadència HDR. El camí HDR històric no aplica el tune `fastdecode` de l’SDR. La resolució UHD per si sola no indica HDR. No assignar BT.709 a cegues per tapar metadades absents.
+- **Acceptació:** comparar imatge descodificada amb la referència, no només les etiquetes. Quan hi ha indicis HDR o BT.2020 sense una transferència compatible, apartar la font per a revisió, no enviar-la silenciosament al camí SDR.
+- **Àudio:** si la VO confirmada només està disponible en mono, conservar-la en mono. No és una ordre de canviar globalment el perfil de doblatges ni d’inferir la VO pel nombre de canals. La selecció manual preval.
+
 ## D016 — Substitució explícita i verificada a la carpeta d’origen
 
 - **Data:** 2026-12-14. **Estat:** requisit aprovat, prototip parcial només per a vídeo local de laboratori ([límits](../alchemy/README.md)). No autoritza operacions reals.

@@ -155,7 +155,23 @@ pub fn video_job(q: &Shared, src: &Path, out: &Path, p: &V, order: &[usize]) -> 
         "-level:v",
         p["VideoLevel"].as_str().unwrap(),
     ]);
-    if p["VideoTune"] == "fastdecode" {
+    if is_hdr {
+        // Match the dedicated HDR branch, including container/VUI signalling.
+        cmd.args([
+            "-pix_fmt",
+            "yuv420p",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-colorspace",
+            "bt709",
+            "-color_range",
+            "tv",
+            "-movflags",
+            "+faststart",
+        ]);
+    } else if p["VideoTune"] == "fastdecode" {
         cmd.args(["-tune", "fastdecode"]);
     }
     let limiter = if is_hdr {
@@ -251,7 +267,7 @@ fn profiles_smoke() -> Result<()> {
                     "-metadata:s:a:1",
                     "language=cat",
                     "-c:v",
-                    "ffv1", "-vf", &format!("format=yuv420p10le,setparams=color_primaries=bt2020:colorspace=bt2020nc:color_trc={transfer}"),
+                    "ffv1", "-vf", &if transfer=="bt709" {"format=yuv420p10le,setparams=color_primaries=bt709:colorspace=bt709:color_trc=bt709".to_owned()}else{format!("format=yuv420p10le,setparams=color_primaries=bt2020:colorspace=bt2020nc:color_trc={transfer}")},
                     "-color_trc",
                     transfer,
                     "-c:a",
