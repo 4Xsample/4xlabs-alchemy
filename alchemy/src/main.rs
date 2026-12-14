@@ -1,5 +1,6 @@
 mod config;
 mod queue;
+mod reports;
 mod storage;
 use anyhow::{Result, bail};
 use std::process::Command;
