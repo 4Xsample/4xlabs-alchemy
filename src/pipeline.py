@@ -97,7 +97,9 @@ class ExtractPhase:
 
     @classmethod
     def _rsync(cls, src, dst, category, cb, handle) -> PipelinePhase:
-        cmd = ["rsync", "-avh", "--progress", str(src) + "/", str(dst) + "/"]
+        # Disc sources are remuxed directly into private local staging on demand.
+        cmd = ["rsync", "-avh", "--progress", "--exclude=*.[iI][sS][oO]", "--exclude=BDMV/",
+               str(src) + "/", str(dst) + "/"]
         try:
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -145,6 +147,8 @@ class ExtractPhase:
                 if not item.is_file():
                     continue
                 rel = item.relative_to(src)
+                if item.suffix.lower() == ".iso" or "BDMV" in rel.parts:
+                    continue
                 dest = dst / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 if not dest.exists() or item.stat().st_mtime > dest.stat().st_mtime:

@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from . import sources
+from .disc_jobs import convert_job
 from .arr_client import ArrServiceClient, language_display_name, parse_media_query
 from .audio_tracks import probe_media_file, select_audio_tracks
 from .config import Config, get_arr_config, get_pipeline_selection
@@ -136,7 +138,7 @@ def build_execution_plan(
     """
     Inspect pending/staged files and build a pre-flight execution plan:
     - probes video containers via ffprobe
-    - resolves VO language via Radarr / Sonarr (with container/heuristic fallbacks)
+    - resolves VO language via Radarr / Sonarr (with explicit container flags)
     - proposes ordered audio tracks per video item
     - summarizes music & transfer-only tasks
     """
@@ -190,6 +192,18 @@ def build_execution_plan(
                     if key not in candidates:
                         candidates[key] = (mf, tor_root, "torrent")
 
+        if cat not in {'radarr', 'tv-sonarr'}:
+            continue
+        roots = [(tmp_root, 'tmp')]
+        if cat in cats_import:
+            roots.append((Config.get_torrent_path(cat), 'torrent'))
+        for root, origin in roots:
+            for path in sources.discover(root):
+                key = media_plan_key(cat, path)
+                candidates.setdefault(key, (MediaFile(path, MediaType.DISC, cat), root, origin))
+
+    catalogue = {}
+    disc_errors = []
     video_items: List[Dict[str, Any]] = []
     music_total = 0
     music_lossless = 0
@@ -202,7 +216,7 @@ def build_execution_plan(
                 music_lossless += 1
             continue
 
-        if mf.media_type != MediaType.VIDEO:
+        if mf.media_type not in (MediaType.VIDEO, MediaType.DISC):
             continue
 
         arr_match: Optional[Dict[str, Any]] = None
@@ -212,35 +226,62 @@ def build_execution_plan(
             arr_match = sonarr_client.match_media(mf.path, category_root=cat_root)
 
         display_title, series_group = _format_plan_title(mf, cat_root, arr_match)
-        probe = probe_media_file(mf.path)
-        plan = select_audio_tracks(
-            probe,
-            category=mf.category,
-            arr_vo_lang=arr_match.get("vo_lang") if arr_match else None,
-            arr_source=arr_match.get("source") if arr_match else None,
-            priority=priority,
-        )
+        try:
+            source = sources.Source.read(mf.path, cat_root, mf.category)
+            if mf.media_type == MediaType.DISC:
+                titles = sources.scan(source)
+                if not titles:
+                    raise ValueError('No readable playlists')
+            else:
+                titles = [None]
+        except Exception as exc:
+            disc_errors.append(f'{mf.path.name}: {exc}')
+            continue
+        for info in titles:
+            disc = None
+            playlist = None
+            job_id = key
+            if info:
+                playlist = info['playlist']
+                job_id = f'disc:{source.fingerprint}:{playlist:05d}'
+                disc = {k: info[k] for k in ('playlist', 'duration', 'chapters', 'clips', 'group', 'hdr')}
+                disc['id'] = key
+                probe = sources.as_probe(info)
+            else:
+                probe = probe_media_file(mf.path)
+            catalogue[job_id] = sources.Title(source, playlist, len(probe.audio_tracks), display_title)
+            plan = select_audio_tracks(
+                probe,
+                category=mf.category,
+                arr_vo_lang=arr_match.get("vo_lang") if arr_match else None,
+                arr_source=arr_match.get("source") if arr_match else None,
+                priority=priority,
+            )
 
-        video_items.append(
-            {
-                "id": key,
-                "name": mf.path.name,
-                "path": str(mf.path),
-                "display_title": display_title,
-                "category": mf.category,
-                "series_group": series_group,
-                "origin": origin,
-                "source_resolution": plan.source_resolution,
-                "target_resolution": plan.target_resolution,
-                "vo_lang": plan.vo_lang,
-                "vo_name": language_display_name(plan.vo_lang) if plan.vo_lang else None,
-                "vo_source": plan.vo_source,
-                "selected_tracks": plan.selected_indices,
-                "tracks": [t.to_dict(vo_lang=plan.vo_lang) for t in plan.all_tracks],
-                "warnings": plan.warnings,
-            }
-        )
+            video_items.append(
+                {
+                    "id": job_id,
+                    "key": job_id,
+                    "fingerprint": source.fingerprint,
+                    **({"disc": disc} if disc else {}),
+                    "name": mf.path.name,
+                    "path": str(mf.path),
+                    "display_title": display_title,
+                    "category": mf.category,
+                    "series_group": series_group,
+                    "origin": origin,
+                    "source_resolution": info["resolution"] if info else plan.source_resolution,
+                    "target_resolution": plan.target_resolution,
+                    "vo_lang": plan.vo_lang,
+                    "vo_name": language_display_name(plan.vo_lang) if plan.vo_lang else None,
+                    "vo_source": plan.vo_source,
+                    "selected_tracks": plan.selected_indices,
+                    "tracks": [t.to_dict(vo_lang=plan.vo_lang) for t in plan.all_tracks],
+                    "warnings": plan.warnings,
+                }
+            )
 
+    sources.publish(catalogue)
     # Count import-only or send-only work when convertir is off for a selected category
     import_only_count = 0
     if Config.TORRENT_BASE.exists():
@@ -264,6 +305,7 @@ def build_execution_plan(
         "audio_priority": priority,
         "services": services_status,
         "video_items": video_items,
+        "disc_errors": disc_errors,
         "music_summary": {
             "enabled": "lidarr" in cats_convert,
             "total_tracks": music_total,
@@ -297,6 +339,7 @@ class PipelineRunner:
         self._results: List[Tuple[MediaFile, ConversionResult]] = []
         self._convert_queue: List[MediaFile] = []
         self._selection: Dict[str, Dict[str, bool]] = get_pipeline_selection()
+        self._disc_jobs: Dict[Path, sources.Job] = {}
         self._audio_plan: Dict[str, List[int]] = {}
         self._excluded_ids: set[str] = set()
         self._current_file = ""
@@ -347,6 +390,7 @@ class PipelineRunner:
         selection: Optional[Dict[str, Dict[str, bool]]] = None,
         audio_plan: Optional[Mapping[str, Sequence[int]]] = None,
         excluded_ids: Optional[Sequence[str]] = None,
+        disc_editions: Optional[Mapping[str, str]] = None,
     ) -> bool:
         with self._lock:
             if self._pipeline_state in {"running", "paused", "stopping"}:
@@ -361,6 +405,9 @@ class PipelineRunner:
                 }
             if excluded_ids:
                 self._excluded_ids = {str(item) for item in excluded_ids if item}
+            self._disc_jobs = sources.selected_jobs(
+                disc_editions, self._audio_plan, self._excluded_ids, self._selection,
+            )
             self._files = scan_pipeline_files()
             self._pipeline_state = "running"
             self._started_at = time.time()
@@ -530,8 +577,17 @@ class PipelineRunner:
             )
         self._qbittorrent_actions = actions
 
+    def _original(self, media: MediaFile) -> MediaFile:
+        job = self._disc_jobs.get(media.path)
+        if not job:
+            return media
+        src = job.title.source
+        relative = src.path.relative_to(src.root)
+        return MediaFile(Config.get_tmp_path(src.category) / relative, MediaType.DISC, src.category, src.size)
+
     def _qbittorrent_batch_key(self, media: MediaFile) -> tuple[str, str]:
         """Group files that likely belong to the same torrent into one qB action."""
+        media = self._original(media)
         try:
             relative = media.path.relative_to(Config.get_tmp_path(media.category))
             anchor = relative.parts[0] if relative.parts else media.path.name
@@ -669,6 +725,9 @@ class PipelineRunner:
                 if media.category in cats_convert
                 and media_plan_key(media.category, media.path) not in self._excluded_ids
             ]
+            disc_media = [job.media() for job in self._disc_jobs.values()]
+            files_to_convert.extend(disc_media)
+            media_files.extend(disc_media)
             files_to_convert.sort(key=lambda media: (media.category, str(media.path)))
             with self._lock:
                 self._convert_queue = list(files_to_convert)
@@ -697,15 +756,24 @@ class PipelineRunner:
                 plan_key = media_plan_key(media.category, media.path)
                 override_tracks = self._audio_plan.get(plan_key)
 
-                result = MediaConverter.convert(
-                    media,
-                    progress_callback=pcb,
-                    process_handle=self._process_handle,
-                    audio_tracks=override_tracks,
-                )
+                job = self._disc_jobs.get(media.path)
+                if job:
+                    try:
+                        result = convert_job(job, self._process_handle, pcb, self._should_stop)
+                    except Exception as exc:
+                        self._set_error(str(exc))
+                        result = ConversionResult(False, error=str(exc))
+                else:
+                    result = MediaConverter.convert(
+                        media,
+                        progress_callback=pcb,
+                        process_handle=self._process_handle,
+                        audio_tracks=override_tracks,
+                    )
                 self._results.append((media, result))
                 if result.success:
-                    self._cleanup_converted_source(media)
+                    if not job:
+                        self._cleanup_converted_source(media)
                     self._update_row(media.category, media.path.name, 100.0, status="done")
                 else:
                     self._update_row(media.category, media.path.name, 0.0, status="error")
@@ -774,8 +842,18 @@ class PipelineRunner:
                 self._qbittorrent_batch_key(media) for media in media_files
                 if (media.category, media.path) not in delivered_sources
             }
+            # A skipped/unreadable disc must not move out of a mixed torrent.
+            if delivered_media and Config.QBITTORRENT_ENABLED and Config.MODIFY_TORRENT_CATEGORY:
+                selected_sources = {job.title.source.path for job in self._disc_jobs.values()}
+                for cat in set(cats_import + cats_convert) & {'radarr', 'tv-sonarr'}:
+                    root = Config.get_torrent_path(cat)
+                    for path in sources.discover(root):
+                        if path not in selected_sources:
+                            anchor = path.relative_to(root).parts
+                            blocked_batches.add((cat, anchor[0] if anchor else path.name))
             self._apply_qbittorrent_updates([
-                media for media in delivered_media if self._qbittorrent_batch_key(media) not in blocked_batches
+                self._original(media) for media in delivered_media
+                if self._qbittorrent_batch_key(media) not in blocked_batches
             ])
             self._complete("completed")
             self._persist_report("completed")

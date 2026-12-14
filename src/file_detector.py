@@ -13,6 +13,7 @@ from .config import Config
 
 class MediaType(Enum):
     """Media type enumeration."""
+    DISC = "disc"
     VIDEO = "video"
     AUDIO = "audio"
     UNKNOWN = "unknown"
@@ -110,7 +111,7 @@ class FileDetector:
         pattern = "**/*" if recursive else "*"
         
         for file_path in directory.glob(pattern):
-            if not file_path.is_file():
+            if "BDMV" in file_path.relative_to(directory).parts or not file_path.is_file():
                 continue
             
             # Classify file
