@@ -3,13 +3,11 @@ import json
 from pathlib import Path
 import subprocess
 from . import platform_ops
-import sys
 import tempfile
 
 
 def _reader(path, *args):
-    p = subprocess.run([sys.executable, '-I', Path(__file__).with_name('bd_reader.py'), path,
-                        *map(str, args)], capture_output=True, timeout=45)
+    p = subprocess.run(platform_ops.reader_command(path, *args), capture_output=True, timeout=45)
     if p.returncode:
         raise ValueError('Unable to read disc (requires libbluray.so.4 and unencrypted Blu-ray)')
     return json.loads(p.stdout)

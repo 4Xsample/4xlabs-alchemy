@@ -84,7 +84,10 @@ def test_file_detection():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("--tui", "-t"):
+    if len(sys.argv) > 1 and sys.argv[1] == "--bd-reader":
+        from .bd_reader import main
+        main(*sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] in ("--tui", "-t"):
         try:
             from .app import run_app
         except ModuleNotFoundError as exc:

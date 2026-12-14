@@ -32,3 +32,13 @@ def control_group(pid: int, action: str) -> None:
 def publish_new(source: Path, destination: Path) -> None:
     """Publish atomically on one filesystem; never fall back to replacing a file."""
     os.link(source, destination)
+
+def reader_command(path, *args):
+    """Frozen builds re-enter the application, not a Python command line."""
+    import sys
+
+    if getattr(sys, "frozen", False):
+        command = [sys.executable, "--bd-reader"]
+    else:
+        command = [sys.executable, "-I", str(Path(__file__).with_name("bd_reader.py"))]
+    return [*command, os.fspath(path), *map(str, args)]

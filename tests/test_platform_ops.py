@@ -39,3 +39,17 @@ def test_missing_bluray_is_local_to_reader(monkeypatch):
     monkeypatch.setattr(bd_reader.c, "CDLL", missing)
     with pytest.raises(RuntimeError, match="ABI 4"):
         bd_reader.load_bluray()
+
+def test_reader_entrypoints(monkeypatch, tmp_path):
+    import subprocess
+    import sys
+
+    disc = tmp_path / "empty disc"
+    disc.mkdir()
+    command = ops.reader_command(disc, 800, 2.5)
+    assert command[1] == "-I" and command[-3:] == [str(disc), "800", "2.5"]
+    proc = subprocess.run(command, capture_output=True, timeout=10)
+    assert proc.returncode != 0
+    assert b"Unreadable Blu-ray" in proc.stderr or b"ABI 4" in proc.stderr
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert ops.reader_command(disc) == [sys.executable, "--bd-reader", str(disc)]
