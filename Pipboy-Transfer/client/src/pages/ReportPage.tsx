@@ -1,3 +1,4 @@
+import { FolderPicker } from "@/components/FolderPicker";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Printer, RefreshCw } from "lucide-react";
@@ -186,12 +187,13 @@ export default function ReportPage() {
                 <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Processed Files</h3>
                 <div className="space-y-2 text-xs font-mono max-h-96 overflow-auto">
                   {report.results.map((item, index) => (
-                    <div key={`${item.name}-${index}`} className="grid grid-cols-[2.3fr_1fr_0.8fr_1fr_1fr] gap-3 border-b border-primary/10 pb-2">
+                    <div key={`${item.name}-${index}`} className="grid grid-cols-[2.3fr_1fr_0.8fr_1fr_1fr_auto] gap-3 border-b border-primary/10 pb-2">
                       <div className="truncate">{item.name}</div>
                       <div>{formatBackendCategory(item.category)}</div>
                       <div>{item.success ? "OK" : "ERROR"}</div>
                       <div>{formatDuration(item.duration_seconds || 0)}</div>
                       <div>{item.success ? formatBytes(item.output_size || 0) : (item.error || "—")}</div>
+                      {item.output_path ? <FolderPicker kind="report" value={item.output_path} /> : <span/>}
                     </div>
                   ))}
                 </div>

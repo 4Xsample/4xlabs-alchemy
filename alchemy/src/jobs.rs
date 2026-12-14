@@ -14,10 +14,76 @@ use std::{
 pub fn now() -> f64 {
     chrono::Utc::now().timestamp_millis() as f64 / 1000.
 }
+pub fn bases(scope: &Path, key: &str) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if std::env::var_os("ALCHEMY_SUPERVISED_LAN").is_some() {
+        for name in ["Entrada", "Treball", "Lliurament"] {
+            if name != "Entrada" || key == "torrent_base" {
+                roots.push(scope.join(name));
+            }
+        }
+    } else if let Ok(entries) = scope.read_dir() {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir()
+                && !p.is_symlink()
+                && !e.file_name().to_string_lossy().starts_with('.')
+                && !["CONFIG", "STATE", "DATA", "CACHE"]
+                    .iter()
+                    .filter_map(|k| config::base(k).ok())
+                    .any(|x| x.starts_with(&p))
+            {
+                roots.push(p);
+            }
+        }
+    }
+    if key == "torrent_base"
+        && let Some(paths) = std::env::var_os("ALCHEMY_SOURCES")
+    {
+        roots.extend(
+            std::env::split_paths(&paths)
+                .filter(|p| p.is_absolute() && p.parent().is_some() && p.is_dir()),
+        );
+    }
+    if matches!(key, "plex_destination" | "report")
+        && let Some(paths) = std::env::var_os("ALCHEMY_TARGETS")
+    {
+        roots.extend(
+            std::env::split_paths(&paths)
+                .filter(|p| p.is_absolute() && p.parent().is_some() && p.is_dir()),
+        );
+    }
+    roots.sort();
+    roots
+}
+pub fn checked(scope: &Path, key: &str, path: &str) -> Result<PathBuf> {
+    let p = Path::new(path);
+    let canonical = p.canonicalize().with_context(|| {
+        format!("{key}: no es pot accedir a {path}. Tria una carpeta del servidor.")
+    })?;
+    ensure!(
+        p == canonical
+            && canonical.is_dir()
+            && bases(scope, key).iter().any(|r| canonical.starts_with(r)),
+        "{key}: ruta no disponible al pilot: {path}"
+    );
+    canonical
+        .read_dir()
+        .context("No es pot llegir la carpeta")?;
+    Ok(canonical)
+}
 fn root(cfg: &V, key: &str, c: &str, scope: &Path) -> Result<PathBuf> {
+    // A verified copy is temporary work, not a fourth configurable location.
+    if key == "processed" {
+        return storage::target(
+            &root(cfg, "tmp_staging", c, scope)?,
+            Path::new(".processed"),
+        );
+    }
+    checked(scope, key, cfg["paths"][key].as_str().unwrap_or(""))?;
     let d = storage::root(cfg, key, c)?;
     ensure!(
-        d.starts_with(scope) && d != scope,
+        (matches!(key, "torrent_base" | "plex_destination") || d.starts_with(scope)) && d != scope,
         "Ruta fora de la carpeta de proves"
     );
     Ok(d)
@@ -49,7 +115,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
         } else if convert {
             "tmp_staging"
         } else {
-            "output_base"
+            "processed"
         };
         let dir = root(cfg, key, c, scope)?;
         if !dir.try_exists()? {
@@ -59,7 +125,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
             .sort_by_file_name()
             .into_iter()
             .filter_entry(|e| {
-                !e.file_name().to_string_lossy().starts_with('.')
+                (e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'))
                     && !e.file_type().is_symlink()
                     && e.file_name() != "BDMV"
             });
@@ -174,7 +240,6 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         && !load
                         && cfg["qbittorrent"]["enabled"] == false
                         && scope.join(".exclusive-synthetic").is_file()
-                        && root(cfg, "output_base", c, scope)? == dir
                         && !dir.starts_with(root(cfg, "torrent_base", c, scope)?)
                     {
                         job["replacement_target"] = json!(p.with_extension("mp4"));
@@ -255,7 +320,14 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
         } else if j["lossless"] == true {
             rel.set_extension("mp3");
         }
-        let out = dest("output_base", &rel)?;
+        let out = dest(
+            if j["overwrite"] == true {
+                "tmp_staging"
+            } else {
+                "processed"
+            },
+            &rel,
+        )?;
         if !video && j["lossless"] != true {
             storage::transfer(&src, &out)?;
         } else {

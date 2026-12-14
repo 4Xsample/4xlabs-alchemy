@@ -143,3 +143,8 @@
 - **Seqüència:** convertir en un temporal privat al mateix sistema de fitxers de destinació. Exigir finalització correcta, validar integritat, durada, format i pistes contra el perfil i la tria, sincronitzar el fitxer i revalidar la identitat de la font sota control exclusiu. Rebutjar fonts canviades, enllaços ambigus, contingut en compartició activa o sense exclusivitat garantida. No aplicar a arbres de disc ni a múltiples edicions.
 - **Publicació:** a la mateixa ruta, substituir atòmicament amb `rename`, sense esborrar abans: una fallada entre esborrat i canvi de nom deixaria la ruta buida. Si canvia l’extensió, publicar sense reemplaçar cap tercer fitxer, sincronitzar el directori i només llavors retirar la font revalidada. Sincronitzar el directori després de cada canvi i registrar l’estat per recuperar interrupcions. Si no es pot garantir la seqüència, conservar l’original i avisar; mai recórrer a esborrar primer.
 - **Acceptació:** provar cancel·lació, falta d’espai, sortida corrupta, col·lisió, canvi de font, interrupció entre passos i reintent. L’error anterior a la publicació ha de deixar intacte l’original; després d’una interrupció sempre ha de quedar almenys una còpia vàlida.
+
+## D018 — Tres rutes, un únic destí
+
+- **Decisió:** origen, temporals i destí. La còpia processada i verificada forma part del treball temporal. Enviar publica aquesta còpia directament al destí, local o muntat en xarxa. No hi ha una quarta ruta configurable.
+- **Motiu:** separar conversió i lliurament permet reintentar només l’enviament sense recodificar ni confondre l’original amb el resultat. Els temporals no es purguen automàticament. La substitució continua subjecta a D016.

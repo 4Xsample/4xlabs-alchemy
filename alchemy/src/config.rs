@@ -54,7 +54,7 @@ pub fn file() -> Result<PathBuf> {
     Ok(base("CONFIG")?.join("config.json"))
 }
 pub fn defaults() -> V {
-    let mut v = json!({"paths":{"torrent_base":"","tmp_staging":"","output_base":"","plex_destination":""},"video":{"preset_movies":"4Xmovie","preset_series":"4Xseries"},"categories":{},"audio_priority":["cat","spa","vo"],"pipeline_selection":{},"qbittorrent":{"enabled":false,"host":"","port":8080,"url":"","username":"","processed_category":"processat","modify_torrent_category":false,"categories":{}},"radarr":{"enabled":false,"url":""},"sonarr":{"enabled":false,"url":""}});
+    let mut v = json!({"paths":{"torrent_base":"","tmp_staging":"","plex_destination":""},"video":{"preset_movies":"4Xmovie","preset_series":"4Xseries"},"categories":{},"audio_priority":["cat","spa","vo"],"pipeline_selection":{},"qbittorrent":{"enabled":false,"host":"","port":8080,"url":"","username":"","processed_category":"processat","modify_torrent_category":false,"categories":{}},"radarr":{"enabled":false,"url":""},"sonarr":{"enabled":false,"url":""}});
     for c in CATS {
         v["categories"][c] = json!(c);
         v["qbittorrent"]["categories"][c] = json!(c);

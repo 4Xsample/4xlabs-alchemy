@@ -156,7 +156,7 @@ def check_episode(episode, root, call, wait):
     wait()
     result, = call('/api/report/latest')['results']
     output = Path(result['output_path']).resolve()
-    assert output.is_relative_to(root / 'output_base')
+    assert output.is_relative_to(root / 'tmp_staging/tv-sonarr/.processed')
     audio = json.loads(sp.check_output(['ffprobe', '-v', 'error', '-select_streams', 'a',
                                        '-show_streams', '-of', 'json', output], timeout=15))['streams']
     assert [(s['tags']['language'], s['codec_name'], s['channels']) for s in audio] == [

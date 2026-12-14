@@ -83,6 +83,39 @@ fn api(
         ensure!(query.len() <= 3);
     }
     let result = match (method, url) {
+        ("GET", "/api/folders") => {
+            let key = query.get("kind").context("Falta tipus de ruta")?;
+            let path = query.get("path").map(String::as_str).unwrap_or("");
+            let roots = jobs::bases(&app.scope, key);
+            if path.is_empty() {
+                json!({"folders":roots,"files":[],"path":"","parent":""})
+            } else {
+                let dir = jobs::checked(&app.scope, key, path)?;
+                let mut folders = vec![];
+                let mut files = vec![];
+                for e in dir.read_dir()? {
+                    let e = e?;
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    if name.starts_with('.') {
+                        continue;
+                    }
+                    let ty = e.file_type()?;
+                    if ty.is_dir() {
+                        folders.push(e.path());
+                    } else if key == "report" && ty.is_file() {
+                        files.push(name);
+                    }
+                }
+                folders.sort();
+                files.sort();
+                let parent = if roots.contains(&dir) {
+                    ""
+                } else {
+                    dir.parent().and_then(|p| p.to_str()).unwrap_or("")
+                };
+                json!({"folders":folders,"files":files,"path":dir,"parent":parent})
+            }
+        }
         ("GET", "/api/status") => q.lock().unwrap().status.clone(),
         ("GET", "/api/config") => {
             let mut public = cfg;
@@ -115,6 +148,13 @@ fn api(
             }
             let mut c = config::load()?;
             config::update(&mut c, &body)?;
+            if let Some(paths) = body["paths"].as_object() {
+                for (key, v) in paths {
+                    if let Some(path) = v.as_str().filter(|x| !x.is_empty()) {
+                        jobs::checked(&app.scope, key, path)?;
+                    }
+                }
+            }
             config::write(&config::file()?, &serde_json::to_vec_pretty(&c)?, true)?;
             state.plan = V::Null;
             state.catalog = json!({});

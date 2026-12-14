@@ -27,14 +27,14 @@ case ${1:-} in
     cp -R "$src/usr" "$release/"
     install -m 700 "$0" "$release/pilot.sh"
     "$bin" import-presets "$3"
-    mkdir -p "$root"/{Entrada,Treball,Sortida,Lliurament}/{radarr,tv-sonarr,lidarr}
+    mkdir -p "$root"/{Entrada,Treball,Lliurament}/{radarr,tv-sonarr,lidarr}
     touch "$root/.alchemy-test"
     printf '%s\n' "$root" >"$release/workspace"
     python3 - "$root" "$config/$app/config.json" <<'PY'
 import json, sys
 from pathlib import Path
-paths = dict(zip(('torrent_base','tmp_staging','output_base','plex_destination'),
-                 (str(Path(sys.argv[1])/d) for d in ('Entrada','Treball','Sortida','Lliurament'))))
+paths = dict(zip(('torrent_base','tmp_staging','plex_destination'),
+                 (str(Path(sys.argv[1])/d) for d in ('Entrada','Treball','Lliurament'))))
 with open(sys.argv[2], 'x') as out:
     json.dump({'paths':paths}, out, indent=2)
 PY
@@ -67,14 +67,31 @@ PY
   run)
     root=$(<"$release/workspace")
     [[ -f $root/.alchemy-test && ! -e $root/.exclusive-synthetic ]]
-    exec bwrap --die-with-parent --unshare-pid --unshare-ipc --clearenv \
+    mounts=()
+    sources=''
+    if [[ -f $config/$app/sources ]]; then
+      while IFS= read -r dir || [[ -n $dir ]]; do
+        [[ -n $dir && $dir != *:* && $dir != / && -d $dir && $(realpath -- "$dir") == "$dir" ]] || continue
+        mounts+=(--ro-bind "$dir" "$dir")
+        sources+=${sources:+:}$dir
+      done < "$config/$app/sources"
+    fi
+    targets=''
+    if [[ -f $config/$app/targets ]]; then
+      while IFS= read -r dir || [[ -n $dir ]]; do
+        [[ -n $dir && $dir != *:* && $dir != / && -d $dir && $(realpath -- "$dir") == "$dir" ]] || continue
+        mounts+=(--bind "$dir" "$dir")
+        targets+=${targets:+:}$dir
+      done < "$config/$app/targets"
+    fi
+    exec bwrap --die-with-parent --unshare-pid --unshare-ipc --clearenv --setenv ALCHEMY_TARGETS "$targets" "${mounts[@]}" --setenv ALCHEMY_SOURCES "$sources" \
       --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
       --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc /etc \
       --setenv HOME "$HOME" --setenv PATH /usr/bin --setenv ALCHEMY_SUPERVISED_LAN 1 \
       --setenv XDG_CONFIG_HOME "$config" --setenv XDG_DATA_HOME "$data" --setenv XDG_STATE_HOME "$state" \
       --ro-bind "$data/$app" "$data/$app" --bind "$config/$app" "$config/$app" --bind "$state/$app" "$state/$app" \
       --ro-bind "$root" "$root" --bind "$root/Treball" "$root/Treball" \
-      --bind "$root/Sortida" "$root/Sortida" --bind "$root/Lliurament" "$root/Lliurament" \
+      --bind "$root/Lliurament" "$root/Lliurament" \
       --chdir "$root" "$bin" web "$root" "$web" 1313
     ;;
   *) printf 'pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE | run\n' >&2; exit 2;;

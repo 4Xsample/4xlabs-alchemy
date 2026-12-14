@@ -17,7 +17,7 @@ def main(binary, client, presets, video_case=None):
         d = Path(temp)
         env = dict(PATH="/usr/bin:/bin", HOME=temp, XDG_STATE_HOME=str(d / "state"),
                    XDG_CONFIG_HOME=str(d / "config"), XDG_DATA_HOME=str(d / "data"))
-        paths = {k: str(d / k) for k in ("torrent_base", "tmp_staging", "output_base", "plex_destination")}
+        paths = {k: str(d / k) for k in ("torrent_base", "tmp_staging", "plex_destination")}
         for p in paths.values():
             Path(p).mkdir()
         (d / ".alchemy-test").touch()
@@ -45,8 +45,7 @@ def main(binary, client, presets, video_case=None):
                 sp.run(['ffmpeg','-v','error','-i',src,'-map','0','-c:v','libx264','-c:a','aac',mp4],check=True)
                 src.unlink()
                 src=mp4
-            paths['tmp_staging']=paths['output_base']
-            target = d / 'output_base/radarr' / src.name
+            target = d / 'tmp_staging/radarr' / src.name
             target.parent.mkdir(mode=0o700)
             src.rename(target)
             src=target
@@ -96,6 +95,17 @@ def main(binary, client, presets, video_case=None):
                 assert call('/api/qbittorrent/test', {})['success']
                 assert 'fixture' not in json.dumps(call('/api/config'))
             assert call("/api/config")["paths"] == paths
+            from urllib.parse import urlencode
+            def folders(kind, path):
+                return call('/api/folders?' + urlencode(dict(kind=kind, path=str(path))))
+            assert paths['torrent_base'] in folders('torrent_base', '')['folders']
+            assert str(d / 'torrent_base/radarr') in folders('torrent_base', paths['torrent_base'])['folders']
+            try:
+                call('/api/config', {'paths': {'torrent_base': str(d / 'missing')}}, 'PUT')
+                raise AssertionError('missing source accepted')
+            except HTTPError as exc:
+                assert 'torrent_base' in json.load(exc)['detail']
+            assert call('/api/config')['paths'] == paths
             if os.environ.get('ALCHEMY_CLICKS') == '1':
                 assert not any((replace, server, reference, video_case, real))
                 from browser_flow import exercise
@@ -212,13 +222,17 @@ def main(binary, client, presets, video_case=None):
             if reference:
                 from compare_sdr import compare
                 compare(src, out, presets, reference, env, mono_vo=bool(server))
+            assert out.name in folders('report',out.parent)['files']
             original = out.read_bytes()
+            processed = d / 'tmp_staging/radarr/.processed' / out.name
+            assert processed.read_bytes() == original and not (d / 'output_base').exists()
+            stamp = processed.stat().st_mtime_ns
             out.unlink()
             sel["radarr"].update(importar=False, convertir=False)
             plan = call("/api/plan", {"pipeline_selection": sel})
             call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"]})
             wait()
-            assert out.read_bytes() == original
+            assert out.read_bytes() == original and processed.stat().st_mtime_ns == stamp
             if real:
                 assert category() == 'processat' and not call('/api/status')['qbittorrent']['actions']
                 print('OK real ARR and qBittorrent: delivery confirmed, retry without new action')

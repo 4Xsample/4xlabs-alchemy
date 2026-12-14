@@ -30,7 +30,6 @@ export interface ApiConfig {
   paths: {
     torrent_base: string;
     tmp_staging: string;
-    output_base: string;
     plex_destination: string;
   };
   qbittorrent: {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Save, FolderOpen, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { FolderPicker } from "@/components/FolderPicker";
+import { ArrowLeft, Save, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import Layout from "@/components/Layout";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +29,6 @@ export default function SettingsPage() {
   const [form, setForm] = useState({
     torrent_base: "",
     tmp_staging: "",
-    output_base: "",
     plex_destination: "",
     enabled: false,
     host: "",
@@ -69,7 +69,6 @@ export default function SettingsPage() {
         setForm({
           torrent_base: config.paths.torrent_base,
           tmp_staging: config.paths.tmp_staging,
-          output_base: config.paths.output_base,
           plex_destination: config.paths.plex_destination,
           enabled: config.qbittorrent.enabled,
           host: config.qbittorrent.host,
@@ -126,7 +125,9 @@ export default function SettingsPage() {
     });
   };
 
+  const [saveError, setSaveError] = useState("");
   const handleSave = async () => {
+    setSaveError("");
     setSaving(true);
     setSaveSuccess(false);
     try {
@@ -135,7 +136,6 @@ export default function SettingsPage() {
         paths: {
           torrent_base: form.torrent_base,
           tmp_staging: form.tmp_staging,
-          output_base: form.output_base,
           plex_destination: form.plex_destination,
         },
         qbittorrent: {
@@ -163,6 +163,7 @@ export default function SettingsPage() {
         audio_priority: audioPriority,
       });
       setSaveSuccess(true);
+    } catch (e) { setSaveError(String(e));
     } finally {
       setSaving(false);
     }
@@ -237,18 +238,18 @@ export default function SettingsPage() {
             <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">File Directories</h2>
             <div className="grid gap-4 bg-primary/5 p-6 border border-primary/20">
               <div className="grid gap-2">
-                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Source Path (Torrent Download)</Label>
+                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Origen · Descàrregues (arrel de les categories)</Label>
                 <div className="flex gap-2">
                   <Input id="source" value={form.torrent_base} onChange={(e) => updateField("torrent_base", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="torrent_base" value={form.torrent_base} choose={p => updateField("torrent_base", p)} />
                 </div>
               </div>
               
               <div className="grid gap-2">
-                <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporary Path (Local Processing)</Label>
+                <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporals · Treball i còpies processades</Label>
                 <div className="flex gap-2">
                   <Input id="temp" value={form.tmp_staging} onChange={(e) => updateField("tmp_staging", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="tmp_staging" value={form.tmp_staging} choose={p => updateField("tmp_staging", p)} />
                 </div>
               </div>
 
@@ -265,17 +266,10 @@ export default function SettingsPage() {
                 <p className="text-xs">Importa el JSON amb 4xlabs-alchemy import-presets. S’utilitza el nom exacte del perfil.</p>
               </fieldset>}
               <div className="grid gap-2">
-                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destination Path (Network Share)</Label>
+                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destí · Enviar hi deixa la còpia final</Label>
                 <div className="flex gap-2">
                   <Input id="dest" value={form.plex_destination} onChange={(e) => updateField("plex_destination", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="output" className="uppercase text-xs tracking-widest">Processed Output Path</Label>
-                <div className="flex gap-2">
-                  <Input id="output" value={form.output_base} onChange={(e) => updateField("output_base", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="plex_destination" value={form.plex_destination} choose={p => updateField("plex_destination", p)} />
                 </div>
               </div>
             </div>
@@ -493,6 +487,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="pt-4 flex items-center justify-end gap-4">
+            {saveError && <p role="alert" className="text-red-400 break-all">{saveError}</p>}
             {saveSuccess && (
               <span className="text-xs uppercase tracking-widest text-primary glow-text">
                 Configuració desada
