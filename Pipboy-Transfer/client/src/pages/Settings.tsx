@@ -24,6 +24,22 @@ const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const [boot, setBoot] = useState<{available:boolean; enabled?:boolean; linger?:boolean}>();
+  const [bootBusy, setBootBusy] = useState(false);
+  const [bootError, setBootError] = useState("");
+  const updateBoot = async (enabled?: boolean) => {
+    setBootBusy(true); setBootError("");
+    try {
+      const res = await fetch("/api/autostart", enabled === undefined ? {} : {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled})
+      });
+      const state = await res.json();
+      if (!res.ok) throw new Error(state.detail || res.statusText);
+      setBoot(state);
+    } catch (e) { setBootError(String(e)); }
+    finally { setBootBusy(false); }
+  };
+  useEffect(() => { void updateBoot(); }, []);
   const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
   const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
@@ -280,6 +296,16 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Servei</legend>
+                <label className="flex items-center gap-3">
+                  <input id="autostart" type="checkbox" checked={!!boot?.enabled} disabled={bootBusy || !boot?.available}
+                    onChange={e => void updateBoot(e.target.checked)} />
+                  Arrenca Alchemy automàticament en engegar l’equip
+                </label>
+                <p role="status" className="text-xs">{bootError || (bootBusy ? "Consultant systemd…" : !boot?.available ? "Cal executar el servei del pilot." : !boot.enabled ? "Desactivat. No atura el servei actual." : boot.linger ? "Activat · No cal iniciar sessió." : "Activat en iniciar sessió. Cal habilitar linger per arrencar abans.")}</p>
+                <p className="text-xs">El canvi es desa immediatament. No reprèn lots interromputs.</p>
+              </fieldset>
               <fieldset className="grid gap-3 border border-primary/40 p-3">
                 <legend>Processos simultanis</legend>
                 <label className="flex items-center gap-3">

@@ -57,6 +57,17 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         session = '/session/'+wd('/session',{'capabilities':{'alwaysMatch':{'goog:chromeOptions':opts}}})['sessionId']
         wd('/url', {'url':base+'/settings'})
         wait('document.querySelector("#radarr-key:enabled")')
+        if 'ALCHEMY_BOOT_SOCKET' in env:
+            wait('document.querySelector("#autostart:enabled")')
+            assert not js('document.querySelector("#autostart").checked')
+            for expected in [True,False,True]:
+                click(selector='#autostart')
+                wait('document.querySelector("#autostart:enabled")')
+                assert call('/api/autostart')==dict(available=True,enabled=expected,linger=True)
+                assert (root/'enabled').exists()==expected
+            wd('/refresh',{})
+            wait('document.querySelector("#autostart:enabled:checked")')
+            print('OK Chromium: autostart on/off/on, persisted, independent of queue')
         assert js('document.querySelector("header h1").textContent') == '4Xlabs'
         assert js('document.querySelector("header").textContent.includes("Media Processing Suite")')
         assert js('document.querySelector("footer").textContent.includes("Powered by Transmutator")')

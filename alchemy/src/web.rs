@@ -69,6 +69,20 @@ async fn origin(State(port): State<u16>, req: Request<Body>, next: Next) -> Resp
         .insert("cache-control", "no-store".parse().unwrap());
     response
 }
+fn boot(action: &str) -> Result<V> {
+    use std::{
+        io::{Read, Write},
+        os::unix::net::UnixStream,
+        time::Duration,
+    };
+    let path = std::env::var_os("ALCHEMY_BOOT_SOCKET").context("Cal el servei del pilot")?;
+    let mut socket = UnixStream::connect(path)?;
+    socket.set_read_timeout(Some(Duration::from_secs(20)))?;
+    socket.write_all(action.as_bytes())?;
+    let mut response = Vec::new();
+    socket.take(1024).read_to_end(&mut response)?;
+    Ok(serde_json::from_slice(&response)?)
+}
 fn api(
     app: App,
     method: &str,
@@ -115,6 +129,16 @@ fn api(
                 };
                 json!({"folders":folders,"files":files,"path":dir,"parent":parent})
             }
+        }
+        ("GET", "/api/autostart") => boot("status").unwrap_or_else(|_| json!({"available":false})),
+        ("PUT", "/api/autostart") => {
+            let enabled = body["enabled"].as_bool().context("Falta enabled")?;
+            let result = boot(if enabled { "enable" } else { "disable" })?;
+            ensure!(
+                result["available"] == true && result["enabled"] == enabled,
+                "systemd no ha confirmat el canvi"
+            );
+            result
         }
         ("GET", "/api/status") => q.lock().unwrap().status.clone(),
         ("GET", "/api/config") => {

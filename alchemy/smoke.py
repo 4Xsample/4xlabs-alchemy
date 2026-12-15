@@ -52,6 +52,31 @@ def main(binary, client, presets, video_case=None):
         original_size = src.stat().st_size
         digest = hashlib.sha256(src.read_bytes()).digest()
         sp.run([binary, "import-presets", presets], env=env, check=True, timeout=10)
+        if os.environ.get('ALCHEMY_BOOT_TEST') == '1':
+            # Never operate the actual user's service from the test suite.
+            tools=d/'tools'
+            tools.mkdir()
+            for name, script in {
+                'loginctl':'printf "yes\\n"',
+                'systemctl': """[ "$1" = --user ] && [ "$3" = 4xlabs-alchemy.service ] || exit 1
+case "$2" in
+ enable) touch "$HOME/enabled";;
+ disable) rm -f "$HOME/enabled";;
+ is-enabled) if test -e "$HOME/enabled"; then echo enabled; else echo disabled; fi;;
+ *) exit 1;;
+esac"""}.items():
+                exe=tools/name
+                exe.write_text('#!/bin/sh\n'+script+'\n')
+                exe.chmod(0o700)
+            env['ALCHEMY_BOOT_SOCKET']=str(d/'boot.sock')
+            helper=sp.Popen(['bash',Path(__file__).with_name('pilot.sh'),'control',d/'boot.sock'],
+                            env=dict(env,PATH=str(tools)+':'+env['PATH']))
+            stack.callback(helper.wait,5)
+            stack.callback(helper.terminate)
+            for _ in range(100):
+                if (d/'boot.sock').is_socket(): break
+                time.sleep(.02)
+            assert (d/'boot.sock').is_socket()
         service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
         try:
             base = service.stdout.readline().strip()

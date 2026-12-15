@@ -64,9 +64,68 @@ WantedBy=default.target
 """)
 PY
     ;;
+  wait-mounts)
+    # A bind made too early would keep showing the empty mount point after boot.
+    python3 - "$config/$app" <<'PY'
+import json, subprocess, sys, time
+from pathlib import Path
+conf = Path(sys.argv[1])
+roots = []
+for name in ('sources', 'targets'):
+    file = conf / name
+    if file.exists():
+        roots.extend(Path(p) for p in file.read_text().splitlines() if p.startswith('/'))
+if roots:
+    table = subprocess.run(['findmnt','--fstab','--json','--output','TARGET'], capture_output=True)
+    if table.returncode and Path('/etc/fstab').exists() and any(line.strip() and not line.lstrip().startswith('#') for line in Path('/etc/fstab').read_text().splitlines()):
+        raise SystemExit('No es pot consultar fstab')
+    mounts = [Path(row['target']) for row in json.loads(table.stdout or b'{}').get('filesystems', []) if (row.get('target') or '').startswith('/')]
+    required = {m for m in mounts if m != Path('/') and any(r.is_relative_to(m) for r in roots)}
+    while True:
+        live = {Path(line.split()[4].replace(r'\040',' ')) for line in Path('/proc/self/mountinfo').read_text().splitlines() if ' - autofs ' not in line}
+        if all(r.is_dir() for r in roots) and required <= live:
+            break
+        print('Esperant els volums del pilot; reintent en 10 s', flush=True)
+        time.sleep(10)
+PY
+    ;;
+  control)
+    exec python3 - "$2" <<'PY'
+import json, os, socket, subprocess, sys
+from pathlib import Path
+unit = '4xlabs-alchemy.service'
+path = Path(sys.argv[1])
+path.unlink(missing_ok=True)
+def system(*args):
+    return subprocess.run(['systemctl','--user',*args,unit],stdout=subprocess.PIPE,text=True,timeout=6).stdout.strip()
+with socket.socket(socket.AF_UNIX) as server:
+    server.bind(str(path))
+    server.listen(4)
+    while True:
+        conn,_ = server.accept()
+        with conn:
+            conn.settimeout(3)
+            try:
+                op=conn.recv(16)
+                if op in (b'enable',b'disable'):
+                    system(op.decode())
+                state=system('is-enabled')
+                linger=subprocess.check_output(['loginctl','show-user',str(os.getuid()),'-p','Linger','--value'],text=True,timeout=5).strip()=='yes'
+                conn.sendall(json.dumps(dict(enabled=state=='enabled',linger=linger,available=state in ('enabled','disabled'))).encode())
+            except (OSError,subprocess.SubprocessError):
+                continue
+PY
+    ;;
   run)
     root=$(<"$release/workspace")
     [[ -f $root/.alchemy-test && ! -e $root/.exclusive-synthetic ]]
+    bash "$0" wait-mounts
+    socket=$state/$app/boot.sock
+    rm -f -- "$socket"
+    bash "$0" control "$socket" &
+    helper=$!
+    trap 'kill "$helper" 2>/dev/null || true' EXIT
+    for _ in {1..100}; do [[ -S $socket ]] && break; sleep .03; done
     mounts=()
     sources=''
     if [[ -f $config/$app/sources ]]; then
@@ -84,7 +143,7 @@ PY
         targets+=${targets:+:}$dir
       done < "$config/$app/targets"
     fi
-    exec bwrap --die-with-parent --unshare-pid --unshare-ipc --clearenv --setenv ALCHEMY_TARGETS "$targets" "${mounts[@]}" --setenv ALCHEMY_SOURCES "$sources" \
+    bwrap --die-with-parent --unshare-pid --unshare-ipc --clearenv --setenv ALCHEMY_BOOT_SOCKET "$socket" --setenv ALCHEMY_TARGETS "$targets" "${mounts[@]}" --setenv ALCHEMY_SOURCES "$sources" \
       --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
       --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc /etc \
       --setenv HOME "$HOME" --setenv PATH /usr/bin --setenv ALCHEMY_SUPERVISED_LAN 1 \
