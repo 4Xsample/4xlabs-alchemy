@@ -44,4 +44,4 @@ El lector excloïa tot títol amb una segona capa Dolby Vision. Ara només consi
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.
 2. Verificar la paritat d’informes, cues, diàlegs de disc i integracions amb entorns de prova representatius. No extrapolar un simulador als serveis de l’operador.
 3. Mantenir D016 dins el laboratori: falten garanties d’exclusivitat davant compartició externa, proves de recuperació després de pèrdua d’alimentació i validació sobre els sistemes de fitxers objectiu.
-4. Revisar llicències, artefactes i signatures; validar l’operació en paral·lel amb autorització. No s’ha instal·lat cap unitat d’usuari ni migrat dades. Publicació i substitució de l’alfa requereixen confirmació separada.
+4. Revisar llicències, artefactes i signatures; validar l’operació en paral·lel amb autorització. El pilot supervisat ja té una unitat d’usuari independent. No implica migració de l’historial ni avala una instal·lació pública. Publicació i substitució de l’alfa requereixen confirmació separada.

@@ -125,6 +125,51 @@ def main(binary, client, presets, video_case=None):
             except HTTPError as exc:
                 assert 'torrent_base' in json.load(exc)['detail']
             assert call('/api/config')['paths'] == paths
+            if os.environ.get('ALCHEMY_PARALLEL') == '1':
+                import shutil
+                for invalid in [0,17,-1,1.5]:
+                    try:
+                        call('/api/config', {'concurrency':{'video':invalid}}, 'PUT')
+                        raise AssertionError('limit accepted')
+                    except HTTPError as exc:
+                        assert exc.code==409
+                for n in range(2):
+                    shutil.copyfile(src,src.with_name(f'film{n}.mkv'))
+                album=d/'torrent_base/lidarr'
+                album.mkdir()
+                sp.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=d=90',album/'0.flac'],check=True)
+                for n in range(1,4): shutil.copyfile(album/'0.flac',album/f'{n}.flac')
+                limits={'video':2,'audio':3,'serial':False}
+                call('/api/config',{'concurrency':limits},'PUT')
+                assert call('/api/config')['concurrency']==limits
+                selection={k:dict(importar=True,convertir=True,enviar=True) for k in ('radarr','lidarr')}
+                def launch():
+                    plan=call('/api/plan',{'pipeline_selection':selection})
+                    call('/api/pipeline/start',{'plan_id':plan['plan_id']})
+                launch()
+                peak=[0,0]
+                paused=False
+                for _ in range(4000):
+                    status=call('/api/status')
+                    active=[f for f in status['files'] if f['status']=='running']
+                    counts=[sum(f['media_type']==kind for f in active) for kind in ('video','audio')]
+                    assert counts[0]<=2 and counts[1]<=3
+                    peak=[max(a,b) for a,b in zip(counts,peak)]
+                    if not paused and counts==[2,3] and all(f.get('phase')=='transform' for f in active):
+                        call('/api/pipeline/pause',{})
+                        time.sleep(.25)
+                        frozen=call('/api/status')['files']
+                        time.sleep(.25)
+                        stable=call('/api/status')['files']==frozen
+                        call('/api/pipeline/resume',{})
+                        assert stable
+                        paused=True
+                    if status['pipeline']!='running': break
+                    time.sleep(.02)
+                assert paused and peak==[2,3] and status['results']=={'ok':7,'fail':0},status
+                assert len(call('/api/report/latest')['results'])==7
+                print('OK: 2 videos + 3 audio, stable pause, resume, 7 delivered')
+                return
             if os.environ.get('ALCHEMY_CLICKS') == '1':
                 assert not any((replace, server, reference, video_case, real))
                 from browser_flow import exercise

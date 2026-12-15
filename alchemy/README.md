@@ -13,6 +13,12 @@ Copia les fonts a `Entrada/radarr`, `Entrada/tv-sonarr` o `Entrada/lidarr`. El s
 
 Per afegir arrels externes al pilot, crea `sources` (lectura) o `targets` (escriptura) al directori de configuració XDG d’Alchemy. Una ruta absoluta canònica de directori muntat per línia, sense dos punts. No superposis arrels ni hi incloguis configuracions o secrets. Reinicia el pilot en repòs. A Configuració tria l’arrel que conté les categories, no la categoria. Els destins locals i els muntatges de xarxa segueixen el mateix flux. Amb ISO, seleccionar conversió i edició explícita. Les integracions estan desactivades inicialment. L’espai de treball queda confinat; per repetir una prova amb el mateix nom aparta les sortides anteriors o canvia el nom de l’entrada. No es purga res automàticament. Per aturar, comprova la cua i executa `systemctl --user stop 4xlabs-alchemy`. Les dades i informes persisteixen.
 
+## Processos simultanis
+
+A Configuració, «Un sol fitxer alhora» conserva el mode seqüencial per defecte. Desmarca'l per triar entre 1 i 16 treballs de vídeo i entre 1 i 16 d’àudio. Els límits se sumen en lots mixtos; les pistes d’un vídeo no són treballs d’àudio separats. Cada plaça abasta importació, processament, verificació i lliurament. No limita els fils interns de FFmpeg. Comença amb un vídeo i dos àudios i vigila CPU, RAM i espai temporal. La substitució experimental continua sent seqüencial. Pausa i aturada afecten el lot sencer.
+
+`ALCHEMY_PARALLEL=1 python3 smoke.py BINARI CLIENT PRESETS` comprova els límits amb set fitxers sintètics, pausa i represa. No ho combinis amb altres modes de prova.
+
 ## Configuració
 
 `4xlabs-alchemy paths` resol XDG, sense crear directoris. `import-config /ruta/exemple.yaml` crea `config.json` sense substituir res, només amb els camps admesos. No trasllada les credencials ni activa serveis. Comprova els camins, perfils i opcions no admeses abans d’utilitzar-ho. L’alfa no llegeix aquest fitxer. No utilitzis el mateix directori de treball que l’alfa.

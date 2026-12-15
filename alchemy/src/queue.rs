@@ -17,7 +17,7 @@ pub struct Queue {
     pub catalog: V,
     pub ordered: Vec<String>,
     file: PathBuf,
-    pid: Option<i32>,
+    pids: Vec<i32>,
 }
 impl Queue {
     pub fn open(file: PathBuf) -> Result<Self> {
@@ -38,7 +38,7 @@ impl Queue {
             catalog: json!({}),
             ordered: vec![],
             file,
-            pid: None,
+            pids: vec![],
         })
     }
     pub fn active(&self) -> bool {
@@ -57,9 +57,11 @@ impl Queue {
             (Some("running" | "paused"), "stop") => ("stopping", libc::SIGKILL),
             _ => bail!("Transició invàlida"),
         };
-        if let Some(pid) = self.pid {
+        for &pid in &self.pids {
             ensure!(
-                pid > 1 && unsafe { libc::kill(-pid, sig) } == 0,
+                pid > 1
+                    && (unsafe { libc::kill(-pid, sig) } == 0
+                        || std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)),
                 "No s’ha pogut controlar el procés"
             );
         }
@@ -77,28 +79,51 @@ pub fn checkpoint(q: &Shared) -> Result<()> {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+// A worker owns one row throughout import, remux, conversion and delivery.
+thread_local! {static ROW:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}
+pub fn select(index: usize) {
+    ROW.set(index);
+}
 pub fn progress(state: &mut Queue, percent: f64) {
-    state.status["current_progress"] = json!(percent);
-    if let Some(row) = state.status["files"]
-        .as_array_mut()
-        .and_then(|rows| rows.iter_mut().find(|f| f["status"] == "running"))
-    {
-        row["progress"] = json!(percent);
+    let status = &mut state.status;
+    status["current_progress"] = json!(percent);
+    if status["files"].get(ROW.get()).is_none() {
+        return;
+    }
+    let index = ROW.get();
+    status["current_file"] = status["files"][index]["name"].clone();
+    for (field, key) in [
+        ("phase", "phase"),
+        ("eta", "current_eta"),
+        ("transfer", "transfer"),
+        ("progress", "current_progress"),
+    ] {
+        status["files"][index][field] = status[key].clone();
+    }
+}
+pub fn restore(state: &mut Queue) {
+    let s = &mut state.status;
+    if let Some(row) = s["files"].get(ROW.get()).cloned() {
+        s["phase"] = row["phase"].clone();
+        s["current_eta"] = row["eta"].clone();
+        s["transfer"] = row["transfer"].clone();
     }
 }
 pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
-    checkpoint(q)?;
-    let mut child = {
+    let mut child = loop {
+        checkpoint(q)?;
         let mut state = q.lock().unwrap();
-        ensure!(state.status["pipeline"] == "running");
+        if state.status["pipeline"] != "running" {
+            continue;
+        }
         let child = cmd
             .process_group(0)
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()?;
-        state.pid = Some(child.id() as i32);
-        child
+        state.pids.push(child.id() as i32);
+        break child;
     };
     let start = Instant::now();
     let out = child.stdout.take().context("Falta progrés")?;
@@ -109,17 +134,48 @@ pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
         {
             let ratio = (t / 1e6 / seconds).clamp(0., 1.);
             let mut s = q.lock().unwrap();
-            progress(&mut s, 100. * ratio);
+            restore(&mut s);
             if ratio > 0. {
                 let eta = (start.elapsed().as_secs_f64() * (1. - ratio) / ratio) as u64;
                 s.status["current_eta"] = json!(format!("{}:{:02}", eta / 60, eta % 60));
             }
+            progress(&mut s, 100. * ratio);
         }
     }
     let result = child.wait();
-    q.lock().unwrap().pid = None;
+    q.lock()
+        .unwrap()
+        .pids
+        .retain(|pid| *pid != child.id() as i32);
     ensure!(result?.success(), "Conversió interrompuda o fallida");
     checkpoint(q)
+}
+#[test]
+fn stop_multiple_groups() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut queue = Queue::open(dir.path().join("queue"))?;
+    queue.status["pipeline"] = json!("running");
+    let q = Arc::new(Mutex::new(queue));
+    std::thread::scope(|s| -> Result<()> {
+        let children: Vec<_> = (0..3)
+            .map(|_| s.spawn(|| execute(&q, Command::new("sleep").arg("10"), 10.)))
+            .collect();
+        let start = Instant::now();
+        while q.lock().unwrap().pids.len() < 3 && start.elapsed().as_secs() < 3 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let mut queue = q.lock().unwrap();
+        let count = queue.pids.len();
+        queue.control("pause")?;
+        queue.control("stop")?;
+        drop(queue);
+        for child in children {
+            assert!(child.join().unwrap().is_err());
+        }
+        assert_eq!(count, 3);
+        assert!(q.lock().unwrap().pids.is_empty());
+        Ok(())
+    })
 }
 #[test]
 fn no_auto_restart() -> Result<()> {

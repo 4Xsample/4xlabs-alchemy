@@ -451,9 +451,15 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             );
             j["selected_tracks"] = json!(order);
         }
-        files.push(json!({"id":id,"name":j["name"],"category":j["category"],"status":"pending","progress":0}));
+        j["row"] = json!(files.len());
+        files.push(json!({"id":id,"media_type":if j["music"]==true{"audio"}else{"video"},"name":j["name"],"category":j["category"],"status":"pending","progress":0}));
     }
     ensure!(!files.is_empty(), "Pla buit");
+    let mut limits = config::limits(&cfg)?;
+    let serial = cfg["concurrency"]["serial"] == true || !overwrite.is_empty();
+    for (index, kind) in ["video", "audio"].into_iter().enumerate() {
+        limits[index] = limits[index].min(files.iter().filter(|f| f["media_type"] == kind).count());
+    }
     state.ordered = files
         .iter()
         .map(|f| f["id"].as_str().unwrap().to_owned())
@@ -466,69 +472,96 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .count()
     };
     state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":count("import"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
+    state.status["concurrency"] = cfg["concurrency"].clone();
     state.save()?;
     let status = state.status.clone();
     drop(state);
     let q = q.clone();
     std::thread::spawn(move || {
-        let mut rows = vec![];
-        loop {
-            let j = {
-                let mut s = q.lock().unwrap();
-                if s.ordered.is_empty() || s.status["pipeline"] == "stopping" {
-                    break;
-                }
-                let id = s.ordered.remove(0);
-                let job = s.catalog[&id].clone();
-                s.status["current_file"] = job["name"].clone();
-                for row in s.status["files"].as_array_mut().unwrap() {
-                    if row["id"] == id {
-                        row["status"] = json!("running");
-                    }
-                }
+        let rows = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|pool| {
+            let worker = |music: Option<bool>| {
+                while checkpoint(&q).is_ok() {
+                    let j =
+                        {
+                            let mut s = q.lock().unwrap();
+                            if s.status["pipeline"] != "running" {
+                                continue;
+                            }
+                            let Some(pos) = s.ordered.iter().position(|id| {
+                                music.is_none_or(|kind| s.catalog[id]["music"] == kind)
+                            }) else {
+                                break;
+                            };
+                            let id = s.ordered.remove(pos);
+                            let job = s.catalog[&id].clone();
+                            crate::queue::select(job["row"].as_u64().unwrap() as usize);
+                            s.status["current_file"] = job["name"].clone();
+                            for row in s.status["files"].as_array_mut().unwrap() {
+                                if row["id"] == id {
+                                    row["status"] = json!("running");
+                                }
+                            }
 
-                job
+                            job
+                        };
+                    let before = Instant::now();
+                    // The input may be atomically replaced or retired before the report is saved.
+                    let original_size = path(&j)
+                        .ok()
+                        .and_then(|p| p.metadata().ok())
+                        .filter(|m| m.is_file())
+                        .map(|m| m.len());
+                    let out = process(&q, &cfg, &scope, &j);
+                    let action = if out.is_ok() && checkpoint(&q).is_ok() {
+                        crate::adapters::confirm(&cfg, &j)
+                    } else {
+                        Ok(false)
+                    };
+                    let mut s = q.lock().unwrap();
+                    if !matches!(action, Ok(false)) {
+                        let a = &mut s.status["qbittorrent"];
+                        a["enabled"] = json!(true);
+                        let count = if action.is_ok() {
+                            "successes"
+                        } else {
+                            "failures"
+                        };
+                        a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
+                        a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
+                    }
+                    let key = if out.is_ok() { "ok" } else { "fail" };
+                    s.status["results"][key] =
+                        json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
+                    let err = out.as_ref().err().map(|e| e.to_string());
+                    if err.is_some() {
+                        s.status["last_error"] = json!(err);
+                    }
+                    for f in s.status["files"].as_array_mut().unwrap() {
+                        if f["id"] == j["id"] {
+                            f["status"] = json!(if out.is_ok() { "done" } else { "error" });
+                            if out.is_ok() {
+                                f["progress"] = json!(100);
+                            }
+                        }
+                    }
+                    rows.lock().unwrap().push(json!({"row":j["row"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+                }
             };
-            let before = Instant::now();
-            // The input may be atomically replaced or retired before the report is saved.
-            let original_size = path(&j)
-                .ok()
-                .and_then(|p| p.metadata().ok())
-                .filter(|m| m.is_file())
-                .map(|m| m.len());
-            let out = process(&q, &cfg, &scope, &j);
-            let action = if out.is_ok() && checkpoint(&q).is_ok() {
-                crate::adapters::confirm(&cfg, &j)
+            if serial {
+                worker(None);
             } else {
-                Ok(false)
-            };
-            let mut s = q.lock().unwrap();
-            if !matches!(action, Ok(false)) {
-                let a = &mut s.status["qbittorrent"];
-                a["enabled"] = json!(true);
-                let count = if action.is_ok() {
-                    "successes"
-                } else {
-                    "failures"
-                };
-                a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
-                a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
-            }
-            let key = if out.is_ok() { "ok" } else { "fail" };
-            s.status["results"][key] = json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
-            let err = out.as_ref().err().map(|e| e.to_string());
-            if err.is_some() {
-                s.status["last_error"] = json!(err);
-            }
-            for f in s.status["files"].as_array_mut().unwrap() {
-                if f["id"] == j["id"] {
-                    f["status"] = json!(if out.is_ok() { "done" } else { "error" });
-                    if out.is_ok() {
-                        f["progress"] = json!(100);
+                for (i, n) in limits.into_iter().enumerate() {
+                    for _ in 0..n {
+                        pool.spawn(move || worker(Some(i == 1)));
                     }
                 }
             }
-            rows.push(json!({"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+        });
+        let mut rows = rows.into_inner().unwrap();
+        rows.sort_by_key(|r| r["row"].as_u64());
+        for row in &mut rows {
+            row.as_object_mut().unwrap().remove("row");
         }
         let mut s = q.lock().unwrap();
         s.status["pipeline"] = json!(if s.status["pipeline"] == "stopping" {

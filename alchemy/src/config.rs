@@ -55,6 +55,7 @@ pub fn file() -> Result<PathBuf> {
 }
 pub fn defaults() -> V {
     let mut v = json!({"paths":{"torrent_base":"","tmp_staging":"","plex_destination":""},"video":{"preset_movies":"4Xmovie","preset_series":"4Xseries"},"categories":{},"audio_priority":["cat","spa","vo"],"pipeline_selection":{},"qbittorrent":{"enabled":false,"host":"","port":8080,"url":"","username":"","processed_category":"processat","modify_torrent_category":false,"categories":{}},"radarr":{"enabled":false,"url":""},"sonarr":{"enabled":false,"url":""}});
+    v["concurrency"] = json!({"video":1,"audio":1,"serial":true});
     for c in CATS {
         v["categories"][c] = json!(c);
         v["qbittorrent"]["categories"][c] = json!(c);
@@ -97,6 +98,18 @@ fn validate_endpoints(cfg: &V) -> Result<()> {
     }
     Ok(())
 }
+pub fn limits(cfg: &V) -> Result<[usize; 2]> {
+    let mut limits = [1; 2];
+    for (i, key) in ["video", "audio"].into_iter().enumerate() {
+        let n = cfg["concurrency"][key].as_u64().unwrap_or(0);
+        ensure!(
+            (1..=16).contains(&n),
+            "{key}: tria entre 1 i 16 processos simultanis"
+        );
+        limits[i] = n as usize;
+    }
+    Ok(limits)
+}
 pub fn load() -> Result<V> {
     let mut cfg = defaults();
     let f = file()?;
@@ -104,6 +117,7 @@ pub fn load() -> Result<V> {
         let v = serde_json::from_slice(&fs::read(f)?)?;
         update(&mut cfg, &v)?;
     }
+    limits(&cfg)?;
     validate_endpoints(&cfg)?;
     Ok(cfg)
 }
@@ -112,6 +126,7 @@ pub fn import(path: &Path) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("YAML no vàlid"))?;
     let mut cfg = defaults();
     update(&mut cfg, &legacy)?;
+    limits(&cfg)?;
     validate_endpoints(&cfg)?;
     if let Some(a) = legacy.pointer("/audio/priority") {
         update(&mut cfg["audio_priority"], a)?;

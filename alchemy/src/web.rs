@@ -153,6 +153,7 @@ fn api(
                     }
                 }
             }
+            config::limits(&c)?;
             crate::adapters::save(&c, &body)?;
             config::write(&config::file()?, &serde_json::to_vec_pretty(&c)?, true)?;
             state.plan = V::Null;

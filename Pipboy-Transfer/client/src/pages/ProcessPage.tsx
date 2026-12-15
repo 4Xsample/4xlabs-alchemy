@@ -85,6 +85,7 @@ export default function ProcessPage() {
   }, []);
 
   const files = status?.files ?? [];
+  const active = files.filter(f => f.status === "running");
   const isRunning = status?.pipeline === "running";
   const isPaused = status?.pipeline === "paused";
   const isFinished = status?.pipeline === "completed";
@@ -101,15 +102,15 @@ export default function ProcessPage() {
     if (isFinished) return 100;
     if (!files.length) return status?.current_progress ?? 0;
     const queueAverage = files.reduce((acc, file) => acc + file.progress, 0) / files.length;
-    return Math.max(queueAverage, status?.current_progress ?? 0);
+    return queueAverage;
   }, [files, isFinished, status?.current_progress]);
   const footerText = useMemo(() => {
     if (status?.last_error) return status.last_error;
     if (isFinished) return `${status?.results.ok ?? 0} COMPLETED / ${status?.results.fail ?? 0} ERRORS`;
-    return status?.current_eta || "READY";
+    return status?.files.filter(f => f.status === "running").length === 1 ? status.current_eta || "…" : "";
   }, [isFinished, status]);
 
-  const canReorder = status?.phase === "transform" && (status?.pipeline === "running" || status?.pipeline === "paused");
+  const canReorder = (status?.pipeline === "running" || status?.pipeline === "paused");
 
   const handleStart = async () => {
     setBusy(true);
@@ -186,7 +187,7 @@ export default function ProcessPage() {
               </h1>
               <div className="text-xs uppercase text-primary/60 tracking-widest mt-1">
                 <span>
-                  PHASE: {status?.phase ?? "idle"} | QUEUE: {files.length} ITEMS | STATE: {status?.pipeline ?? "idle"}
+                  PHASE: {active.length > 1 ? "parallel" : status?.phase ?? "idle"} | QUEUE: {files.length} ITEMS | STATE: {status?.pipeline ?? "idle"}
                 </span>
               </div>
             </div>
@@ -219,9 +220,8 @@ export default function ProcessPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-4">
-          {status?.transfer && <div role="status" className="text-sm font-mono break-words">
-            {status.pipeline === "stopping" ? "Aturant…" : status.pipeline === "paused" ? "En pausa" : status.transfer.step} · {(status.transfer.bytes / 1e9).toFixed(2)} / {(status.transfer.total / 1e9).toFixed(2)} GB · {status.current_progress.toFixed(1)}%
-            {isRunning && ` · ${(status.transfer.speed / 1e6).toFixed(1)} MB/s · ETA ${status.current_eta}`}
+          {active.length > 0 && <div role="status" className="text-sm font-mono">
+            {isPaused ? "En pausa" : status?.pipeline === "stopping" ? "Aturant…" : "En curs"} · Vídeo: {active.filter(f => f.media_type === "video").length} · Àudio: {active.filter(f => f.media_type === "audio").length}
           </div>}
           <div className="grid grid-cols-[2fr_1fr_2fr] gap-4 text-xs uppercase tracking-widest text-primary/50 px-4 shrink-0">
             <div>Origen</div>
@@ -271,6 +271,11 @@ export default function ProcessPage() {
                 <div className="text-right truncate">
                    <FileProgressText text={file.name} progress={file.progress} isSource={false} />
                 </div>
+                {file.status === "running" && <div className="col-span-full text-xs font-mono break-words">
+                  {file.phase === "extract" ? "Importació" : file.phase === "load" ? "Enviament" : "Conversió"} · {file.progress.toFixed(1)}%
+                  {file.transfer && ` · ${file.transfer.step} · ${(file.transfer.bytes/1e9).toFixed(2)} / ${(file.transfer.total/1e9).toFixed(2)} GB${isRunning ? ` · ${(file.transfer.speed/1e6).toFixed(1)} MB/s` : ""}`}
+                  {file.eta && isRunning && ` · ETA ${file.eta}`}
+                </div>}
               </div>
             )})}
           </div>
@@ -282,7 +287,7 @@ export default function ProcessPage() {
             </div>
             <Progress value={globalProgress} className="h-4 bg-black border border-primary rounded-none [&>div]:bg-primary" />
             <div className="mt-3 flex justify-between text-xs uppercase tracking-widest text-primary/60">
-              <span>{isFinished ? "PIPELINE COMPLETED" : (status?.current_file || "NO ACTIVE FILE")}</span>
+              <span>{isFinished ? "PIPELINE COMPLETED" : (active.length > 1 ? `${active.length} FITXERS EN CURS` : active[0]?.name || "NO ACTIVE FILE")}</span>
               <span>{footerText}</span>
             </div>
             {canReorder && (

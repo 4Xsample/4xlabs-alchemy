@@ -22,6 +22,7 @@ export default function Home() {
     movies: { import: false, convert: false, send: false },
   });
   const [loading, setLoading] = useState(true);
+  const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [saving, setSaving] = useState(false);
 
   const categories = [
@@ -35,6 +36,7 @@ export default function Home() {
     getConfig()
       .then((config) => {
         if (!cancelled) {
+          if (config.concurrency) setLimits(config.concurrency);
           setSelections(selectionFromApi(config.pipeline_selection));
         }
       })
@@ -128,7 +130,7 @@ export default function Home() {
         <div className="mt-auto flex justify-between items-end border-t border-primary/20 pt-8">
           <div className="border border-primary/30 bg-black/80 p-4 text-xs font-mono max-w-sm">
             <p className="typing-effect">{">"} CONFIGURE MODULES AND INITIALIZE SEQUENCE.</p>
-            <p className="text-primary/50 mt-1">{">"} MULTI-THREADING CAPABILITIES ACTIVE.</p>
+            <p className="text-primary/50 mt-1">{">"} {limits.serial ? "1 FITXER ALHORA" : `SIMULTANIS · VÍDEO: ${limits.video} · ÀUDIO: ${limits.audio}`}</p>
           </div>
 
           <div className="flex flex-col items-end gap-4">

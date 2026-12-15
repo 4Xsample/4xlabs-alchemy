@@ -65,6 +65,14 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             click('Test '+name)
             wait(f'document.body.innerText.match(/ERROR:/g)?.length === {index}')
         print('OK Chromium: integration fields and three visible failures')
+        if mixed:
+            click(selector='#serial')
+            for key, n in [('video',2),('audio',3)]:
+                js(f"""(() => {{const el=document.querySelector('#limit-{key}'); el.value='{n}'; el.dispatchEvent(new Event('change',{{bubbles:true}}));}})()""")
+            click('Save Configuration')
+            wait('document.body.innerText.toLowerCase().includes("configuració desada")')
+            assert call('/api/config')['concurrency']=={'video':2,'audio':3,'serial':False}
+            print('OK Chromium: persisted independent limits')
         # Browser-only fixture; the real queue stays idle until Initialize.
         wd('/url', {'url':base+'/process/movies/convert'})
         js("""(() => {

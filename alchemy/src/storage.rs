@@ -96,6 +96,7 @@ fn stream(
             let speed = done as f64 / start.elapsed().as_secs_f64().max(0.001);
             let eta = (total.saturating_sub(done) as f64 / speed) as u64;
             let mut state = queue.lock().unwrap();
+            crate::queue::restore(&mut state);
             state.status["transfer"] =
                 serde_json::json!({"step":step,"bytes":done,"total":total,"speed":speed});
             state.status["current_eta"] =

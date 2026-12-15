@@ -26,6 +26,7 @@ export interface ArrServiceConfig {
 }
 
 export interface ApiConfig {
+  concurrency?: { video: number; audio: number; serial: boolean };
   video?: { preset_movies: string; preset_series: string };
   external_credentials?: boolean;
   paths: {
@@ -127,6 +128,10 @@ export interface ExecutionPlan {
 }
 
 export interface StatusFileRow {
+  phase?: PipelinePhase;
+  media_type?: "video" | "audio";
+  eta?: string;
+  transfer?: PipelineStatus["transfer"];
   id: string;
   path?: string;
   name: string;

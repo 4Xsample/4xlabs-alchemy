@@ -24,6 +24,7 @@ const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
   const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
   const [external, setExternal] = useState(true);
@@ -65,6 +66,7 @@ export default function SettingsPage() {
     getConfig()
       .then((config) => {
         if (cancelled) return;
+        if (config.concurrency) setLimits(config.concurrency);
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
         setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
@@ -146,6 +148,7 @@ export default function SettingsPage() {
     setSaveSuccess(false);
     try {
       await saveConfig({
+        concurrency: limits,
         ...(profiles && { video: profiles }),
         paths: {
           torrent_base: form.torrent_base,
@@ -277,6 +280,25 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Processos simultanis</legend>
+                <label className="flex items-center gap-3">
+                  <input id="serial" type="checkbox" checked={limits.serial} disabled={loading || saving}
+                    onChange={e => { setLimits({...limits, serial:e.target.checked}); setSaveSuccess(false); }} />
+                  Un sol fitxer alhora per a tot el lot
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["video", "audio"] as const).map(kind => <label key={kind} className="flex flex-col gap-1">
+                    {kind === "video" ? "Vídeo" : "Àudio"}
+                    <select id={`limit-${kind}`} className="bg-black p-2 border border-primary/50 disabled:opacity-40"
+                      value={limits[kind]} disabled={loading || saving || limits.serial}
+                      onChange={e => { setLimits({...limits,[kind]:Number(e.target.value)}); setSaveSuccess(false); }}>
+                      {Array.from({length:16}, (_, i) => <option key={i+1}>{i+1}</option>)}
+                    </select>
+                  </label>)}
+                </div>
+                <p className="text-xs">{limits.serial ? "Desmarca la casella per configurar cada tipus." : `Fins a ${limits.video + limits.audio} fitxers alhora en un lot mixt. Les pistes d’un vídeo no consumeixen places d’àudio.`}</p>
+              </fieldset>
               {profiles && <fieldset className="grid gap-2 border border-primary/40 p-3">
                 <legend>Perfils HandBrake · JSON importat</legend>
                 {(["preset_movies", "preset_series"] as const).map(key => (
