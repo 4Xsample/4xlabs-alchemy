@@ -58,6 +58,54 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         session = '/session/'+wd('/session',{'capabilities':{'alwaysMatch':{'goog:chromeOptions':opts}}})['sessionId']
         wd('/url', {'url':base+'/settings'})
         wait('document.querySelector("#radarr-key:enabled")')
+        if os.environ.get('ALCHEMY_SERIES') == '1':
+            wd('/url', {'url':base})
+            wait('document.querySelectorAll("button[role=switch]:enabled").length===9')
+            click('SERIES')
+            wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===3')
+            click('Next')
+            wait('document.querySelectorAll("[data-episode]").length===8')
+            def row(name):
+                return f'[data-episode="Prova.{name}.mkv"] '
+            first, second, omitted = map(row, ('S01E01','S01E02','S01E04'))
+            def saved():
+                return js("""Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('tm:plan:'))
+                    .map(k=>[k.split('/').pop(),JSON.parse(localStorage[k]).tracks]))""")
+            for r in (omitted, second, first):
+                click(selector=r+'button[title^="Veure i editar"]')
+            click('Ometre', omitted+'button')
+            click(selector=second+'[aria-label="Afegir pista 3"]')
+            click(selector=first+'[aria-label="Afegir pista 2"]')
+            click('Afegir pista 2 · 2',first+'button')
+            wait('document.body.innerText.toLowerCase().includes("per revisar: 2")')
+            expected={'Prova.S01E01.mkv':[1,2], 'Prova.S01E02.mkv':[1,3,2],
+                      'Prova.1x03.mkv':[1,2], 'Prova.S01E04.mkv':[1]}
+            assert saved()==expected,saved()
+            for n in ('S01E05','S01E06'):
+                assert 'Revisar' in js(f'document.querySelector({json.dumps(row(n))}).textContent')
+            click('Desfer', first+'button')
+            wait('!document.body.innerText.includes("Desfer")')
+            assert saved()=={k:v for k,v in dict(expected, **{'Prova.S01E02.mkv':[1,3]}).items() if '1x03' not in k},saved()
+            click(selector=first+'button[title="Baixar"]:enabled')
+            click('Replicar selecció',first+'button')
+            wait('document.body.innerText.toLowerCase().includes("aplicat: 2")')
+            assert saved()=={k:([2,1] if 'E04' not in k else [1]) for k in expected},saved()
+            click(selector=second+'[aria-label="Treure pista 1"]')
+            click(selector=first+'[aria-label="Treure pista 2"]')
+            click('Treure pista 2 · 1', first+'button')
+            wait('document.body.innerText.toLowerCase().includes("per revisar: 3")')
+            assert saved()=={'Prova.S01E02.mkv':[2], 'Prova.S01E04.mkv':[1]},saved()
+            click('Desfer', first+'button')
+            click('Replicar selecció',first+'button')
+            wait('Object.keys(localStorage).filter(k=>k.startsWith("tm:plan:")).length===1')
+            click(selector=first+'[aria-label="Afegir pista 2"]')
+            click('Afegir pista 2 · 2', first+'button')
+            click(selector=first+'[aria-label="Treure pista 2"]')
+            click('Treure pista 2 · 2', first+'button')
+            wait('Object.keys(localStorage).filter(k=>k.startsWith("tm:plan:")).length===1')
+            assert saved()=={'Prova.S01E04.mkv':[1]},saved()
+            print('OK Chromium: 8 episodes, add/remove, undo, replicate order, excluded, comments, description, other season/show')
+            return
         if os.environ.get('ALCHEMY_PACK') == '1':
             wait('document.querySelector("select#processed-category:enabled")')
             assert js('document.querySelectorAll("select[id^=source-category-]:enabled").length') == 3

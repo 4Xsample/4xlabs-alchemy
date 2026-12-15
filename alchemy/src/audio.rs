@@ -16,9 +16,10 @@ pub fn plan(v: &V, priority: &V, metadata: Option<&str>) -> V {
             "und" | "" if has(&["català", "catalan", "tv3", "3cat", "valencià"]) => "cat",
             other => other,
         };
-        let comment = s["disposition"]["comment"] == 1
-            || s["disposition"]["visual_impaired"] == 1
-            || has(&["commentary", "comentari", "audiodesc", "audio desc"]);
+        let description =
+            s["disposition"]["visual_impaired"] == 1 || has(&["audiodesc", "audio desc"]);
+        let comment =
+            description || s["disposition"]["comment"] == 1 || has(&["commentary", "comentari"]);
         let explicit = s["disposition"]["original"] == 1
             || t.split(|c: char| !c.is_alphanumeric())
                 .any(|x| x == "vo" || x == "original");
@@ -27,7 +28,7 @@ pub fn plan(v: &V, priority: &V, metadata: Option<&str>) -> V {
         }
         let codec = s["codec_name"].as_str().unwrap_or("?");
         let channels = s["channels"].as_u64().unwrap_or(0);
-        rows.push(json!({"hb_index":i+1,"stream_index":s["index"],"lang_code":code,"raw_lang":raw,"name":code,"title":title,"codec":codec,"channels":channels,"detail":format!("{codec} · {channels} ch"),"is_commentary":comment,"is_dub":false,"is_latino":has(&["latino","es-419","latam"]),"castilian":has(&["castellano","es-es"])}));
+        rows.push(json!({"hb_index":i+1,"stream_index":s["index"],"lang_code":code,"raw_lang":raw,"name":code,"title":title,"codec":codec,"channels":channels,"detail":format!("{codec} · {channels} ch"),"is_commentary":comment,"is_description":description,"is_dub":false,"is_latino":has(&["latino","es-419","latam"]),"castilian":has(&["castellano","es-es"])}));
     }
     let vo = metadata
         .filter(|x| !x.is_empty() && *x != "und")

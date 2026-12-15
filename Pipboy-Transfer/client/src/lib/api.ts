@@ -78,6 +78,7 @@ export interface PlanAudioTrack {
   detail: string;
   is_vo: boolean;
   is_commentary: boolean;
+  is_description?: boolean;
   is_dub: boolean;
   is_latino: boolean;
 }

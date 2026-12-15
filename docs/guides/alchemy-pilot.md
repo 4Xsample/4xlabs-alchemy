@@ -34,6 +34,10 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 
 Abans d’iniciar la cua, desplega el vídeo amb **[+]**. Escolta cada pista seleccionada i escriu a **Nom MP4** el text que vols al reproductor, per exemple `VO` i `VO + comentaris`. Deixa el camp buit per no imposar cap nom. Reordenar les pistes mou també els noms. El navegador recorda la tria mentre coincideixi l’empremta del fitxer. El nom no canvia la llengua, l’ordre ni la pista predeterminada. Alguns reproductors només mostren la llengua o el número.
 
+**Àudio d’una temporada.** En afegir o treure una pista a **[+]**, el botó contextual indica quants altres episodis canviaran. Conserva les tries individuals. **Replicar selecció i ordre** les substitueix, sense copiar els noms MP4. **Desfer** restaura els altres episodis, no l’edició inicial; està disponible fins a la següent edició de pistes, exclusió o recàrrega.
+
+Es reconeixen noms com `Prova.S01E02` i `Prova.1x02` a Sèries, també en carpetes separades. Sense títol al nom es fa servir la carpeta de la sèrie. No es barregen temporades ni s’inclouen discs o episodis omesos. Es comparen posició, idioma, còdec, canals, títol i marques de comentaris i audiodescripció. Les discrepàncies i els intents de treure l’última pista queden per revisar. La coincidència de metadades no garanteix el doblatge: en cas de dubte, escolta la pista. Prova aïllada: `ALCHEMY_SERIES=1` amb `alchemy/smoke.py`.
+
 ## Triar el flux de treball
 
 A **Edit System Config → Flux de treball**, activa **Servidor / NAS · Treballa amb còpies locals** per usar les tres cues. Situa els temporals en un disc local amb espai per al lot complet, inclosos resultats. A l’inici activa Importar, Convertir i Enviar per categoria. La primera entrada verificada passa a conversió mentre continua la importació. A **Files**, comprova els tres comptadors: quan Importar arriba al total, les conversions ja no necessiten l’origen. Un muntatge bloquejat pot mantenir pendent el final del lot, però no ocupa una plaça de conversió.

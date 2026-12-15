@@ -312,6 +312,20 @@ esac"""}.items():
                 assert len(call('/api/report/latest')['results'])==7
                 print('OK: 2 videos + 3 audio, stable pause, resume, 7 delivered')
                 return
+            if os.environ.get('ALCHEMY_SERIES') == '1':
+                from browser_flow import exercise
+                folder = d / 'torrent_base/tv-sonarr'
+                folder.mkdir(exist_ok=True)
+                for name in ['Prova.S01E01','Prova.S01E02','Prova.1x03','Prova.S01E04',
+                             'Prova.S01E05','Prova.S01E06','Prova.S02E01','Altra.S01E01']:
+                    dest = folder / name / (name + '.mkv')
+                    dest.parent.mkdir()
+                    role = {'Prova.S01E05':'comment','Prova.S01E06':'visual_impaired'}.get(name,'0')
+                    sp.run(['ffmpeg','-v','error','-i',src,'-map','0','-map','0:a:0','-c','copy',
+                            '-metadata:s:a:1','language=eng','-metadata:s:a:2','language=fra',
+                            '-disposition:a:1',role,dest],check=True,timeout=20)
+                exercise(base,d,env,call)
+                return
             if os.environ.get('ALCHEMY_CLICKS') == '1':
                 assert not any((replace, server, reference, video_case, real))
                 from browser_flow import exercise

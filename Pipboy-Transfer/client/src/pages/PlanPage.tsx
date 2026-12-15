@@ -22,6 +22,7 @@ import {
   startPipeline,
 } from "@/lib/api";
 
+import { seasonKey, preview, type Change } from "@/lib/seriesAudio";
 import AudioInspector, { TrackPlay } from '@/components/AudioInspector';
 
 export default function PlanPage() {
@@ -46,9 +47,13 @@ export default function PlanPage() {
   const [dragState, setDragState] = useState<{ itemId: string; fromIdx: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
+  const [last, setLast] = useState<{id: string; change: Change} | null>(null);
+  const [batch, setBatch] = useState<({id: string} & ReturnType<typeof preview>) | null>(null);
+  const resetBatch = () => { setLast(null); setBatch(null); };
   const [overwrite, setOverwrite] = useState(false);
   useEffect(() => { setOverwrite(false); }, [excludedIds, selectedMap]);
   const loadPlan = async () => {
+    resetBatch();
     setOverwrite(false);
     setLoading(true);
     setError("");
@@ -122,10 +127,12 @@ export default function PlanPage() {
   };
 
   const toggleExclude = (itemId: string) => {
+    resetBatch();
     setExcludedIds((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
   };
 
   const removeTrack = (itemId: string, hbIndex: number) => {
+    setBatch(null); setLast({id:itemId, change:{kind:"remove", track:hbIndex}});
     setSelectedMap((prev) => {
       const cur = prev[itemId] || [];
       if (cur.length <= 1) return prev;
@@ -134,6 +141,7 @@ export default function PlanPage() {
   };
 
   const addTrack = (itemId: string, hbIndex: number) => {
+    setBatch(null); setLast({id:itemId, change:{kind:"add", track:hbIndex}});
     setSelectedMap((prev) => {
       const cur = prev[itemId] || [];
       if (cur.includes(hbIndex)) return prev;
@@ -142,6 +150,7 @@ export default function PlanPage() {
   };
 
   const moveTrack = (itemId: string, fromIdx: number, toIdx: number) => {
+    resetBatch();
     setSelectedMap((prev) => {
       const cur = [...(prev[itemId] || [])];
       if (fromIdx < 0 || toIdx < 0 || fromIdx >= cur.length || toIdx >= cur.length || fromIdx === toIdx) {
@@ -153,58 +162,29 @@ export default function PlanPage() {
     });
   };
 
-  const applyToSeries = (sourceItem: PlanVideoItem) => {
-    if (!plan || !sourceItem.series_group) return;
-    const sourceTracks = selectedMap[sourceItem.id] || [];
-    const byIdxSource = new Map(sourceItem.tracks.map((t) => [t.hb_index, t]));
-    const desiredSignature = sourceTracks
-      .map((idx) => byIdxSource.get(idx))
-      .filter((t): t is PlanAudioTrack => Boolean(t));
+  const seasons = useMemo(() => {
+    const groups = new Map<string, PlanVideoItem[]>();
+    for (const item of plan?.video_items || []) {
+      const key = seasonKey(item);
+      if (!key || excludedIds[item.id]) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(item);
+    }
+    return groups;
+  }, [plan, excludedIds]);
 
-    setSelectedMap((prev) => {
-      const next = { ...prev };
-      for (const sibling of plan.video_items) {
-        if (sibling.id === sourceItem.id || sibling.series_group !== sourceItem.series_group) continue;
-        const matched: number[] = [];
-        for (const srcTrack of desiredSignature) {
-          // Match by exact hb_index & lang_code first, else by lang_code & non-commentary
-          const exact = sibling.tracks.find(
-            (cand) =>
-              cand.hb_index === srcTrack.hb_index &&
-              cand.lang_code === srcTrack.lang_code &&
-              !matched.includes(cand.hb_index),
-          );
-          if (exact) {
-            matched.push(exact.hb_index);
-            continue;
-          }
-          const byLang = sibling.tracks.find(
-            (cand) =>
-              cand.lang_code === srcTrack.lang_code &&
-              cand.is_commentary === srcTrack.is_commentary &&
-              !matched.includes(cand.hb_index),
-          );
-          if (byLang) {
-            matched.push(byLang.hb_index);
-          }
-        }
-        if (matched.length > 0) {
-          next[sibling.id] = matched;
-        }
-      }
-      return next;
-    });
+  const applyBatch = (id: string, result: ReturnType<typeof preview>) => {
+    setSelectedMap(prev => ({ ...prev, ...result.after }));
+    setBatch({id, ...result});
+    setLast(null);
   };
 
-  const seriesCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const item of plan?.video_items || []) {
-      if (item.series_group) {
-        counts[item.series_group] = (counts[item.series_group] || 0) + 1;
-      }
-    }
-    return counts;
-  }, [plan]);
+  const pendingReview = useMemo(() => {
+    const source = last && plan?.video_items.find(item => item.id === last.id);
+    if (!source || excludedIds[source.id]) return new Set<string>();
+    const peers = seasons.get(seasonKey(source) ?? "")?.filter(item => item.id !== source.id) ?? [];
+    return new Set(preview(source, peers, selectedMap, last.change).review);
+  }, [last, plan, excludedIds, seasons, selectedMap]);
 
   const activeVideoCount = useMemo(() => {
     if (!plan) return 0;
@@ -355,15 +335,22 @@ export default function PlanPage() {
                     .map((idx) => trackByIdx.get(idx))
                     .filter((t): t is PlanAudioTrack => Boolean(t));
                   const discardedTracks = item.tracks.filter((t) => !chosenIndices.includes(t.hb_index));
-                  const siblingCount = item.series_group ? seriesCounts[item.series_group] || 0 : 0;
+                  const group = seasons.get(seasonKey(item) ?? "");
+                  const peers = isOpen && !isSkipped ? group?.filter(p => p.id !== item.id) : undefined;
+                  const replica = peers?.length ? preview(item, peers, selectedMap) : null;
+                  const change = last?.id === item.id ? last.change : null;
+                  const delta = change && peers?.length ? preview(item, peers, selectedMap, change) : null;
+                  const review = !isSkipped && (batch?.review.includes(item.id) || pendingReview.has(item.id));
 
                   return (
                     <div
                       key={item.id}
+                      data-episode={item.name}
                       className={`py-2.5 border-b border-dashed border-primary/20 transition-opacity ${
                         isSkipped ? "opacity-45" : ""
                       }`}
                     >
+                      {review && <div className="text-xs text-amber-400">Revisar · pistes diferents o última pista disponible</div>}
                       {/* Summary Row */}
                       <div className="flex items-start gap-2.5 text-sm leading-relaxed">
                         <button
@@ -391,7 +378,7 @@ export default function PlanPage() {
                           </span>
                           {item.category === "tv-sonarr" && (
                             <span className="text-[10px] text-primary/50 uppercase shrink-0 hidden sm:inline">
-                              TV
+                              {group && group.length > 1 && !isSkipped ? `TV · ${group.length} episodis` : "TV"}
                             </span>
                           )}
                         </div>
@@ -446,16 +433,6 @@ export default function PlanPage() {
                               Pistes seleccionades — arrossega per reordenar ({chosenTracks.length})
                             </span>
                             <div className="flex items-center gap-2">
-                              {siblingCount > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => applyToSeries(item)}
-                                  className="flex items-center gap-1 border border-primary/45 px-2 py-0.5 text-[10px] text-primary hover:bg-primary hover:text-black transition-colors cursor-pointer"
-                                >
-                                  <CopyCheck className="w-3 h-3" />
-                                  Aplicar als {siblingCount} episodis
-                                </button>
-                              )}
                               <button
                                 type="button"
                                 onClick={() => toggleExclude(item.id)}
@@ -466,6 +443,27 @@ export default function PlanPage() {
                             </div>
                           </div>
 
+                          {replica && <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {delta && change && delta.count > 0 && <button type="button" className="bg-primary text-black px-2 py-1 font-bold cursor-pointer"
+                              onClick={() => applyBatch(item.id, delta)}>
+                              {change.kind === "add" ? "Afegir" : "Treure"} pista {change.track} · {delta.count} {delta.count === 1 ? "altre episodi" : "altres episodis"}
+                            </button>}
+                            {replica.count > 0 && <button type="button" className="flex items-center gap-1 border border-primary/60 px-2 py-1 hover:bg-primary hover:text-black cursor-pointer"
+                              title="Substitueix les pistes i l’ordre. Conserva els noms de cada episodi."
+                              onClick={() => applyBatch(item.id, replica)}>
+                              <CopyCheck className="w-3 h-3" /> Replicar selecció i ordre · {replica.count}
+                            </button>}
+                            {batch?.id === item.id ? <div role="status" className="flex flex-wrap items-center gap-2">
+                              Aplicat: {batch.count} · Per revisar: {batch.review.length}
+                              <button type="button" className="underline cursor-pointer" onClick={() => {
+                                setSelectedMap(prev => ({...prev, ...batch.before}));
+                                resetBatch();
+                              }}>Desfer</button>
+                            </div> : <>
+                              {!replica.count && !delta?.count && !replica.review.length && <span>La temporada ja té la mateixa selecció</span>}
+                              {!!(delta ?? replica).review.length && <span className="text-amber-400">Per revisar: {(delta ?? replica).review.length} · sense canvis</span>}
+                            </>}
+                          </div>}
                           <AudioInspector item={item}>
                           {/* Active / Draggable Tracks */}
                           <div className="space-y-1.5">
@@ -560,6 +558,7 @@ export default function PlanPage() {
                                     <button
                                       type="button"
                                       disabled={chosenTracks.length <= 1}
+                                      aria-label={`Treure pista ${track.hb_index}`}
                                       onClick={() => removeTrack(item.id, track.hb_index)}
                                       className="p-0.5 border border-primary/35 hover:bg-red-500 hover:border-red-500 hover:text-white disabled:opacity-25 cursor-pointer"
                                       title={
@@ -601,6 +600,7 @@ export default function PlanPage() {
                                   </span>
                                   <button
                                     type="button"
+                                    aria-label={`Afegir pista ${track.hb_index}`}
                                     onClick={() => addTrack(item.id, track.hb_index)}
                                     className="flex items-center gap-1 border border-primary/45 px-2 py-0.5 text-[11px] text-primary hover:bg-primary hover:text-black transition-colors cursor-pointer shrink-0"
                                   >

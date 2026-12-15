@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- Sèries: afegir o treure una pista en bloc, replicar la selecció ordenada, revisar excepcions i desfer l’última aplicació.
+
 - Progrés del lot: fases en vertical amb comptadors i barres del mateix tema que el progrés global.
 
 - qBittorrent: selecció de categories del client, avisos al resum i canvi verificat també en reenviar conversions antigues i completar torrents de carpeta.
