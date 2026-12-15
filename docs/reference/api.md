@@ -2,6 +2,10 @@
 
 ## Alchemy · pilot Rust
 
+`GET /api/diagnostics/{report_id}` descarrega els segments conservats en ordre cronològic (`application/x-ndjson`, una línia JSON per esdeveniment); 404 si no hi ha registre. Usa `report_id` de l’informe, no `diagnostic_id` (correspon a `batch`). `diagnostic_available` indica disponibilitat en consultar l’informe.
+
+Als resums nous, `original_size` i `output_size` només sumen èxits amb totes dues mides conegudes. `size_delta` és sortida menys entrada en bytes: positiu indica creixement. `total_original_size` inclou també les entrades fallides conegudes; `total_output_size` suma les sortides reeixides. No calculis l’estalvi restant aquests dos totals.
+
 Contracte de [web.rs](../../alchemy/src/web.rs). El pilot comparteix la cua entre navegadors. Les escriptures requereixen l’origen de la web. L’API no és una interfície pública estable.
 
 | Operació | Resultat |

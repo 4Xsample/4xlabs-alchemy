@@ -163,3 +163,10 @@
 - **Context i opcions:** l’autoinici de l’escriptori exigeix sessió. Un servei de sistema independent canviaria la identitat d’accés a dades i configuració. Es conserva la unitat d’usuari amb persistència del gestor (`linger`).
 - **Decisió:** la casella consulta i canvia l’habilitació real de la unitat. No duplica aquest estat al JSON ni altera la cua. El llançador espera els volums declarats abans dels muntatges de Bubblewrap.
 - **Conseqüències:** sense persistència del gestor, l’activació queda vinculada a la sessió. Si falta una arrel, el port no s’obre fins que aparegui. Arrencar el servei no equival a reprendre treballs interromputs. La comprovació de reinici físic continua pendent.
+
+## D021 — Diagnòstic per lot i comparació de mides
+
+- **Data:** 2026-12-15. **Estat:** adoptada per al pilot Rust.
+- **Context i opcions:** el resum no permet distingir creixement, còpia incompleta i rebuig de durada. El diari general barreja processos i bolcar-hi tota la configuració exposaria secrets.
+- **Decisió:** registre JSONL separat de l’informe, identificadors de pla i fitxer, rotació fixa i retenció configurable en dies. `DEBUG` per defecte; arguments multimèdia complets a `TRACE`. No registrar credencials d’integracions ni peticions completes. Comparar només parelles de mides conegudes i reeixides.
+- **Conseqüències:** la rotació pot perdre l’inici d’un lot llarg. Els informes sobreviuen a la caducitat del diagnòstic. El registre és privat i no anònim. No es relaxa la verificació ni es canvia la codificació.

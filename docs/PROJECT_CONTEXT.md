@@ -4,9 +4,11 @@
 
 ## Per reprendre la feina
 
-**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D020](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D021](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
+
+- **Diagnòstic del pilot (D021):** informe amb mides comparables i registre per lot. Cal reproduir els incidents de mida amb les noves traces abans de modificar perfils o toleràncies. La prova sintètica de durada verifica el rebuig, no explica per si sola els casos reals.
 
 - **A–C:** dependències separades, fronteres de plataforma identificades i [comparativa de motors](../bench/RESULTS.md). C2 adoptat: Rust amb FFmpeg i FFprobe del sistema. El JSON HandBrake és el format dels perfils, no una garantia d’equivalència. No es migra la TUI.
 - **D:** [validació](../bench/D.md) oberta. Preservar el color HDR de la referència, no confondre UHD amb HDR i mantenir la VO mono quan és l’única disponible. La revisió perceptiva i la reproducció directa de peces completes encara compten.

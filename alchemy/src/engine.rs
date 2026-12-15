@@ -88,7 +88,11 @@ pub fn video_job(
         "-nostdin",
         "-n",
         "-v",
-        "error",
+        if crate::diagnostics::trace() {
+            "info"
+        } else {
+            "error"
+        },
         "-nostats",
         "-progress",
         "pipe:1",
@@ -147,6 +151,11 @@ pub fn video_job(
             );
         }
     }
+    crate::diagnostics::log(
+        3,
+        "video.filters",
+        serde_json::json!({"hdr":is_hdr,"filter":vf,"gain":a["AudioTrackGainSlider"],"bitrate_kbps":a["AudioBitrate"],"profile":p["VideoProfile"],"level":p["VideoLevel"]}),
+    );
     cmd.args([
         "-map_metadata",
         "0",
@@ -226,7 +235,11 @@ pub fn music(q: &Shared, src: &Path, out: &Path) -> Result<()> {
         "-nostdin",
         "-n",
         "-v",
-        "error",
+        if crate::diagnostics::trace() {
+            "info"
+        } else {
+            "error"
+        },
         "-progress",
         "pipe:1",
         "-protocol_whitelist",

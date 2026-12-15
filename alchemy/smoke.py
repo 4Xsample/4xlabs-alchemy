@@ -87,7 +87,7 @@ esac"""}.items():
                 req = Request(base + path, data=payload, method=method,
                               headers={"Content-Type": "application/json", "Origin": origin})
                 with urlopen(req, timeout=30) as resp:
-                    return json.load(resp) if "json" in resp.headers.get_content_type() else resp.read()
+                    return json.load(resp) if resp.headers.get_content_type()=="application/json" else resp.read()
             assert b"<html" in call("/").lower()
             if os.environ.get('ALCHEMY_BROWSER') == '1':
                 dom = sp.run(['chromium','--headless','--disable-gpu','--disable-background-networking','--no-first-run','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+str(d/'browser'),'--virtual-time-budget=3000','--dump-dom',base], env=env, stdout=sp.PIPE, stderr=sp.PIPE,timeout=45,check=True).stdout
@@ -114,7 +114,15 @@ esac"""}.items():
             if video_case:
                 providers['video']={'preset_movies':video_case.name}
             call("/api/config", {"paths": paths, **providers}, "PUT")
+            assert call('/api/config')['diagnostics']=={'level':'DEBUG','days':14}
+            for invalid in [{'level':'ALL'},{'days':0},{'days':91}]:
+                try:
+                    call('/api/config',{'diagnostics':invalid},'PUT')
+                    raise AssertionError('invalid logging settings accepted')
+                except HTTPError as exc:
+                    assert exc.code==409
             if server:
+                call('/api/config',{'diagnostics':{'level':'TRACE','days':3}},'PUT')
                 conf=d/'config/4xlabs-alchemy'
                 for name in ('radarr','sonarr','qbittorrent'):
                     endpoint=providers[name]['url']
@@ -218,6 +226,28 @@ esac"""}.items():
                 assert hashlib.sha256(src.read_bytes()).digest() == digest
                 return
             sel = {"radarr": {"importar": True, "convertir": True, "enviar": True}}
+            if os.environ.get('ALCHEMY_LOG_FAILURE') == '1':
+                longer = d / 'long.mkv'
+                sp.run(['ffmpeg', '-v', 'error', '-i', src, '-f', 'lavfi', '-i', 'sine=d=12',
+                        '-map', '0', '-map', '1:a', '-c', 'copy', '-c:a:2', 'aac', longer], check=True)
+                longer.replace(src)
+                original = src.read_bytes()
+                plan = call('/api/plan', {'pipeline_selection': sel})
+                item, = plan['video_items']
+                call('/api/pipeline/start', {'plan_id': plan['plan_id'], 'audio_plan': {item['id']: [1, 2]}})
+                for _ in range(600):
+                    if call('/api/status')['pipeline'] in ('error', 'completed'):
+                        break
+                    time.sleep(.1)
+                report = call('/api/report/latest')
+                log = call('/api/diagnostics/' + report['report_id'])
+                events = [json.loads(line) for line in log.splitlines()]
+                duration, = [e['data'] for e in events if e['event'] == 'verify.duration']
+                assert not duration['ok'] and abs(duration['delta_s']) > duration['tolerance_s'], duration
+                assert any(e['event'] == 'job.result' and e['level'] == 'ERROR' for e in events)
+                assert src.read_bytes() == original and not list((d / 'plex_destination').rglob('*.mp4'))
+                print('OK rejected, original intact, no delivery:', duration)
+                return
             if real:
                 episode = d / 'torrent_base/tv-sonarr/Prova/Prova.S01E01.mkv'
                 episode.parent.mkdir(parents=True)
@@ -293,6 +323,17 @@ esac"""}.items():
             report = call('/api/report/latest')
             assert report['summary']['successes'] == 1
             row, = report['results']
+            if not replace and not disc:
+                assert report['diagnostic_available']
+                log=call('/api/diagnostics/'+report['report_id'])
+                entries=[json.loads(line) for line in log.splitlines()]
+                assert all(e['batch']==report['diagnostic_id'] for e in entries)
+                events_logged={e['event'] for e in entries if e['file']==row['file_id']}
+                assert {'audio.plan','verify.input','verify.output','verify.duration','verify.check','job.result','transfer.integrity','phase.end'}<=events_logged,events_logged
+                assert ('command' in events_logged)==bool(server)
+                if server:
+                    assert b'fixture' not in log and 'integration.response' in events_logged
+                print('OK JSONL',len(entries),'events, download, levels, integrity and credentials')
             assert row['original_size'] == report['summary']['total_original_size'] == original_size
             output_size = Path(row['output_path']).stat().st_size
             assert row['output_size'] == report['summary']['total_output_size'] == output_size

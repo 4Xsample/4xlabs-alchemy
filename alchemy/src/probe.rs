@@ -14,6 +14,7 @@ pub fn tool(name: &str) -> Command {
     cmd
 }
 pub fn capture(command: &mut Command, secs: u64, stderr: bool) -> Result<Vec<u8>> {
+    crate::diagnostics::command(command);
     let mut tmp = tempfile::tempfile()?;
     let c = command
         .stdin(Stdio::null())
@@ -22,18 +23,36 @@ pub fn capture(command: &mut Command, secs: u64, stderr: bool) -> Result<Vec<u8>
     if stderr {
         c.stderr(tmp.try_clone()?);
     } else {
-        c.stdout(tmp.try_clone()?);
+        c.stdout(tmp.try_clone()?).stderr(Stdio::piped());
     }
     let mut child = c.spawn()?;
+    let errors = child
+        .stderr
+        .take()
+        .map(|pipe| std::thread::spawn(move || crate::diagnostics::tail(pipe)));
     let t = Instant::now();
     loop {
         if let Some(result) = child.try_wait()? {
+            let bytes = if let Some(e) = errors {
+                e.join().unwrap_or_default()
+            } else {
+                tmp.seek(std::io::SeekFrom::End(
+                    -(tmp.metadata()?.len().min(32768) as i64),
+                ))?;
+                crate::diagnostics::tail(&mut tmp)
+            };
+            crate::diagnostics::output(result.success(), &result.to_string(), &bytes);
             ensure!(result.success(), "Ha fallat la inspecció multimèdia");
             break;
         }
         if t.elapsed() > Duration::from_secs(secs) || tmp.metadata()?.len() > 16 * 1024 * 1024 {
             let _ = child.kill();
             child.wait()?;
+            crate::diagnostics::log(
+                0,
+                "probe.limit",
+                serde_json::json!({"timeout":secs,"bytes":tmp.metadata()?.len()}),
+            );
             bail!("Límit de la inspecció");
         }
         std::thread::sleep(Duration::from_millis(25));
@@ -50,7 +69,11 @@ pub fn probe(p: &Path) -> Result<Value> {
         tool("ffprobe")
             .args([
                 "-v",
-                "error",
+                if crate::diagnostics::trace() {
+                    "info"
+                } else {
+                    "error"
+                },
                 "-protocol_whitelist",
                 "file",
                 "-show_streams",
@@ -66,6 +89,7 @@ pub fn probe(p: &Path) -> Result<Value> {
     )?;
     let v: Value = serde_json::from_slice(&data)?;
     ensure!(v["streams"].as_array().is_some_and(|s| !s.is_empty()));
+    crate::diagnostics::metadata("probe", &v);
     Ok(v)
 }
 pub fn duration(v: &Value) -> Result<f64> {

@@ -55,6 +55,7 @@ pub fn file() -> Result<PathBuf> {
 }
 pub fn defaults() -> V {
     let mut v = json!({"paths":{"torrent_base":"","tmp_staging":"","plex_destination":""},"video":{"preset_movies":"4Xmovie","preset_series":"4Xseries"},"categories":{},"audio_priority":["cat","spa","vo"],"pipeline_selection":{},"qbittorrent":{"enabled":false,"host":"","port":8080,"url":"","username":"","processed_category":"processat","modify_torrent_category":false,"categories":{}},"radarr":{"enabled":false,"url":""},"sonarr":{"enabled":false,"url":""}});
+    v["diagnostics"]=json!({"level":"DEBUG","days":14});
     v["concurrency"] = json!({"video":1,"audio":1,"serial":true});
     for c in CATS {
         v["categories"][c] = json!(c);
@@ -99,6 +100,7 @@ fn validate_endpoints(cfg: &V) -> Result<()> {
     Ok(())
 }
 pub fn limits(cfg: &V) -> Result<[usize; 2]> {
+    crate::diagnostics::validate(&cfg["diagnostics"])?;
     let mut limits = [1; 2];
     for (i, key) in ["video", "audio"].into_iter().enumerate() {
         let n = cfg["concurrency"][key].as_u64().unwrap_or(0);

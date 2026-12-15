@@ -89,6 +89,13 @@ fn root(cfg: &V, key: &str, c: &str, scope: &Path) -> Result<PathBuf> {
     Ok(d)
 }
 pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
+    let batch = chrono::Utc::now()
+        .timestamp_nanos_opt()
+        .unwrap()
+        .to_string();
+    crate::diagnostics::cleanup(cfg);
+    let _log = crate::diagnostics::begin(cfg, &batch, V::Null);
+    crate::diagnostics::phase("plan");
     let mut sel = cfg["pipeline_selection"].clone();
     if !selection.is_null() {
         config::update(&mut sel, selection)?;
@@ -165,6 +172,12 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                 continue;
             }
             let id = format!("{c}:{}", rel.to_str().context("Nom no UTF-8")?);
+            crate::diagnostics::file(json!(id));
+            crate::diagnostics::log(
+                2,
+                "source",
+                json!({"category":c,"bytes":p.metadata()?.len()}),
+            );
             let name = p.file_name().unwrap().to_string_lossy();
             let discs = if !song && (ext == "iso" || bdmv) {
                 if !convert {
@@ -188,6 +201,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                 } else {
                     id.clone()
                 };
+                crate::diagnostics::file(json!(id));
                 let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":crate::disc::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load});
                 if convert && !song {
                     let media = if disc.is_object() {
@@ -226,6 +240,15 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                     if let Some((primaries, matrix)) = probe::sdr_defaults(v)? {
                         info["warnings"].as_array_mut().unwrap().push(json!(format!("SDR sense etiquetes: primàries {primaries}, matriu {matrix}, transferència BT.709 segons la referència HandBrake")));
                     }
+                    let mut candidates = info["tracks"].clone();
+                    for row in candidates.as_array_mut().unwrap() {
+                        row.as_object_mut().unwrap().remove("title");
+                    }
+                    crate::diagnostics::log(
+                        3,
+                        "audio.plan",
+                        json!({"priority":cfg["audio_priority"],"vo":info["vo_lang"],"source":info["vo_source"],"selected":info["selected_tracks"],"mono":info["mono_vo"],"warnings":info["warnings"],"candidates":candidates}),
+                    );
                     job["preset"] = preset.clone();
                     job["mono_vo"] = info["mono_vo"].clone();
                     job["selected_tracks"] = info["selected_tracks"].clone();
@@ -262,13 +285,22 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
             }
         }
     }
+    crate::diagnostics::file(V::Null);
+    for e in &errors {
+        crate::diagnostics::log(1, "plan.warning", json!(e));
+    }
+    crate::diagnostics::log(
+        2,
+        "plan.ready",
+        json!({"count":catalog.as_object().unwrap().len(),"selection":sel}),
+    );
     let categories = |field: &str| {
         CATS.into_iter()
             .filter(|c| sel[*c][field] == true)
             .collect::<Vec<_>>()
     };
     Ok((
-        json!({"plan_id":chrono::Utc::now().timestamp_nanos_opt().unwrap().to_string(),"selection":sel,"audio_priority":cfg["audio_priority"],"services":services,"video_items":items,"disc_errors":errors,"music_summary":{"enabled":sel["lidarr"]["convertir"]==true,"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
+        json!({"plan_id":batch,"selection":sel,"audio_priority":cfg["audio_priority"],"services":services,"video_items":items,"disc_errors":errors,"music_summary":{"enabled":sel["lidarr"]["convertir"]==true,"total_tracks":music,"lossless_to_convert":lossless,"target_format":"MP3","target_bitrate":"320k"},"transfer_summary":{"import_categories":categories("importar"),"convert_categories":categories("convertir"),"send_categories":categories("enviar"),"import_only_files":imports,"send_ready_files":send}}),
         catalog,
     ))
 }
@@ -280,7 +312,8 @@ pub fn path(job: &V) -> Result<PathBuf> {
     );
     Ok(p)
 }
-fn phase(q: &Shared, stage: &str) -> Result<()> {
+fn phase(q: &Shared, stage: &'static str) -> Result<()> {
+    crate::diagnostics::phase(stage);
     checkpoint(q)?;
     let mut state = q.lock().unwrap();
     state.status["phase"] = json!(stage);
@@ -449,6 +482,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     && order.iter().all(|i| *i > 0 && *i <= n)
                     && order.iter().collect::<std::collections::HashSet<_>>().len() == order.len()
             );
+            j["override"] = json!(j["selected_tracks"] != json!(order));
             j["selected_tracks"] = json!(order);
         }
         j["row"] = json!(files.len());
@@ -472,12 +506,20 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .count()
     };
     state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":count("import"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
+    let batch = body["plan_id"].as_str().unwrap().to_owned();
+    state.status["diagnostic_id"] = json!(batch);
     state.status["concurrency"] = cfg["concurrency"].clone();
     state.save()?;
     let status = state.status.clone();
     drop(state);
     let q = q.clone();
     std::thread::spawn(move || {
+        let _batch_log = crate::diagnostics::begin(&cfg, &batch, V::Null);
+        crate::diagnostics::log(
+            2,
+            "batch.start",
+            json!({"concurrency":cfg["concurrency"],"serial":serial,"limits":limits}),
+        );
         let rows = std::sync::Mutex::new(Vec::new());
         std::thread::scope(|pool| {
             let worker = |music: Option<bool>| {
@@ -505,6 +547,12 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
 
                             job
                         };
+                    let _file_log = crate::diagnostics::begin(&cfg, &batch, j["id"].clone());
+                    crate::diagnostics::log(
+                        3,
+                        "job.settings",
+                        json!({"preset":j["preset"]["PresetName"],"quality":j["preset"]["VideoQualitySlider"],"tracks":j["selected_tracks"],"manual_change":j["override"],"mono":j["mono_vo"],"playlist":j["disc"]["playlist"]}),
+                    );
                     let before = Instant::now();
                     // The input may be atomically replaced or retired before the report is saved.
                     let original_size = path(&j)
@@ -513,6 +561,24 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                         .filter(|m| m.is_file())
                         .map(|m| m.len());
                     let out = process(&q, &cfg, &scope, &j);
+                    let bytes = out
+                        .as_ref()
+                        .ok()
+                        .and_then(|p| p.metadata().ok())
+                        .map(|m| m.len());
+                    let level = if out.is_err() {
+                        0
+                    } else if bytes.zip(original_size).is_some_and(|(b, a)| b > a) {
+                        1
+                    } else {
+                        2
+                    };
+                    crate::diagnostics::log(
+                        level,
+                        "job.result",
+                        json!({"input_bytes":original_size,"output_bytes":bytes,"seconds":before.elapsed().as_secs_f64(),"success":out.is_ok(),"error":out.as_ref().err().map(|e|format!("{e:#}"))}),
+                    );
+                    crate::diagnostics::finish();
                     let action = if out.is_ok() && checkpoint(&q).is_ok() {
                         crate::adapters::confirm(&cfg, &j)
                     } else {
@@ -520,6 +586,11 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     };
                     let mut s = q.lock().unwrap();
                     if !matches!(action, Ok(false)) {
+                        crate::diagnostics::log(
+                            if action.is_ok() { 2 } else { 1 },
+                            "qbittorrent.confirm",
+                            json!({"ok":action.is_ok()}),
+                        );
                         let a = &mut s.status["qbittorrent"];
                         a["enabled"] = json!(true);
                         let count = if action.is_ok() {
@@ -545,7 +616,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                             }
                         }
                     }
-                    rows.lock().unwrap().push(json!({"row":j["row"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+                    rows.lock().unwrap().push(json!({"row":j["row"],"file_id":j["id"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
                 }
             };
             if serial {
@@ -572,6 +643,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             "completed"
         });
         s.status["finished_at"] = json!(now());
+        crate::diagnostics::log(2, "batch.end", s.status["results"].clone());
         s.status["phase"] = V::Null;
         s.status["transfer"] = V::Null;
         s.status["current_eta"] = json!("");

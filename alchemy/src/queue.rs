@@ -110,6 +110,7 @@ pub fn restore(state: &mut Queue) {
     }
 }
 pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
+    crate::diagnostics::command(cmd);
     let mut child = loop {
         checkpoint(q)?;
         let mut state = q.lock().unwrap();
@@ -119,13 +120,15 @@ pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
         let child = cmd
             .process_group(0)
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
         state.pids.push(child.id() as i32);
         break child;
     };
     let start = Instant::now();
+    let pipe = child.stderr.take().context("Falta stderr")?;
+    let errors = std::thread::spawn(move || crate::diagnostics::tail(pipe));
     let out = child.stdout.take().context("Falta progrés")?;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
         if let Some(t) = line
@@ -147,7 +150,13 @@ pub fn execute(q: &Shared, cmd: &mut Command, seconds: f64) -> Result<()> {
         .unwrap()
         .pids
         .retain(|pid| *pid != child.id() as i32);
-    ensure!(result?.success(), "Conversió interrompuda o fallida");
+    let result = result?;
+    crate::diagnostics::output(
+        result.success(),
+        &result.to_string(),
+        &errors.join().unwrap_or_default(),
+    );
+    ensure!(result.success(), "Conversió interrompuda o fallida");
     checkpoint(q)
 }
 #[test]

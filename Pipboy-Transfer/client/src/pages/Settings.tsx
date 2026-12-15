@@ -40,6 +40,7 @@ export default function SettingsPage() {
     finally { setBootBusy(false); }
   };
   useEffect(() => { void updateBoot(); }, []);
+  const [diagnostics, setDiagnostics] = useState({level:"DEBUG",days:14});
   const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
   const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
@@ -82,6 +83,7 @@ export default function SettingsPage() {
     getConfig()
       .then((config) => {
         if (cancelled) return;
+        if (config.diagnostics) setDiagnostics(config.diagnostics);
         if (config.concurrency) setLimits(config.concurrency);
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
@@ -164,6 +166,7 @@ export default function SettingsPage() {
     setSaveSuccess(false);
     try {
       await saveConfig({
+        diagnostics,
         concurrency: limits,
         ...(profiles && { video: profiles }),
         paths: {
@@ -296,6 +299,20 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Diagnòstic per lot</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <label>Nivell
+                    <select id="log-level" className="block w-full bg-black p-2 border border-primary/50" value={diagnostics.level} disabled={loading || saving} onChange={e=>{setDiagnostics({...diagnostics,level:e.target.value});setSaveSuccess(false);}}>
+                      {["ERROR","WARN","INFO","DEBUG","TRACE"].map(level=><option key={level}>{level}</option>)}
+                    </select>
+                  </label>
+                  <label>Dies de conservació
+                    <Input id="log-days" type="number" min={1} max={90} disabled={loading || saving} value={diagnostics.days || ""} onChange={e=>{setDiagnostics({...diagnostics,days:Number(e.target.value)});setSaveSuccess(false);}} />
+                  </label>
+                </div>
+                <p className="text-xs">DEBUG registra pistes, mides i verificacions. TRACE inclou ordres i rutes privades. Descarrega el diagnòstic des de l’informe.</p>
+              </fieldset>
               <fieldset className="grid gap-3 border border-primary/40 p-3">
                 <legend>Servei</legend>
                 <label className="flex items-center gap-3">

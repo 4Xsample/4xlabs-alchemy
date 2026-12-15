@@ -9,7 +9,16 @@ use reqwest::{
 use serde_json::{Value as V, json};
 use std::{io::Read, time::Duration};
 fn request(r: RequestBuilder) -> Result<Response> {
-    let res = r.send().map_err(|_| anyhow::anyhow!("Error de xarxa"))?;
+    let start = std::time::Instant::now();
+    let res = r.send().map_err(|_| {
+        crate::diagnostics::log(1, "integration.network_error", V::Null);
+        anyhow::anyhow!("Error de xarxa")
+    })?;
+    crate::diagnostics::log(
+        if res.status().is_success() { 4 } else { 1 },
+        "integration.response",
+        json!({"status":res.status().as_u16(),"seconds":start.elapsed().as_secs_f64()}),
+    );
     match res.status().as_u16() {
         200..=299 => Ok(res),
         401 | 403 => bail!("Accés denegat"),
@@ -278,6 +287,7 @@ pub fn original(cfg: &V, cat: &str, title: &str, services: &mut V) -> Option<Str
         return None;
     }
     services[id]["enabled"] = json!(true);
+    crate::diagnostics::log(4, "integration.original", json!({"service":id}));
     match Instance::pinned(cfg, id).and_then(|i| i.parse(spec, title)) {
         Ok(code) => {
             services[id]["online"] = json!(true);

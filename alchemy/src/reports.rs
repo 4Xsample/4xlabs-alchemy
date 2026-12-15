@@ -31,7 +31,7 @@ fn summarize(rows: &[&V]) -> V {
         .iter()
         .filter_map(|r| r["duration_seconds"].as_f64())
         .sum::<f64>();
-    json!({"total_results":total,"successes":ok,"failures":total-ok,"success_rate":100.*ok as f64/total.max(1)as f64,"total_original_size":a,"total_output_size":b,"original_size":a,"output_size":b,"duration_seconds":duration,"total_duration":duration,"space_saved":saved,"compression_ratio":100.*saved as f64/source.max(1)as f64})
+    json!({"total_results":total,"successes":ok,"failures":total-ok,"success_rate":100.*ok as f64/total.max(1)as f64,"total_original_size":a,"total_output_size":b,"original_size":source,"output_size":output,"size_delta":output-source,"duration_seconds":duration,"total_duration":duration,"space_saved":saved,"compression_ratio":100.*saved as f64/source.max(1)as f64})
 }
 pub fn save(dir: &Path, s: &V, rows: &[V]) -> Result<String> {
     let now = chrono::Utc::now();
@@ -51,7 +51,7 @@ pub fn save(dir: &Path, s: &V, rows: &[V]) -> Result<String> {
         let t = r["media_type"].as_str().unwrap_or("other");
         media[t] = json!(media[t].as_u64().unwrap_or(0) + 1);
     }
-    let value = json!({"timestamp":now.to_rfc3339(),"runtime":{"pipeline_state":s["pipeline"],"started_at":s["started_at"],"finished_at":s["finished_at"],"last_error":s["last_error"],"selection":s["selection"]},"summary":summary,"by_category":cats,"media_types":media,"results":rows,"extract_done":s["extract_done"],"extract_total":s["extract_total"],"load_done":s["load_done"],"load_total":s["load_total"],"qbittorrent":s["qbittorrent"]});
+    let value = json!({"report_id":id,"diagnostic_id":s["diagnostic_id"],"timestamp":now.to_rfc3339(),"runtime":{"pipeline_state":s["pipeline"],"started_at":s["started_at"],"finished_at":s["finished_at"],"last_error":s["last_error"],"selection":s["selection"]},"summary":summary,"by_category":cats,"media_types":media,"results":rows,"extract_done":s["extract_done"],"extract_total":s["extract_total"],"load_done":s["load_done"],"load_total":s["load_total"],"qbittorrent":s["qbittorrent"]});
     let mut md = format!(
         "# Alchemy · {now}\n\n{} èxits, {} errors\n",
         summary["successes"], summary["failures"]
@@ -113,6 +113,8 @@ fn comparable_sizes() {
     let summary = summarize(&[&ok, &failed, &disc]);
     assert_eq!(summary["total_original_size"], 300);
     assert_eq!(summary["total_output_size"], 360);
+    assert_eq!(summary["original_size"], 100);
+    assert_eq!(summary["output_size"], 60);
     assert_eq!(summary["space_saved"], 40);
     assert_eq!(summary["compression_ratio"], 40.0);
     assert_eq!(

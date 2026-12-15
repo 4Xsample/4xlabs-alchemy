@@ -37,6 +37,13 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 3. A **Files**, comprova progrés per fila, velocitat i ETA. Prova pausa i represa. A **Processed Files**, obre la carpeta del resultat. Per reintentar un lliurament sense convertir, activa només Enviar.
 4. Anota tipus de font, perfil, acció, resultat esperat i observat, fase i missatge. Evita adjuntar credencials, rutes privades o informes sense revisar. Comprova reproducció directa, color i sincronització al dispositiu final.
 
+## Diagnòstic d’un lot
+
+1. A la configuració, deixa `DEBUG` i 14 dies per a la prova habitual. Si cal veure la comanda exacta de FFmpeg, desa `TRACE` abans de generar el pla i torna a `DEBUG` després del lot.
+2. A l’informe, prem **Descarrega el diagnòstic del lot · JSONL**. Cada línia és un esdeveniment. Filtra per `file` dins del mateix `batch`, no per proximitat entre línies: en paral·lel es barregen fitxers.
+3. Per a una diferència de mida, compara `verify.input` i `verify.output` (durada, pistes i bitrate), `transfer.integrity` i `job.result`. Un augment de bytes no prova corrupció. Per a un rebuig de durada, `verify.duration` mostra segons d’entrada i sortida, diferència i tolerància abans de descartar el temporal.
+4. Si no hi ha enllaç, comprova el nivell i la retenció. No es reconstrueixen lots anteriors. El registre pot contenir títols, rutes i missatges d’eines externes: revisa’l abans de compartir-lo i no el pugis a Git.
+
 ## Resolució d’incidències
 
 1. Si la web no respon, consulta `journalctl --user -u 4xlabs-alchemy.service -n 40 --no-pager`. «Esperant els volums» indica que el llançador reintenta cada 10 segons. Comprova `findmnt --mountpoint "$VOLUM"` amb `VOLUM` definit al punt de muntatge. Si el muntatge ha fallat, recupera’l al sistema; el pilot no el munta.

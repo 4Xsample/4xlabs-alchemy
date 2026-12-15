@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- Diagnòstic JSONL descarregable per lot, amb detall per fitxer, nivell i retenció configurables. El resum distingeix creixement i estalvi sense comptar errors com a espai recuperat.
+
 - Pilot Rust amb FFmpeg extern, perfils JSON HandBrake i revisió web d’àudios i edicions. Color HDR i VO mono segons D017.
 - Tres rutes, selector del servidor i accés al resultat des de l’informe. Transferències verificades amb progrés, pausa i aturada. Límits de vídeo i música independents, canvi de color ajustat al nom visible i identificació de la suite i el motor.
 - Prova i persistència de credencials per URL. Arrencada opcional des de Configuració, servei d’usuari i espera de volums. [Guia del pilot](docs/guides/alchemy-pilot.md).

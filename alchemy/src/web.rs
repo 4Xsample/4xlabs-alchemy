@@ -217,6 +217,10 @@ fn api(
         ("POST", path) if path.starts_with("/api/pipeline/") => {
             let mut s = q.lock().unwrap();
             s.control(&path[14..])?;
+            if let Some(id) = s.status["diagnostic_id"].as_str() {
+                let _scope = crate::diagnostics::begin(&cfg, id, V::Null);
+                crate::diagnostics::log(2, "queue.control", json!(&path[14..]));
+            }
             s.status.clone()
         }
         ("GET", "/api/scan") => {
@@ -249,6 +253,28 @@ fn api(
         ("GET", "/api/report/history") => {
             json!({"reports":reports::history(&dir,query.get("limit").and_then(|v|v.parse().ok()).unwrap_or(20))?})
         }
+        ("GET", path) if path.starts_with("/api/diagnostics/") => {
+            let id = path.trim_start_matches("/api/diagnostics/");
+            let Ok(report) = reports::get(&dir, id) else {
+                return Ok(StatusCode::NOT_FOUND.into_response());
+            };
+            let Ok(bytes) =
+                crate::diagnostics::download(report["diagnostic_id"].as_str().unwrap_or(""))
+            else {
+                return Ok(StatusCode::NOT_FOUND.into_response());
+            };
+            return Ok((
+                [
+                    ("content-type", "application/x-ndjson".to_string()),
+                    (
+                        "content-disposition",
+                        format!("attachment; filename=alchemy-{id}.jsonl"),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response());
+        }
         ("GET", path) if path.starts_with("/api/report/") => {
             let mut id = path.trim_start_matches("/api/report/").to_string();
             if id == "latest" {
@@ -259,7 +285,12 @@ fn api(
                 id = it["id"].as_str().unwrap().to_string();
             }
             match reports::get(&dir, &id) {
-                Ok(v) => v,
+                Ok(mut v) => {
+                    v["diagnostic_available"] = json!(crate::diagnostics::available(
+                        v["diagnostic_id"].as_str().unwrap_or("")
+                    ));
+                    v
+                }
                 Err(_) => return Ok(StatusCode::NOT_FOUND.into_response()),
             }
         }
@@ -317,6 +348,14 @@ pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
         q: Arc::new(Mutex::new(Queue::open(dir.join("status.json"))?)),
         guard: Arc::new(Mutex::new(())),
     };
+    let _cleanup = std::thread::spawn(|| {
+        loop {
+            if let Ok(cfg) = config::load() {
+                crate::diagnostics::cleanup(&cfg);
+            }
+            std::thread::sleep(std::time::Duration::from_secs(86400));
+        }
+    });
     let bind = if lan() { "0.0.0.0" } else { "127.0.0.1" };
     let listener = tokio::net::TcpListener::bind((bind, port)).await?;
     let router = Router::new()

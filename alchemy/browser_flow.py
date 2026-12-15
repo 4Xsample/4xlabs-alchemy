@@ -77,13 +77,16 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             wait(f'document.body.innerText.match(/ERROR:/g)?.length === {index}')
         print('OK Chromium: integration fields and three visible failures')
         if mixed:
+            wait('document.querySelector("#log-level").value==="DEBUG"')
+            js("""(() => {const e=document.querySelector('#log-level'); e.value='TRACE'; e.dispatchEvent(new Event('change',{bubbles:true}));})()""")
             click(selector='#serial')
             for key, n in [('video',2),('audio',3)]:
                 js(f"""(() => {{const el=document.querySelector('#limit-{key}'); el.value='{n}'; el.dispatchEvent(new Event('change',{{bubbles:true}}));}})()""")
             click('Save Configuration')
             wait('document.body.innerText.toLowerCase().includes("configuració desada")')
             assert call('/api/config')['concurrency']=={'video':2,'audio':3,'serial':False}
-            print('OK Chromium: persisted independent limits')
+            assert call('/api/config')['diagnostics']['level']=='TRACE'
+            print('OK Chromium: persisted independent limits and TRACE')
         # Browser-only fixture; the real queue stays idle until Initialize.
         wd('/url', {'url':base+'/process/movies/convert'})
         js("""(() => {
@@ -171,6 +174,7 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         wait(f'location.pathname==="/report" && document.body.innerText.toLowerCase().includes("{reported}")')
         count = 4 if mixed else 1
         click(f'{count} OK / 0 ERR')
+        wait('document.querySelector("a[download][href^=\\"/api/diagnostics/\\"]")')
         assert call('/api/report/latest')['summary']['successes']==count
         assert len(call('/api/report/history')['reports'])==1
         print('OK Chromium: selection, plan, two audio tracks, pause, resume, delivery, report, history')

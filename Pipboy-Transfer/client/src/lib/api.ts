@@ -26,6 +26,7 @@ export interface ArrServiceConfig {
 }
 
 export interface ApiConfig {
+  diagnostics?: {level:string; days:number};
   concurrency?: { video: number; audio: number; serial: boolean };
   video?: { preset_movies: string; preset_series: string };
   external_credentials?: boolean;
@@ -160,6 +161,8 @@ export interface PipelineStatus {
 }
 
 export interface PersistedReport {
+  report_id?: string;
+  diagnostic_available?: boolean;
   timestamp: string;
   extract_done: number;
   extract_total: number;

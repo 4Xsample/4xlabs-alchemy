@@ -131,6 +131,7 @@ export default function ReportPage() {
         {report && (
           <div className="mt-8 w-full max-w-6xl grid gap-6 lg:grid-cols-[1.1fr_0.9fr] mx-auto">
             <div className="grid gap-6">
+              {report.diagnostic_available && report.report_id && <a className="border border-primary p-3 text-center hover:bg-primary hover:text-black" download href={`/api/diagnostics/${report.report_id}`}>Descarrega el diagnòstic del lot · JSONL</a>}
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="border border-primary/30 bg-black/60 p-5">
                   <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Category Breakdown</h3>
@@ -142,7 +143,7 @@ export default function ReportPage() {
                           <span>{stats.successes} OK / {stats.failures} ERR</span>
                         </div>
                         <div className="mt-1 text-[11px] text-primary/60">
-                          {formatBytes(stats.original_size)} → {formatBytes(stats.output_size)} | {formatDuration(stats.duration_seconds)}
+                          {report.report_id ? "Fitxers comparables: " : "Històric (totals): "}{formatBytes(stats.original_size)} → {formatBytes(stats.output_size)} | {formatDuration(stats.duration_seconds)}
                         </div>
                       </div>
                     ))}
@@ -192,7 +193,7 @@ export default function ReportPage() {
                       <div>{formatBackendCategory(item.category)}</div>
                       <div>{item.success ? "OK" : "ERROR"}</div>
                       <div>{formatDuration(item.duration_seconds || 0)}</div>
-                      <div>{item.success ? formatBytes(item.output_size || 0) : (item.error || "—")}</div>
+                      <div className={item.success && item.original_size && (item.output_size ?? 0)>item.original_size ? "text-amber-400" : ""}>{item.success ? <>{item.original_size != null && `${formatBytes(item.original_size)} → `}{formatBytes(item.output_size || 0)}{item.original_size && (item.output_size ?? 0)>item.original_size ? ` (+${(((item.output_size ?? 0)/item.original_size-1)*100).toFixed(2)}%)` : ""}</> : (item.error || "—")}</div>
                       {item.output_path ? <FolderPicker kind="report" value={item.output_path} /> : <span/>}
                     </div>
                   ))}

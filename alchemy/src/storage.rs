@@ -104,6 +104,11 @@ fn stream(
             crate::queue::progress(&mut state, 100. * done as f64 / total.max(1) as f64);
         }
     }
+    crate::diagnostics::log(
+        2,
+        "transfer",
+        serde_json::json!({"step":step,"bytes":done,"expected":total,"seconds":start.elapsed().as_secs_f64()}),
+    );
     ensure!(done == total, "Mida modificada durant la transferència");
     Ok(hash.finalize().into())
 }
@@ -118,8 +123,15 @@ pub fn transfer(q: Option<&crate::queue::Shared>, src: &Path, dest: &Path) -> Re
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     let digest = stream(q, src, &mut tmp, "Còpia")?;
     tmp.as_file().sync_all()?;
+    let matching = digest == verify_copy(q, tmp.path(), "Verificació")?;
+    let unchanged = stamp(src)? == initial;
+    crate::diagnostics::log(
+        if matching && unchanged { 3 } else { 0 },
+        "transfer.integrity",
+        serde_json::json!({"sha256_match":matching,"source_unchanged":unchanged}),
+    );
     ensure!(
-        digest == verify_copy(q, tmp.path(), "Verificació")? && stamp(src)? == initial,
+        matching && unchanged,
         "La còpia no coincideix amb l’original"
     );
     if let Some(queue) = q {
