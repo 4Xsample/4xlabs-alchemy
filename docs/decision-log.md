@@ -177,3 +177,10 @@
 - **Context:** una carpeta escrivible del sistema podia ser invisible per al servei i rebutjada pel validador. Afegir excepcions per muntatge obligava a reiniciar i no resolia la tria des de la web.
 - **Decisió:** el pilot utilitza els muntatges vius i permisos del compte, sense elevar privilegis. El selector i la cua apliquen el mateix criteri. L’espera d’arrencada usa els muntatges de `fstab` de les rutes desades.
 - **Conseqüències:** només per a xarxa de confiança: els clients poden explorar directoris i dirigir les operacions del servei. Es mantenen la verificació de còpies, la no-substitució per defecte i l’aïllament de les proves.
+
+## D023 — Autonomia local del lot amb temporals
+
+- **Data:** 2026-12-15. **Estat:** adoptada. Actualitza D019.
+- **Context:** una plaça per fitxer de principi a fi deixava la CPU sense feina si fallava la xarxa. Esperar la descàrrega íntegra ajornaria innecessàriament la primera conversió.
+- **Decisió:** importar tot el lot sense esperar la CPU, convertir cada entrada ja verificada i lliurar cada resultat disponible. Límits de vídeo i música només a la conversió. Conservar les còpies locals i vincular la recategorització pendent a les empremtes de font i resultat, mai només al nom.
+- **Conseqüències:** cal espai local suficient. Un error no cancel·la les altres files. Enviar sol pot completar un canvi de categoria pendent després de verificar el lliurament, si el torrent complet s’identifica inequívocament per la ruta del fitxer. No s’infereix la categoria de carpetes amb múltiples fitxers ni de discs.

@@ -331,45 +331,101 @@ fn phase(q: &Shared, stage: &'static str) -> Result<()> {
     crate::queue::progress(&mut state, 0.);
     state.save()
 }
-fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
-    let c = j["category"].as_str().context("Categoria")?;
-    let mut src = path(j)?;
-    let mut rel = PathBuf::from(j["relative"].as_str().context("Ruta")?);
-    let dest = |key: &str, r: &Path| storage::target(&root(cfg, key, c, scope)?, r);
-    let _temp;
-    if j["disc"].is_object() {
-        phase(q, "extract")?;
-        let stage = root(cfg, "tmp_staging", c, scope)?;
-        crate::config::mkdir(&stage)?;
-        _temp = tempfile::tempdir_in(stage)?;
-        let tmp = _temp.path().join("remux.mkv");
-        crate::disc::remux(q, &src, &j["disc"], &tmp)?;
-        path(j)?;
-        src = tmp;
-        if j["import"] == true {
+// A handoff carries the verified local path, never a dependency on the remote source.
+struct Work {
+    job: V,
+    src: PathBuf,
+    rel: PathBuf,
+    before: Instant,
+    original_size: Option<u64>,
+    remux: Option<tempfile::TempDir>,
+    stamp: Option<String>,
+}
+impl Work {
+    fn new(job: V) -> Self {
+        let src = PathBuf::from(job["path"].as_str().unwrap());
+        let rel = PathBuf::from(job["relative"].as_str().unwrap());
+        Self {
+            job,
+            src,
+            rel,
+            before: Instant::now(),
+            original_size: None,
+            remux: None,
+            stamp: None,
+        }
+    }
+    fn begin(&self, q: &Shared, cfg: &V, batch: &str) -> crate::diagnostics::Scope {
+        let row = self.job["row"].as_u64().unwrap() as usize;
+        crate::queue::select(row);
+        q.lock().unwrap().status["files"][row]["status"] = json!("running");
+        crate::diagnostics::begin(cfg, batch, self.job["id"].clone())
+    }
+    fn waiting(&self, q: &Shared, next: &str) {
+        let mut s = q.lock().unwrap();
+        let row = &mut s.status["files"][self.job["row"].as_u64().unwrap() as usize];
+        row["status"] = json!("waiting");
+        row["phase"] = json!(next);
+        row["progress"] = json!(0);
+        row["transfer"] = V::Null;
+        row["eta"] = json!("");
+    }
+    fn prepare(&mut self, q: &Shared, cfg: &V, scope: &Path) -> Result<()> {
+        let j = &self.job;
+        let c = j["category"].as_str().context("Categoria")?;
+        let src = path(j)?;
+        self.original_size = Some(src.metadata()?.len());
+        if j["disc"].is_object() {
+            phase(q, "extract")?;
+            let stage = root(cfg, "tmp_staging", c, scope)?;
+            config::mkdir(&stage)?;
+            let tmp = tempfile::tempdir_in(stage)?;
+            self.src = tmp.path().join("remux.mkv");
+            crate::disc::remux(q, &src, &j["disc"], &self.src)?;
+            path(j)?;
+            self.remux = Some(tmp);
+        } else if j["import"] == true {
+            phase(q, "extract")?;
+            self.src = storage::target(&root(cfg, "tmp_staging", c, scope)?, &self.rel)?;
+            delivery::deliver(Some(q), &src, &self.src)?;
+        }
+        self.stamp = Some(storage::stamp(&self.src)?);
+        if j["import"] == true || j["disc"].is_object() {
             increment(q, "extract_done");
         }
-    } else if j["import"] == true {
-        phase(q, "extract")?;
-        let staging = dest("tmp_staging", &rel)?;
-        delivery::deliver(Some(q), &src, &staging)?;
-        src = staging;
-        increment(q, "extract_done");
+        Ok(())
     }
-    if j["convert"] == true {
+    fn check(&self) -> Result<()> {
+        ensure!(
+            self.stamp.as_ref() == Some(&storage::stamp(&self.src)?),
+            "Còpia modificada entre fases"
+        );
+        Ok(())
+    }
+    fn transform(&mut self, q: &Shared, cfg: &V, scope: &Path) -> Result<()> {
+        let j = &self.job;
+        let c = j["category"].as_str().context("Categoria")?;
         phase(q, "transform")?;
+        self.check()?;
+        let src = self.src.clone();
+        let mut rel = self.rel.clone();
         let video = j["music"] != true;
         if video {
             rel.set_extension("mp4");
         } else if j["lossless"] == true {
             rel.set_extension("mp3");
         }
-        let out = dest(
-            if j["overwrite"] == true {
-                "tmp_staging"
-            } else {
-                "processed"
-            },
+        let out = storage::target(
+            &root(
+                cfg,
+                if j["overwrite"] == true {
+                    "tmp_staging"
+                } else {
+                    "processed"
+                },
+                c,
+                scope,
+            )?,
             &rel,
         )?;
         if !video && j["lossless"] != true {
@@ -405,16 +461,31 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
                 verify::publish(q, &src, &out, &order, &mono, encode)?;
             }
         }
-        src = out;
+        self.src = out;
+        self.rel = rel;
+        self.remux = None;
+        self.stamp = Some(storage::stamp(&self.src)?);
+        increment(q, "transform_done");
+        if j["import"] == true
+            && j["load"] == true
+            && !j["disc"].is_object()
+            && cfg["qbittorrent"]["enabled"] == true
+            && cfg["qbittorrent"]["modify_torrent_category"] == true
+        {
+            delivery::remember(&self.src, j)?;
+        }
+        Ok(())
     }
-    if j["load"] == true {
+    fn send(&mut self, q: &Shared, cfg: &V, scope: &Path) -> Result<()> {
         phase(q, "load")?;
-        let library = dest("plex_destination", &rel)?;
-        delivery::deliver(Some(q), &src, &library)?;
-        src = library;
+        self.check()?;
+        let c = self.job["category"].as_str().context("Categoria")?;
+        let library = storage::target(&root(cfg, "plex_destination", c, scope)?, &self.rel)?;
+        delivery::deliver(Some(q), &self.src, &library)?;
+        self.src = library;
         increment(q, "load_done");
+        Ok(())
     }
-    Ok(src)
 }
 fn increment(q: &Shared, k: &str) {
     let mut state = q.lock().unwrap();
@@ -541,7 +612,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .filter(|id| state.catalog[*id][field] == true)
             .count()
     };
-    state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":count("import"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
+    state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":state.ordered.iter().filter(|id|state.catalog[*id]["import"]==true || state.catalog[*id]["disc"].is_object()).count(),"transform_done":0,"transform_total":count("convert"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
     let batch = body["plan_id"].as_str().unwrap().to_owned();
     state.status["diagnostic_id"] = json!(batch);
     state.status["concurrency"] = cfg["concurrency"].clone();
@@ -557,111 +628,151 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             json!({"concurrency":cfg["concurrency"],"serial":serial,"limits":limits}),
         );
         let rows = std::sync::Mutex::new(Vec::new());
+        let finish = |work: Work, local: PathBuf, result: Result<()>| {
+            let Work {
+                job: j,
+                src,
+                before,
+                original_size,
+                ..
+            } = work;
+            let out = result.map(|_| src);
+            let bytes = out
+                .as_ref()
+                .ok()
+                .and_then(|p| p.metadata().ok())
+                .map(|m| m.len());
+            let level = if out.is_err() {
+                0
+            } else if bytes.zip(original_size).is_some_and(|(b, a)| b > a) {
+                1
+            } else {
+                2
+            };
+            crate::diagnostics::log(
+                level,
+                "job.result",
+                json!({"input_bytes":original_size,"output_bytes":bytes,"seconds":before.elapsed().as_secs_f64(),"success":out.is_ok(),"error":out.as_ref().err().map(|e|format!("{e:#}"))}),
+            );
+            crate::diagnostics::finish();
+            let action = if out.is_ok() && checkpoint(&q).is_ok() {
+                delivery::confirm(&cfg, &j, &local)
+            } else {
+                Ok(false)
+            };
+            let mut s = q.lock().unwrap();
+            if !matches!(action, Ok(false)) {
+                crate::diagnostics::log(
+                    if action.is_ok() { 2 } else { 1 },
+                    "qbittorrent.confirm",
+                    json!({"ok":action.is_ok()}),
+                );
+                let a = &mut s.status["qbittorrent"];
+                a["enabled"] = json!(true);
+                let count = if action.is_ok() {
+                    "successes"
+                } else {
+                    "failures"
+                };
+                a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
+                a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
+            }
+            let key = if out.is_ok() { "ok" } else { "fail" };
+            s.status["results"][key] = json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
+            let err = out.as_ref().err().map(|e| e.to_string());
+            if err.is_some() {
+                s.status["last_error"] = json!(err);
+            }
+            for f in s.status["files"].as_array_mut().unwrap() {
+                if f["id"] == j["id"] {
+                    f["status"] = json!(if out.is_ok() { "done" } else { "error" });
+                    if out.is_ok() {
+                        f["progress"] = json!(100);
+                    }
+                }
+            }
+            rows.lock().unwrap().push(json!({"row":j["row"],"file_id":j["id"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":bytes,"output_path":out.ok()}));
+        };
+        // Unbounded channels carry descriptors, not media. A blocked send cannot stall extraction.
         std::thread::scope(|pool| {
-            let worker = |music: Option<bool>| {
-                while checkpoint(&q).is_ok() {
-                    let j =
-                        {
-                            let mut s = q.lock().unwrap();
-                            if s.status["pipeline"] != "running" {
-                                continue;
-                            }
-                            let Some(pos) = s.ordered.iter().position(|id| {
-                                music.is_none_or(|kind| s.catalog[id]["music"] == kind)
-                            }) else {
-                                break;
-                            };
-                            let id = s.ordered.remove(pos);
-                            let job = s.catalog[&id].clone();
-                            crate::queue::select(job["row"].as_u64().unwrap() as usize);
-                            s.status["current_file"] = job["name"].clone();
-                            for row in s.status["files"].as_array_mut().unwrap() {
-                                if row["id"] == id {
-                                    row["status"] = json!("running");
-                                }
-                            }
-
-                            job
-                        };
-                    let _file_log = crate::diagnostics::begin(&cfg, &batch, j["id"].clone());
-                    crate::diagnostics::log(
-                        3,
-                        "job.settings",
-                        json!({"preset":j["preset"]["PresetName"],"quality":j["preset"]["VideoQualitySlider"],"tracks":j["selected_tracks"],"manual_change":j["override"],"mono":j["mono_vo"],"playlist":j["disc"]["playlist"]}),
-                    );
-                    let before = Instant::now();
-                    // The input may be atomically replaced or retired before the report is saved.
-                    let original_size = path(&j)
-                        .ok()
-                        .and_then(|p| p.metadata().ok())
-                        .filter(|m| m.is_file())
-                        .map(|m| m.len());
-                    let out = process(&q, &cfg, &scope, &j);
-                    let bytes = out
-                        .as_ref()
-                        .ok()
-                        .and_then(|p| p.metadata().ok())
-                        .map(|m| m.len());
-                    let level = if out.is_err() {
-                        0
-                    } else if bytes.zip(original_size).is_some_and(|(b, a)| b > a) {
-                        1
-                    } else {
-                        2
-                    };
-                    crate::diagnostics::log(
-                        level,
-                        "job.result",
-                        json!({"input_bytes":original_size,"output_bytes":bytes,"seconds":before.elapsed().as_secs_f64(),"success":out.is_ok(),"error":out.as_ref().err().map(|e|format!("{e:#}"))}),
-                    );
-                    crate::diagnostics::finish();
-                    let action = if out.is_ok() && checkpoint(&q).is_ok() {
-                        crate::adapters::confirm(&cfg, &j)
-                    } else {
-                        Ok(false)
-                    };
-                    let mut s = q.lock().unwrap();
-                    if !matches!(action, Ok(false)) {
-                        crate::diagnostics::log(
-                            if action.is_ok() { 2 } else { 1 },
-                            "qbittorrent.confirm",
-                            json!({"ok":action.is_ok()}),
-                        );
-                        let a = &mut s.status["qbittorrent"];
-                        a["enabled"] = json!(true);
-                        let count = if action.is_ok() {
-                            "successes"
-                        } else {
-                            "failures"
-                        };
-                        a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
-                        a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
+            use std::sync::{Mutex, mpsc::channel};
+            let (load_tx, load_rx) = channel::<Work>();
+            let (video_tx, video_rx) = channel::<Work>();
+            let (audio_tx, audio_rx) = channel::<Work>();
+            let (cfg, q, scope, batch, finish) = (&cfg, &q, &scope, batch.as_str(), &finish);
+            pool.spawn(move || {
+                for mut work in load_rx {
+                    if checkpoint(q).is_err() {
+                        break;
                     }
-                    let key = if out.is_ok() { "ok" } else { "fail" };
-                    s.status["results"][key] =
-                        json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);
-                    let err = out.as_ref().err().map(|e| e.to_string());
-                    if err.is_some() {
-                        s.status["last_error"] = json!(err);
-                    }
-                    for f in s.status["files"].as_array_mut().unwrap() {
-                        if f["id"] == j["id"] {
-                            f["status"] = json!(if out.is_ok() { "done" } else { "error" });
-                            if out.is_ok() {
-                                f["progress"] = json!(100);
-                            }
-                        }
-                    }
-                    rows.lock().unwrap().push(json!({"row":j["row"],"file_id":j["id"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":out.as_ref().ok().and_then(|p|p.metadata().ok()).map(|m|m.len()),"output_path":out.ok()}));
+                    let _log = work.begin(q, cfg, batch);
+                    let local = work.src.clone();
+                    let result = work.send(q, cfg, scope);
+                    finish(work, local, result);
+                }
+            });
+            let forward = move |work: Work, result: Result<()>| {
+                if result.is_ok() && work.job["load"] == true {
+                    work.waiting(q, "load");
+                    let _ = load_tx.send(work);
+                } else {
+                    let local = work.src.clone();
+                    finish(work, local, result);
                 }
             };
-            if serial {
-                worker(None);
-            } else {
-                for (i, n) in limits.into_iter().enumerate() {
-                    for _ in 0..n {
-                        pool.spawn(move || worker(Some(i == 1)));
+            for (rx, n) in [
+                (video_rx, if serial { 1 } else { limits[0] }),
+                (audio_rx, if serial { 0 } else { limits[1] }),
+            ] {
+                let rx = std::sync::Arc::new(Mutex::new(rx));
+                for _ in 0..n {
+                    let rx = rx.clone();
+                    let forward = forward.clone();
+                    pool.spawn(move || {
+                        loop {
+                            let received = rx.lock().unwrap().recv();
+                            let Ok(mut work) = received else { break };
+                            if checkpoint(q).is_err() {
+                                break;
+                            }
+                            let _log = work.begin(q, cfg, batch);
+                            let result = work.transform(q, cfg, scope);
+                            forward(work, result);
+                        }
+                    });
+                }
+            }
+            while checkpoint(q).is_ok() {
+                let j = {
+                    let mut s = q.lock().unwrap();
+                    if s.status["pipeline"] != "running" {
+                        continue;
                     }
+                    if s.ordered.is_empty() {
+                        break;
+                    }
+                    let id = s.ordered.remove(0);
+                    s.catalog[&id].clone()
+                };
+                let mut work = Work::new(j);
+                let _log = work.begin(q, cfg, batch);
+                let j = &work.job;
+                crate::diagnostics::log(
+                    3,
+                    "job.settings",
+                    json!({"preset":j["preset"]["PresetName"],"quality":j["preset"]["VideoQualitySlider"],"tracks":j["selected_tracks"],"manual_change":j["override"],"mono":j["mono_vo"],"playlist":j["disc"]["playlist"]}),
+                );
+                let result = work.prepare(q, cfg, scope);
+                if result.is_ok() && work.job["convert"] == true {
+                    let tx = if !serial && work.job["music"] == true {
+                        &audio_tx
+                    } else {
+                        &video_tx
+                    };
+                    work.waiting(q, "transform");
+                    let _ = tx.send(work);
+                } else {
+                    forward(work, result);
                 }
             }
         });

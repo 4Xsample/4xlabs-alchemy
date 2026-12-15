@@ -15,7 +15,9 @@ El llançador activa `ALCHEMY_HOST_PATHS=1`: accés a les carpetes del servidor 
 
 ## Processos simultanis
 
-A Configuració, «Un sol fitxer alhora» conserva el mode seqüencial per defecte. Desmarca'l per triar entre 1 i 16 treballs de vídeo i entre 1 i 16 d’àudio. Els límits se sumen en lots mixtos; les pistes d’un vídeo no són treballs d’àudio separats. Cada plaça abasta importació, processament, verificació i lliurament. No limita els fils interns de FFmpeg. Comença amb un vídeo i dos àudios i vigila CPU, RAM i espai temporal. La substitució experimental continua sent seqüencial. Pausa i aturada afecten el lot sencer.
+Amb temporals, reserva prou espai per a totes les entrades i sortides. Si cau el destí, selecciona només **Enviar** quan torni. Es comproven també els fitxers existents, sense tornar-los a copiar si són idèntics. `ALCHEMY_MOCK=1 ALCHEMY_OUTAGE=1 python3 smoke.py BINARI CLIENT PRESETS` prova pèrdua d’origen i destí, reenviament i categoria amb un proveïdor simulat.
+
+A Configuració, «Una sola conversió alhora» conserva el mode seqüencial per defecte. Desmarca'l per triar entre 1 i 16 treballs de vídeo i entre 1 i 16 d’àudio. Els límits se sumen en lots mixtos; les pistes d’un vídeo no són treballs d’àudio separats. Cada plaça abasta la conversió i verificació; importació i lliurament tenen una plaça cadascun. No limita els fils interns de FFmpeg. Comença amb un vídeo i dos àudios i vigila CPU, RAM i espai temporal. La substitució experimental continua sent seqüencial. Pausa i aturada afecten el lot sencer.
 
 `ALCHEMY_PARALLEL=1 python3 smoke.py BINARI CLIENT PRESETS` comprova els límits amb set fitxers sintètics, pausa i represa. No ho combinis amb altres modes de prova.
 

@@ -174,6 +174,46 @@ esac"""}.items():
             except HTTPError as exc:
                 assert 'torrent_base' in json.load(exc)['detail']
             assert call('/api/config')['paths'] == paths
+            if os.environ.get('ALCHEMY_OUTAGE') == '1':
+                assert server
+                # The destination disappears, while three verified inputs become local.
+                import shutil
+                for name in ('b', 'c'):
+                    (src.parent / name).mkdir()
+                    shutil.copyfile(src, src.parent / name / src.name)
+                failed = d / 'plex_destination'
+                failed.rmdir()
+                selection = {'radarr': dict(importar=True, convertir=True, enviar=True)}
+                def launch_batch():
+                    plan = call('/api/plan', {'pipeline_selection': selection})
+                    call('/api/pipeline/start', {'plan_id': plan['plan_id']})
+                def until(predicate):
+                    for _ in range(1200):
+                        status = call('/api/status')
+                        if predicate(status): return status
+                        time.sleep(.05)
+                    raise AssertionError(status)
+                launch_batch()
+                state = until(lambda s: s['extract_done'] == 3)
+                assert state['transform_done'] < 3 and not state['load_done']
+                offline = d / 'offline'
+                src.parent.rename(offline)
+                done = until(lambda s: s['pipeline'] == 'error')
+                assert done['transform_done'] == 3 and done['results']['fail'] == 3 and 'confirmed' not in events
+                cached = {p: p.stat().st_mtime_ns for p in (d/'tmp_staging/radarr/.processed').rglob('*.mp4')}
+                assert len(cached) == 3
+                offline.rename(src.parent)
+                failed.mkdir()
+                selection['radarr'].update(importar=False, convertir=False)
+                launch_batch()
+                done = until(lambda s: s['pipeline'] == 'completed')
+                assert done['load_done'] == 3 and done['transform_done'] == 0
+                assert all(p.stat().st_mtime_ns == stamp for p, stamp in cached.items())
+                assert events.count('confirmed') == 1, events
+                server.shutdown()
+                server.server_close()
+                print('OK outage: 3 staged ahead, 3 encoded offline, 3 retried, 1 exact torrent confirmed')
+                return
             if os.environ.get('ALCHEMY_PARALLEL') == '1':
                 import shutil
                 for invalid in [0,17,-1,1.5]:
@@ -200,7 +240,7 @@ esac"""}.items():
                 paused=False
                 for _ in range(4000):
                     status=call('/api/status')
-                    active=[f for f in status['files'] if f['status']=='running']
+                    active=[f for f in status['files'] if f['status']=='running' and f.get('phase')=='transform']
                     counts=[sum(f['media_type']==kind for f in active) for kind in ('video','audio')]
                     assert counts[0]<=2 and counts[1]<=3
                     peak=[max(a,b) for a,b in zip(counts,peak)]

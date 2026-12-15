@@ -79,7 +79,7 @@ pub fn checkpoint(q: &Shared) -> Result<()> {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
-// A worker owns one row throughout import, remux, conversion and delivery.
+// Each stage selects its row on the receiving worker before reporting progress.
 thread_local! {static ROW:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}
 pub fn select(index: usize) {
     ROW.set(index);

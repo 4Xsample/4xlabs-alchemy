@@ -78,9 +78,14 @@ fn stream(
     let mut done = 0u64;
     let start = Instant::now();
     let mut last = start;
+    let mut yield_to_import = false;
     loop {
         if let Some(queue) = q {
             crate::queue::checkpoint(queue)?;
+        }
+        // Give the incoming copy a head start without waiting for it to finish.
+        if yield_to_import {
+            std::thread::sleep(std::time::Duration::from_millis(2));
         }
         let n = file.read(&mut buf)?;
         if n == 0 {
@@ -97,6 +102,11 @@ fn stream(
             let eta = (total.saturating_sub(done) as f64 / speed) as u64;
             let mut state = queue.lock().unwrap();
             crate::queue::restore(&mut state);
+            yield_to_import = state.status["phase"] == "load"
+                && state.status["files"].as_array().is_some_and(|rows| {
+                    rows.iter()
+                        .any(|r| r["status"] == "running" && r["phase"] == "extract")
+                });
             state.status["transfer"] =
                 serde_json::json!({"step":step,"bytes":done,"total":total,"speed":speed});
             state.status["current_eta"] =
