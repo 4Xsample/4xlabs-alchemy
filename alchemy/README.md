@@ -3,7 +3,7 @@
 1. En un clon de prova, dins `alchemy/`, executa `cargo test --locked` i `cargo run --locked -- doctor`. Calen Rust, Cargo i FFmpeg/FFprobe del sistema. El diagnòstic ha de retornar `OK` per als codificadors i filtres necessaris.
 2. Si falta una capacitat, revisa el paquet de la distribució. No instal·lis aquest desenvolupament damunt de l’alfa. No és una beta publicada. Usa només fonts descartables i configuració sintètica.
 
-## Alfa supervisada · servei opcional per a una LAN de confiança
+## Pilot supervisat · servei opcional per a una LAN de confiança
 
 `bash alchemy/pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE` des del repositori amb el paquet extret de confiança, el JSON HandBrake, una carpeta nova i l’identificador complet de l’arbre compilat. No reutilitza cap perfil ni modifica el servei anterior. Necessita Python, systemd d’usuari, FFmpeg i libbluray. Instal·la al perfil XDG de l’usuari, sense privilegis. `systemctl --user daemon-reload` i `systemctl --user start 4xlabs-alchemy` inicien la prova manual. L’arrencada automàtica és opcional. A Configuració → Servei, la casella aplica immediatament `systemctl --user enable` o `disable` sobre `4xlabs-alchemy.service`. No reinicia el servei ni la cua. Per arrencar sense sessió cal `loginctl enable-linger` al compte de servei. En arrencar, el pilot espera els muntatges de `fstab` corresponents a les tres rutes desades abans d’obrir el port. Cal `findmnt` d’util-linux. El pilot no munta volums ni reprèn conversions interrompudes. Prova aïllada amb `ALCHEMY_BOOT_TEST=1 ALCHEMY_CLICKS=1 python3 alchemy/smoke.py BINARI CLIENT PRESETS` des de l’arrel del repositori.
 

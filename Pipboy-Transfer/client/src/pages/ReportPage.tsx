@@ -175,11 +175,11 @@ export default function ReportPage() {
                     <div key={`${action.media_name}-${index}`} className="border-t border-primary/10 pt-2 text-xs">
                       <div className="flex items-center justify-between gap-3">
                         <div className="truncate">{action.media_name}</div>
-                        <div className={action.success ? "text-primary" : "text-red-400"}>{action.success ? "OK" : action.error?.startsWith("Lot pendent:") ? "PENDENT" : "ERR"}</div>
+                        <div className={action.success ? "text-primary" : action.error?.startsWith("Lot pendent:") ? "review-hint" : "review-action"}>{action.success ? "OK" : action.error?.startsWith("Lot pendent:") ? "PENDENT" : "ERR"}</div>
                       </div>
                       <div className="text-primary/60">{action.source_category} → {action.target_category}</div>
                       {action.torrent_name && <div className="text-primary/50 truncate">{action.torrent_name}</div>}
-                      {!action.success && <div className="text-red-400">{action.error || "ERROR"}</div>}
+                      {!action.success && <div className={action.error?.startsWith("Lot pendent:") ? "review-hint" : "review-action"}>{action.error || "ERROR"}</div>}
                     </div>
                   ))}
                 </div>
@@ -192,7 +192,7 @@ export default function ReportPage() {
                     <div key={`${item.name}-${index}`} className="grid grid-cols-[2.3fr_1fr_0.8fr_1fr_1fr_auto] gap-3 border-b border-primary/10 pb-2">
                       <div className="truncate">{item.name}</div>
                       <div>{formatBackendCategory(item.category)}</div>
-                      <div>{item.success ? "OK" : "ERROR"}</div>
+                      <div className={item.success ? "" : "review-action"}>{item.success ? "OK" : "ERROR"}</div>
                       <div>{formatDuration(item.duration_seconds || 0)}</div>
                       <div className={item.success && item.original_size && (item.output_size ?? 0)>item.original_size ? "text-amber-400" : ""}>{item.success ? <>{item.original_size != null && `${formatBytes(item.original_size)} → `}{formatBytes(item.output_size || 0)}{item.original_size && (item.output_size ?? 0)>item.original_size ? ` (+${(((item.output_size ?? 0)/item.original_size-1)*100).toFixed(2)}%)` : ""}</> : (item.error || "—")}</div>
                       {item.output_path ? <FolderPicker kind="report" value={item.output_path} /> : <span/>}

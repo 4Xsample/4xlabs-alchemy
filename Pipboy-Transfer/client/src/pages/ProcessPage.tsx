@@ -264,6 +264,7 @@ export default function ProcessPage() {
                   void handleDrop(file.id);
                 }}
                 onDragEnd={() => setDraggedId(null)}
+                data-review={file.status === "error" ? "error" : file.status === "waiting" && file.phase === "load" ? "pending" : undefined}
                 className={`grid grid-cols-[auto_2fr_1fr_2fr] gap-4 p-3 items-center border border-primary/10 transition-colors relative z-10 ${(file.status === 'active' || file.status === 'running') ? 'bg-primary/5 border-primary/30 shadow-[inset_0_0_20px_rgba(16,255,16,0.05)]' : ''} ${draggedId === file.id ? 'opacity-40' : ''} ${draggable ? 'cursor-grab' : ''}`}
               >
                 <div className="flex justify-center text-primary/35">
@@ -286,6 +287,7 @@ export default function ProcessPage() {
                 <div className="text-right truncate">
                    <FileProgressText text={file.name} progress={file.progress} isSource={false} />
                 </div>
+                {file.status === "error" && <div className="col-span-full text-xs review-action">Error de processament</div>}
                 {file.status === "waiting" && <div className="col-span-full text-xs">{file.phase === "load" ? "Verificat · pendent de lliurament" : "Disponible · pendent de conversió"}</div>}
                 {file.status === "running" && <div className="col-span-full text-xs font-mono break-words">
                   {file.phase === "extract" ? "Importació" : file.phase === "load" ? "Enviament" : "Conversió"} · {file.progress.toFixed(1)}%
@@ -304,7 +306,7 @@ export default function ProcessPage() {
             <Progress value={globalProgress} className="h-4 bg-black border border-primary rounded-none [&>div]:bg-primary" />
             <div className="mt-3 flex justify-between text-xs uppercase tracking-widest text-primary/60">
               <span>{isFinished ? "PIPELINE COMPLETED" : (active.length > 1 ? `${active.length} FITXERS EN CURS` : active[0]?.name || "NO ACTIVE FILE")}</span>
-              <span>{footerText}</span>
+              <span className={status?.last_error ? "review-action" : ""}>{footerText}</span>
             </div>
             {canReorder && (
               <div className="mt-2 text-[10px] uppercase tracking-[0.2em] text-primary/45">

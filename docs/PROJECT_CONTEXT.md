@@ -4,7 +4,7 @@
 
 ## Per reprendre la feina
 
-**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D024](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Preparació de la beta tancada, encara no distribuïda.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` després de la integració de `feature/alchemy-rust`. `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D026](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
 
@@ -18,9 +18,9 @@
 
 ## Següent increment i criteri de sortida
 
-1. L’operador prova el pilot durant uns dies. Recollir incidències reproduïbles i comprovar l’arrencada real sense sessió amb els volums disponibles, també si la xarxa arriba tard. No reiniciar un equip ni interrompre un lot per obtenir aquesta evidència sense permís.
+1. L’operador dona per assolida la suficiència funcional per entrar en beta. Congelar funcionalitats i verificar el paquet en un entorn net. Recollir incidències reproduïbles i comprovar l’arrencada real sense sessió amb els volums disponibles, també si la xarxa arriba tard. No reiniciar un equip ni interrompre un lot per obtenir aquesta evidència sense permís.
 2. Si hi ha incidències, reproduir amb una mostra descartable, corregir i afegir una regressió. Acceptació: el cas passa, l’original no canvia, no hi ha duplicats i l’informe correspon al lot. Revisar especialment color, sincronització, mescles multicanal, disc, cues mixtes i lliurament a xarxa.
-3. Si l’operador aprova la prova, preparar **paquets de beta tancada**, amb instal·lació neta, actualització, reversió, guia i proves de dependències. No confondre preparació amb publicació. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
+3. Preparar **paquets de beta tancada**, amb instal·lació neta, actualització, reversió, guia i proves de dependències. No confondre preparació amb publicació. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
 
 Fora de l’alfa, fer commit i push de cada increment i verificar el SHA remot. No modificar l’alfa, migrar dades, substituir originals reals, publicar ni canviar el desplegament sense autorització. D016 continua restringida al laboratori.
 

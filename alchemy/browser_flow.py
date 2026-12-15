@@ -71,11 +71,29 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             def saved():
                 return js("""Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('tm:plan:'))
                     .map(k=>[k.split('/').pop(),JSON.parse(localStorage[k]).tracks]))""")
+            def colour(selector):
+                return js(f'getComputedStyle(document.querySelector({json.dumps(selector)})).color')
+            amber, red, green = 'rgb(255, 191, 54)', 'rgb(255, 98, 98)', 'rgb(0, 255, 0)'
+            assert colour(first) == amber and colour(first+'button[title]') == amber
+            assert colour(first+'.review-action') == red
+            click('Revisar', first+'button')
+            assert colour(first) == amber
+            click('Mantenir la selecció actual',first+'button')
+            wait('document.querySelectorAll("[data-review=pending]").length===7')
+            assert colour(first)==green
+            wd('/refresh',{})
+            wait('document.querySelectorAll("[data-episode]").length===8')
+            assert colour(first)==green
+            click(selector='[data-testid=review-filter]')
+            wait('document.querySelectorAll("[data-episode]").length===7')
+            click(selector='[data-testid=review-filter]')
+            print('OK Chromium: amber row and controls, red decision, acknowledgement, persistence and filter')
             for r in (omitted, second, first):
                 click(selector=r+'button[title^="Veure i editar"]')
             click('Ometre', omitted+'button')
             click(selector=second+'[aria-label="Afegir pista 3"]')
             click(selector=first+'[aria-label="Afegir pista 2"]')
+            assert colour(first)==amber
             click('Afegir pista 2 · 2',first+'button')
             wait('document.body.innerText.toLowerCase().includes("per revisar: 2")')
             expected={'Prova.S01E01.mkv':[1,2], 'Prova.S01E02.mkv':[1,3,2],

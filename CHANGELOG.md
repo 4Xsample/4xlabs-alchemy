@@ -6,7 +6,9 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
-### Alchemy · alfa avançada en validació operativa
+### Alchemy · transició a beta tancada
+
+- Llenguatge visual del pla: ambre per a revisió, vermell per a decisions i errors. Filtre de pendents i confirmació local sense bloquejar la cua. La preparació no és una publicació.
 
 - Sèries: afegir o treure una pista en bloc, replicar la selecció ordenada, revisar excepcions i desfer l’última aplicació.
 

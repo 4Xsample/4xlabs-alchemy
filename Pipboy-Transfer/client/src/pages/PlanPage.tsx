@@ -29,6 +29,9 @@ export default function PlanPage() {
   const [editions, setEditions] = useState<Record<string,string>>({});
   const [openDiscs, setOpenDiscs] = useState<Record<string,boolean>>({});
   const [showShort, setShowShort] = useState<Record<string,boolean>>({});
+  const [onlyReview, setOnlyReview] = useState(false); // Només filtra la vista; no modifica la cua.
+  type Decision = { fingerprint: string; accepted?: string; mismatch?: string; omitDisc?: boolean };
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [storageError, setStorageError] = useState(false);
   const [, setLocation] = useLocation();
   const [plan, setPlan] = useState<ExecutionPlan | null>(null);
@@ -48,7 +51,7 @@ export default function PlanPage() {
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
   const [last, setLast] = useState<{id: string; change: Change} | null>(null);
-  const [batch, setBatch] = useState<({id: string} & ReturnType<typeof preview>) | null>(null);
+  const [batch, setBatch] = useState<({id: string; prior: typeof decisions} & ReturnType<typeof preview>) | null>(null);
   const resetBatch = () => { setLast(null); setBatch(null); };
   const [overwrite, setOverwrite] = useState(false);
   useEffect(() => { setOverwrite(false); }, [excludedIds, selectedMap]);
@@ -60,6 +63,7 @@ export default function PlanPage() {
     try {
       const data = await fetchExecutionPlan();
       setPlan(data);
+      const restored: typeof decisions = {};
       const names: typeof audioLabels = {};
       const initialSelected: Record<string, number[]> = {};
       const skipped: Record<string,boolean> = {}, labels: Record<string,string> = {};
@@ -67,6 +71,8 @@ export default function PlanPage() {
         initialSelected[item.id] = [...item.selected_tracks];
         skipped[item.id] = !!item.disc;
         try {
+          const decision = JSON.parse(localStorage.getItem('alchemy:review:' + item.id) || 'null');
+          if (decision && decision.fingerprint === item.fingerprint) restored[item.id] = decision;
           const saved = JSON.parse(localStorage.getItem('tm:plan:' + item.id) || 'null');
           if (saved && saved.fingerprint === item.fingerprint && Array.isArray(saved.tracks) &&
               saved.tracks.every((n:number) => item.tracks.some(t=>t.hb_index === n)) &&
@@ -82,6 +88,8 @@ export default function PlanPage() {
           }
         } catch { setStorageError(true); }
       }
+      setDecisions(restored);
+      setOnlyReview(false);
       setAudioLabels(names);
       setEditions(labels);
       setSelectedMap(initialSelected);
@@ -111,6 +119,17 @@ export default function PlanPage() {
       }
     } catch { setStorageError(true); }
   }, [plan, loading, selectedMap, excludedIds, editions, audioLabels]);
+
+  useEffect(() => {
+    if (!plan || loading) return;
+    try {
+      for (const {id} of plan.video_items) {
+        const key = 'alchemy:review:' + id;
+        if (decisions[id]) localStorage.setItem(key, JSON.stringify(decisions[id]));
+        else localStorage.removeItem(key);
+      }
+    } catch { setStorageError(true); }
+  }, [plan, loading, decisions]);
 
   const discs = useMemo(() => {
     const groups = new Map<string, PlanVideoItem[]>();
@@ -175,16 +194,34 @@ export default function PlanPage() {
 
   const applyBatch = (id: string, result: ReturnType<typeof preview>) => {
     setSelectedMap(prev => ({ ...prev, ...result.after }));
-    setBatch({id, ...result});
+    setBatch({id, prior: decisions, ...result});
+    const next = {...decisions};
+    for (const peer of plan?.video_items ?? []) {
+      if (!result.review.includes(peer.id)) continue;
+      next[peer.id] = { fingerprint: peer.fingerprint, mismatch: JSON.stringify([id, result.after, selectedMap[id]]) };
+    }
+    setDecisions(next);
     setLast(null);
   };
 
-  const pendingReview = useMemo(() => {
-    const source = last && plan?.video_items.find(item => item.id === last.id);
-    if (!source || excludedIds[source.id]) return new Set<string>();
-    const peers = seasons.get(seasonKey(source) ?? "")?.filter(item => item.id !== source.id) ?? [];
-    return new Set(preview(source, peers, selectedMap, last.change).review);
-  }, [last, plan, excludedIds, seasons, selectedMap]);
+  // Un avís informatiu del perfil no ha de tenyir tota la biblioteca.
+  const reviews = useMemo(() => {
+    const pending = new Map<string, { reasons: string[]; signature: string }>();
+    for (const item of plan?.video_items ?? []) {
+      if (excludedIds[item.id]) continue;
+      const reasons = item.warnings.filter(w => /^(VO sense confirmar|VO no disponible|Revisa la pista)/.test(w));
+      const decision = decisions[item.id];
+      if (decision?.mismatch) reasons.push("Pistes diferents o última pista disponible");
+      const signature = JSON.stringify([reasons, item.vo_lang, selectedMap[item.id], decision?.mismatch]);
+      if (reasons.length && decision?.accepted !== signature) pending.set(item.id, {reasons, signature});
+    }
+    return pending;
+  }, [plan, excludedIds, selectedMap, decisions]);
+  const pendingDiscs = new Set(discs.filter(([, rows]) => rows.length > 1 &&
+    rows.every(row => excludedIds[row.id]) && !decisions[rows[0].id]?.omitDisc).map(([id]) => id));
+  const reviewCount = reviews.size + pendingDiscs.size;
+  const filtering = onlyReview && reviewCount > 0;
+  useEffect(() => { if (!reviewCount) setOnlyReview(false); }, [reviewCount]);
 
   const activeVideoCount = useMemo(() => {
     if (!plan) return 0;
@@ -250,7 +287,7 @@ export default function PlanPage() {
         <div className="w-full max-w-4xl mx-auto flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-2 pb-6">
           <div className="bg-[#142414] text-primary px-6 py-7 md:px-8 border-2 border-primary/45 shadow-[0_0_30px_rgba(16,255,16,0.12)] w-full font-mono relative">
             {plan?.plan_id && <div role="status" className="mb-4 border border-primary/40 p-3 text-sm">
-              4Xlabs Alchemy · Alfa supervisada. Revisa les pistes i les edicions abans d’iniciar el lot.
+              4Xlabs Alchemy · Preparació de la beta tancada. Revisa les pistes i les edicions abans d’iniciar el lot.
               {plan.video_items.some(i => i.replacement_target && !excludedIds[i.id]) && <div className="my-2 border p-2">
                 <label><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} /> Sobreescriu l’original</label>
                 {plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => <div className="break-all" key={i.id}>{i.path} → {i.replacement_target}</div>)}
@@ -269,7 +306,7 @@ export default function PlanPage() {
                 ============================================
               </div>
               <div className="text-[11px] text-primary/70 tracking-wider mt-2 uppercase">
-                {voLookupStatus} · PRIORITAT: {priorityBanner}
+                <span className={voLookupStatus.includes("OFFLINE") ? "review-action" : ""}>{voLookupStatus}</span> · PRIORITAT: {priorityBanner}
               </div>
             </div>
 
@@ -287,6 +324,14 @@ export default function PlanPage() {
 
             {!loading && plan && (
               <div className="space-y-2">
+                {plan.video_items.length > 0 && <div className="flex flex-wrap gap-3 items-center mb-3 text-xs uppercase tracking-wider">
+                  <span>{activeVideoCount - reviews.size} preparats</span>
+                  <button type="button" className={`border px-2 py-1 ${reviewCount ? "review-hint cursor-pointer" : "opacity-60"}`}
+                    aria-pressed={filtering} disabled={!reviewCount} data-testid="review-filter" onClick={() => setOnlyReview(!filtering)}>
+                    {filtering ? "Mostra tots" : "Per revisar"} · {reviewCount}
+                  </button>
+                  <span className={plan.disc_errors?.length ? "review-action" : ""}>{plan.disc_errors?.length ?? 0} errors de disc</span>
+                </div>}
                 {/* Column Legend */}
                 {plan.video_items.length > 0 && (
                   <div className="flex justify-between text-[11px] uppercase tracking-[0.16em] text-primary/55 pb-2 border-b border-primary/25">
@@ -295,9 +340,11 @@ export default function PlanPage() {
                   </div>
                 )}
 
-                {storageError && <p role="alert">No es pot desar la selecció en aquest navegador.</p>}
-                {plan.disc_errors?.map(msg => <p className="text-amber-400" key={msg}>{msg}</p>)}
+                {storageError && <p role="alert" className="review-action">No es pot desar la selecció en aquest navegador.</p>}
+                {plan.disc_errors?.map(msg => <p role="alert" className="review-action" key={msg}>{msg}</p>)}
                 {discs.map(([id, rows]) => {
+                  const pending = pendingDiscs.has(id);
+                  if (filtering && !pending && !rows.some(row => reviews.has(row.id))) return null;
                   const selected = rows.filter(row => !excludedIds[row.id]);
                   const groups = new Map<string, PlanVideoItem[]>();
                   for (const row of rows) {
@@ -305,14 +352,18 @@ export default function PlanPage() {
                     if (d.duration < 600 && excludedIds[row.id] && !showShort[id]) continue;
                     groups.set(d.group, [...(groups.get(d.group) || []), row]);
                   }
-                  return <section key={id} className="border-b border-dashed border-primary/30 py-2 text-sm">
+                  return <section key={id} data-review={pending ? "pending" : undefined} className="border-b border-dashed border-primary/30 py-2 text-sm">
                     <button className="w-full text-left cursor-pointer hover:bg-primary/10 py-2" aria-expanded={!!openDiscs[id]} onClick={()=>setOpenDiscs({...openDiscs,[id]:!openDiscs[id]})}>
-                      [{openDiscs[id]?'−':'+'}] <b>{rows[0].display_title}</b> · BLU-RAY · {selected.length ? `${selected.length} en cua` : 'Sense selecció'}
+                      [{openDiscs[id]?'−':'+'}] <b>{rows[0].display_title}</b> · BLU-RAY · {selected.length ? `${selected.length} en cua` : pending ? <span className="review-action">Tria edicions o omet el disc</span> : 'Sense selecció'}
                     </button>
                     {openDiscs[id] && <div className="space-y-2 pl-4">
                       <div className="text-xs opacity-70 break-all">{rows[0].name} · {rows.length} títols</div>
                       <button className="border px-2 text-xs" onClick={()=>setShowShort({...showShort,[id]:!showShort[id]})}>{showShort[id]?'Amaga':'Mostra'} títols de menys de 10 min</button>
-                      <button className="ml-2 border px-2 text-xs" onClick={()=>setExcludedIds({...excludedIds,...Object.fromEntries(rows.map(r=>[r.id,true]))})}>Omet disc</button>
+                      <button className="ml-2 border px-2 text-xs" onClick={()=>{
+                        setExcludedIds({...excludedIds,...Object.fromEntries(rows.map(r=>[r.id,true]))});
+                        const first = rows[0];
+                        setDecisions({...decisions, [first.id]: {...decisions[first.id], fingerprint:first.fingerprint, omitDisc:true}});
+                      }}>Omet disc</button>
                       {Array.from(groups.entries()).map(([group, variants])=>{
                         const d = variants[0].disc!;
                         return <div key={group} className="border-l border-primary/40 pl-3 space-y-1">
@@ -340,17 +391,22 @@ export default function PlanPage() {
                   const replica = peers?.length ? preview(item, peers, selectedMap) : null;
                   const change = last?.id === item.id ? last.change : null;
                   const delta = change && peers?.length ? preview(item, peers, selectedMap, change) : null;
-                  const review = !isSkipped && (batch?.review.includes(item.id) || pendingReview.has(item.id));
+                  const review = reviews.get(item.id);
+                  if (filtering && !review) return null;
 
                   return (
                     <div
                       key={item.id}
                       data-episode={item.name}
+                      data-review={review ? "pending" : undefined}
                       className={`py-2.5 border-b border-dashed border-primary/20 transition-opacity ${
                         isSkipped ? "opacity-45" : ""
                       }`}
                     >
-                      {review && <div className="text-xs text-amber-400">Revisar · pistes diferents o última pista disponible</div>}
+                      {review && <button type="button" className="review-action text-left text-xs cursor-pointer underline underline-offset-2" aria-expanded={isOpen}
+                        onClick={() => setExpandedIds(prev => ({...prev, [item.id]:true}))}>
+                        Revisar · {review.reasons.join(" · ")}
+                      </button>}
                       {/* Summary Row */}
                       <div className="flex items-start gap-2.5 text-sm leading-relaxed">
                         <button
@@ -419,9 +475,9 @@ export default function PlanPage() {
 
                       {/* Warnings */}
                       {!isSkipped &&
-                        item.warnings.map((warn, wIdx) => (
-                          <div key={wIdx} className="ml-8 mt-1 text-[11px] text-amber-400">
-                            ⚠ {warn}
+                        item.warnings.filter(w => !review?.reasons.includes(w)).map((warn, wIdx) => (
+                          <div key={wIdx} className="ml-8 mt-1 text-[11px] text-primary/70">
+                            ℹ {warn}
                           </div>
                         ))}
 
@@ -443,12 +499,15 @@ export default function PlanPage() {
                             </div>
                           </div>
 
+                          {review && <button type="button" className="review-action border border-current px-2 py-1 text-xs cursor-pointer" onClick={() => {
+                            setDecisions(prev => ({...prev, [item.id]: {...prev[item.id], fingerprint:item.fingerprint, accepted:review.signature}}));
+                          }}>{chosenIndices.join() === item.selected_tracks.join() ? "Mantenir la selecció actual" : "Confirmar les pistes triades"}</button>}
                           {replica && <div className="flex flex-wrap items-center gap-2 text-xs">
-                            {delta && change && delta.count > 0 && <button type="button" className="bg-primary text-black px-2 py-1 font-bold cursor-pointer"
+                            {delta && change && delta.count > 0 && <button type="button" className="bg-[var(--attention)] text-black px-2 py-1 font-bold cursor-pointer"
                               onClick={() => applyBatch(item.id, delta)}>
                               {change.kind === "add" ? "Afegir" : "Treure"} pista {change.track} · {delta.count} {delta.count === 1 ? "altre episodi" : "altres episodis"}
                             </button>}
-                            {replica.count > 0 && <button type="button" className="flex items-center gap-1 border border-primary/60 px-2 py-1 hover:bg-primary hover:text-black cursor-pointer"
+                            {replica.count > 0 && <button type="button" className="review-hint flex items-center gap-1 border border-current px-2 py-1 hover:underline cursor-pointer"
                               title="Substitueix les pistes i l’ordre. Conserva els noms de cada episodi."
                               onClick={() => applyBatch(item.id, replica)}>
                               <CopyCheck className="w-3 h-3" /> Replicar selecció i ordre · {replica.count}
@@ -457,6 +516,7 @@ export default function PlanPage() {
                               Aplicat: {batch.count} · Per revisar: {batch.review.length}
                               <button type="button" className="underline cursor-pointer" onClick={() => {
                                 setSelectedMap(prev => ({...prev, ...batch.before}));
+                                setDecisions(batch.prior);
                                 resetBatch();
                               }}>Desfer</button>
                             </div> : <>

@@ -8,7 +8,7 @@
   --color-card-foreground: hsl(120 100% 50%);
   --color-popover: hsl(120 20% 10%);
   --color-popover-foreground: hsl(120 100% 50%);
-  --color-primary: hsl(120 100% 50%);
+  --color-primary: var(--phosphor);
   --color-primary-foreground: hsl(120 10% 5%);
   --color-secondary: hsl(120 30% 20%);
   --color-secondary-foreground: hsl(120 100% 50%);
@@ -27,6 +27,23 @@
   
   --radius: 0px;
 }
+
+/* El color de fila es propaga als controls i a les variants amb opacitat. */
+:root {
+  --phosphor: #00ff00;
+  --attention: #ffbf36;
+  --intervention: #ff6262;
+}
+[data-review="pending"] {
+  --phosphor: var(--attention);
+  --color-primary: var(--attention);
+  color: var(--attention);
+  accent-color: var(--attention);
+}
+[data-review="pending"] [class*="shadow-"] { box-shadow: 0 0 8px #ffbf3655; }
+[data-review="error"] { --phosphor: var(--intervention); --color-primary: var(--intervention); color: var(--intervention); }
+.review-action { color: var(--intervention); }
+.review-hint { color: var(--attention); }
 
 @layer base {
   html, body, #root {

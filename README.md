@@ -8,10 +8,10 @@ Per preparar pel·lícules, sèries i música per a la biblioteca sense alterar 
 
 ## Estat del projecte
 
-- **Alfa avançada en validació operativa**, branca `feature/alchemy-rust`. Paquet intern Arch `0.1.0.alpha-3`. No és una beta publicada. La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
+- **Preparació de la beta tancada**, integració a `develop/alchemy`. Paquet intern Arch `0.1.0.alpha-3`. No és una beta publicada. La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
 - **Pilot:** Rust, web React, FFmpeg i FFprobe del sistema, perfils JSON HandBrake. Integracions opcionals amb Radarr, Sonarr i qBittorrent. La LAN del pilot ha de ser de confiança: HTTP sense autenticació. No publicar a internet.
-- **Referència:** Transmutator `0.9.2` en Python a `main`, amb TUI pròpia. No substituït. Les guies originals de Python no instal·len el pilot.
-- **Pas següent:** corregir incidències reproduïbles o, amb aprovació de l’operador, preparar la beta tancada. Vegeu [estat i criteris](docs/PROJECT_CONTEXT.md).
+- **Referència:** Transmutator `0.9.2` en Python a `main`, amb TUI pròpia. Punt històric `transmutator-final-alpha`. Les guies originals de Python no instal·len el pilot.
+- **Pas següent:** validar instal·lació neta, actualització i reversió abans de distribuir el primer paquet de proves. Vegeu [estat i criteris](docs/PROJECT_CONTEXT.md).
 
 ## Instal·lació i execució ràpida
 

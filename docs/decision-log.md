@@ -198,3 +198,11 @@
 - **Context:** el client i el NAS poden veure arrels diferents. Una carpeta pot contenir més d’un vídeo i una conversió antiga pot no tenir comprovant.
 - **Decisió:** seleccionar les categories de l’API sense normalitzar majúscules. Identificar un únic torrent complet per categoria, ruta relativa i bytes originals. Sense comprovant cal correspondència única i còpia local de la mateixa mida. No fer servir la mida recodificada.
 - **Conseqüències:** `verified-members` a l’estat XDG conserva empremtes de font i destí per hash de torrent. S’exclouen imatges i auxiliars coneguts; un membre desconegut bloqueja el canvi. Només amb totes les sortides verificades es demana el canvi i es rellegeix el hash. L’informe separa lliurament, espera i error. No s’esborren torrents.
+
+## D026 — Tancament funcional de l’alfa i preparació de la beta tancada
+
+- **Data:** 2026-12-15. **Estat:** adoptada. Complementa D012 i D015.
+- **Context:** l’operador ja resol el flux habitual amb Alchemy i no necessita tornar a l’aplicació Python. Aquesta acceptació funcional no acredita paritat audiovisual universal.
+- **Decisió:** preservar l’alfa Python amb l’etiqueta anotada `transmutator-final-alpha`, integrar la branca Rust a `develop/alchemy` sense squash i preparar la beta en el mateix projecte. No crear un repositori desconnectat dels [orígens](history/origins.md). Alchemy identifica l’aplicació i Transmutator el motor. Ajornar el canvi de ruta de GitLab fins a verificar redireccions, remots i dependències.
+- **Darrer canvi funcional:** verd normal, ambre per a atenció i vermell per a la decisió concreta o un error. No fer que tots els avisos informatius siguin alarmes. Mantenir indicacions textuals i permetre confirmar sense canviar pistes.
+- **Conseqüències:** congelació funcional, excepte correccions i estabilització. Validar l’empaquetament, la migració, el retorn i els casos oberts de D i E abans de promoure a `main`. No modificar el servei de l’operador ni distribuir paquets com a part de la integració.
