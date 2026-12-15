@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- Progrés del lot: fases en vertical amb comptadors i barres del mateix tema que el progrés global.
+
 - qBittorrent: selecció de categories del client, avisos al resum i canvi verificat també en reenviar conversions antigues i completar torrents de carpeta.
 
 - Flux directe per a noves instal·lacions i còpies locals opcionals per a NAS. Importació anticipada, conversió i lliurament independents amb comptadors i reenviament sense recodificar. Les configuracions amb temporals conserven el flux per lots.

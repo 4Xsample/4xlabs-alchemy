@@ -195,7 +195,15 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         assert call('/api/status')['pipeline']=='paused'
         click('Resume')
         wait('document.body.innerText.toLowerCase().includes("pipeline completed")',240 if disc else 60)
-        wait('document.querySelectorAll("[data-testid=phase-counts] progress").length===' + ('1' if direct else '3'))
+        bars = 'document.querySelectorAll("[data-testid=phase-counts] [role=progressbar]")'
+        wait(f'{bars}.length===' + ('1' if direct else '3'))
+        rows = js(f"""Array.from({bars}, bar => [bar.ariaLabel, bar.ariaValueNow,
+            bar.getBoundingClientRect().top, getComputedStyle(bar).backgroundColor,
+            getComputedStyle(bar.firstElementChild).backgroundColor === getComputedStyle(bar).borderTopColor])""")
+        assert [r[0] for r in rows] == (['Convertir'] if direct else ['Importar','Convertir','Enviar']), rows
+        assert all(r[1]=='100' and r[3]=='rgb(0, 0, 0)' and r[4] for r in rows), rows
+        assert all(a[2]<b[2] for a,b in zip(rows,rows[1:])), rows
+        print('OK Chromium: vertical phase bars, theme colours, counters', rows)
         if direct:
             status=call('/api/status')
             assert status['extract_total']==status['load_total']==0

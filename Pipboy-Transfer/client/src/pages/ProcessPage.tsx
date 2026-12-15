@@ -220,11 +220,18 @@ export default function ProcessPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-4">
-          {status?.transform_total !== undefined && <div className="flex flex-wrap gap-3 mb-2 text-xs font-mono" data-testid="phase-counts">
+          {status?.transform_total !== undefined && <div className="flex flex-col gap-2 shrink-0 text-xs font-mono text-primary" data-testid="phase-counts">
             {([['Importar', status.extract_done, status.extract_total], ['Convertir', status.transform_done, status.transform_total], ['Enviar', status.load_done, status.load_total]] as const).map(([label, done, total]) => total ? (
-              <div key={label} className="flex-1 min-w-32">
-                <div className="flex justify-between"><span>{label}</span><span>{done ?? 0}/{total}</span></div>
-                <progress aria-label={label} className="w-full h-2 accent-primary" value={done ?? 0} max={total} />
+              <div key={label} className="grid gap-1">
+                <div className="flex items-baseline gap-2">
+                  <span>{label}</span><span className="tabular-nums">{done ?? 0}/{total}</span>
+                </div>
+                <Progress
+                  aria-label={label}
+                  aria-valuetext={`${done ?? 0} de ${total}`}
+                  value={Math.min(100, 100 * (done ?? 0) / total)}
+                  className="h-2 bg-black border border-primary rounded-none [&>div]:bg-primary"
+                />
               </div>
             ) : null)}
           </div>}
