@@ -6,6 +6,29 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+### Alchemy · transició a beta tancada
+
+- Llenguatge visual del pla: ambre per a revisió, vermell per a decisions i errors. Filtre de pendents i confirmació local sense bloquejar la cua. La preparació no és una publicació.
+
+- Sèries: afegir o treure una pista en bloc, replicar la selecció ordenada, revisar excepcions i desfer l’última aplicació.
+
+- Progrés del lot: fases en vertical amb comptadors i barres del mateix tema que el progrés global.
+
+- qBittorrent: selecció de categories del client, avisos al resum i canvi verificat també en reenviar conversions antigues i completar torrents de carpeta.
+
+- Flux directe per a noves instal·lacions i còpies locals opcionals per a NAS. Importació anticipada, conversió i lliurament independents amb comptadors i reenviament sense recodificar. Les configuracions amb temporals conserven el flux per lots.
+
+- El pilot admet carpetes locals i muntades sense llistes prèvies ni reinici per afegir un destí.
+
+- Nom MP4 editable per pista d’àudio seleccionada al pla. Es manté en reordenar les pistes.
+
+- Diagnòstic JSONL descarregable per lot, amb detall per fitxer, nivell i retenció configurables. El resum distingeix creixement i estalvi sense comptar errors com a espai recuperat.
+
+- Pilot Rust amb FFmpeg extern, perfils JSON HandBrake i revisió web d’àudios i edicions. Color HDR i VO mono segons D017.
+- Tres rutes, selector del servidor i accés al resultat des de l’informe. Transferències verificades amb progrés, pausa i aturada. Límits de vídeo i música independents, canvi de color ajustat al nom visible i identificació de la suite i el motor.
+- Prova i persistència de credencials per URL. Arrencada opcional des de Configuració, servei d’usuari i espera de volums. [Guia del pilot](docs/guides/alchemy-pilot.md).
+- Sense substitució de l’alfa ni publicació de paquets de beta.
+
 ### Afegit
 
 - **Tone mapping HDR→SDR** per a fonts HDR10/HLG: un sol ffmpeg (retall automàtic, escalat en llum lineal, tone mapping, BT.709, libx264 per CPU) amb els paràmetres del preset de HandBrake i un limitador d’àudio després del guany. Opcions `video.hdr_mode` i `video.hdr_tonemap`. Vegeu D005.

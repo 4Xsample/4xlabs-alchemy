@@ -1,6 +1,6 @@
 # Instal·lar i obrir Transmutator en local
 
-Aquesta guia és per a Linux i no necessita cap servei extern de mèdia per comprovar l’arrencada.
+Per a la branca Rust, consulta la [guia d’Alchemy](alchemy-pilot.md). Aquesta guia de Transmutator és per a Linux i no necessita cap servei extern de mèdia per comprovar l’arrencada.
 
 ![Pantalla inicial de la web després d’arrencar en local, amb el pipeline en repòs](../screenshots/01-web-home.png)
 
@@ -16,6 +16,12 @@ Per a ISO i carpetes amb `BDMV/` cal una font Blu-ray/UHD sense xifratge, `libbl
 
 No s’admeten DVD ni canvis de distribució de PID entre clips. Si el lector no pot validar la playlist, omet el disc i continua amb la resta del lot.
 
+## Paquet amb el client compilat
+
+1. Per construir-lo des d’un clon net amb Node.js i npm, executa `./tools/build-web.sh`. Empra l’arbre de `HEAD`, no els canvis locals. Genera un arxiu i una suma SHA-256 a `dist/`. No és una publicació ni una signatura.
+2. En un directori buit, copia-hi la parella d’arxius de confiança. Executa `sha256sum -c transmutator-web-*.tar.gz.sha256` i, si passa, `tar -xzf transmutator-web-*.tar.gz`.
+3. Entra a `transmutator/`, executa `./setup_venv.sh --web` amb Python 3.14 i comprova `./venv/bin/python -m src.main doctor`. El client ha de constar com a construït. No cal Node.js ni npm. Continua al pas 2 de preparació; les eines de mèdia continuen sent externes.
+
 ## Preparació i arrencada
 
 1. Instal·la Python **3.14** amb `venv`, Node.js compatible amb Vite 7 (20.19+ o 22.12+ en les seves branques), npm i les eines de mèdia (`HandBrakeCLI`, `ffmpeg`, `ffprobe`; `rsync` recomanat). Des de l’arrel del repositori:
@@ -26,7 +32,7 @@ No s’admeten DVD ni canvis de distribució de PID entre clips. Si el lector no
    test -s Pipboy-Transfer/dist/public/index.html
    ```
 
-   `setup_venv.sh` instal·la les dependències Python d’execució des de `requirements.lock.txt`, amb verificació de hashes. Per instal·lar també les dependències de prova de `requirements-dev.lock.txt`, executa `./setup_venv.sh --dev`.
+   `setup_venv.sh` instal·la les dependències Python d’execució des de `requirements.lock.txt`, amb verificació de hashes. Per instal·lar només la web, substitueix l’ordre d’instal·lació per `./setup_venv.sh --web` en una còpia sense `venv`. Utilitza `requirements-web.lock.txt` i no necessita Textual ni Rich. `doctor` els indica com a opcionals. Aquesta opció no elimina paquets ja instal·lats ni compila el client. Per afegir la TUI després, executa `./setup_venv.sh` sense opcions. Per instal·lar també les dependències de prova de `requirements-dev.lock.txt`, executa `./setup_venv.sh --dev`.
 
 2. Crea la configuració local sense sobreescriure'n cap d’existent:
 

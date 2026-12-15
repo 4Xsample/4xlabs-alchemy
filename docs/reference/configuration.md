@@ -1,5 +1,23 @@
 # Referència de configuració
 
+## Alchemy · pilot Rust
+
+Directori `4xlabs-alchemy` sota cada base XDG absoluta; alternatives `~/.config`, `~/.local/share`, `~/.local/state` i `~/.cache`. Consulta `4xlabs-alchemy paths` i la [guia del pilot](../guides/alchemy-pilot.md).
+
+| Clau o fitxer | Comportament |
+|---|---|
+| `config.json` → `paths` | `torrent_base`: arrel de categories; `tmp_staging`: treball i `.processed` per categoria; `plex_destination`: destí local o muntat. No cal `output_base`. |
+| `diagnostics.level` | `ERROR`, `WARN`, `INFO`, `DEBUG` (per defecte) o `TRACE`. Cada nivell inclou els anteriors. |
+| `diagnostics.days` | Enter d’1 a 90; 14 per defecte. Caducitat per última escriptura sota `$XDG_STATE_HOME/4xlabs-alchemy/diagnostics`. Rotació de quatre segments de 4 MiB per pla, no un límit global. |
+| `local_staging` | Booleà. `false` per defecte (directe); sense clau i amb `paths.tmp_staging` preexistent no buit, `true` per compatibilitat. Desactivar no esborra els temporals. |
+| `concurrency.serial` | `true` per defecte: una conversió alhora. Les transferències tenen places independents. |
+| `concurrency.video`, `concurrency.audio` | En paral·lel, enters d’1 a 16 per tipus. No són fils del còdec. |
+| `ALCHEMY_HOST_PATHS=1` | Activat per `pilot.sh run`, independent de l’escolta LAN. Origen, temporals i destí admeten carpetes accessibles al compte del servei, locals o muntades. `sources` i `targets` ja no són necessaris. Les proves aïllades no activen aquest mode per defecte. |
+| `web-credentials/` | Credencials privades per servei i URL, fora del JSON general. Les credencials gestionades per systemd tenen preferència. |
+| Arrencada | Estat de `4xlabs-alchemy.service` a systemd d’usuari, no una clau de `config.json`. |
+
+## Transmutator · alfa Python
+
 El punt de partida és [`config.example.yaml`](../../config.example.yaml). La configuració de la instal·lació és `$XDG_CONFIG_HOME/transmutator/config.yaml` o `~/.config/transmutator/config.yaml` si la variable no conté una ruta absoluta. `TRANSMUTATOR_CONFIG` permet indicar un fitxer absolut alternatiu i té prioritat. L’aplicació no llegeix el `config.yaml` de l’arrel del repo; consulta la [guia de migració](../guides/install-and-run.md#migrar-una-configuració-existent).
 
 ## Fitxers i categories

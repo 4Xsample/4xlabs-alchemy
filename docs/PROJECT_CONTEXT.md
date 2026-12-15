@@ -4,31 +4,31 @@
 
 ## Per reprendre la feina
 
-La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D012](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. El llenguatge, l’empaquetament i la migració dels identificadors no. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els tres experiments encara no tenen resultats.
-
-**Primer increment:** comprova branca i canvis locals. Reprodueix la base de proves en una còpia aïllada seguint la [guia de verificació](guides/install-and-run.md), amb `HOME` temporal, `TRANSMUTATOR_CONFIG` absolut i sintètic, sense serveis ni fonts reals. Separa les utilitats compartides d’informes de la TUI. Demostra que la web genera un informe sense Textual instal·lat i que la TUI continua funcionant amb Textual. Executa la suite completa i registra resultats i pendents abans de passar als prototips.
-
-No facis push, desplegament, reinici, canvi de nom operatiu ni migració de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
+**Preparació de la beta tancada, encara no distribuïda.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` després de la integració de `feature/alchemy-rust`. `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D026](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
 
-Transmutator és un projecte Linux mantingut (versió interna `0.9.2`). La web és la interfície principal i la TUI continua disponible. L’[arquitectura](architecture.md) i la [referència](reference/api.md) descriuen el comportament implementat, no les propostes històriques.
+- **Flux de treball (D023–D025):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització admet arrels diferents, lots i reenviaments anteriors amb original local. Prova reproduïble: `ALCHEMY_MOCK=1 ALCHEMY_PACK=1` amb `alchemy/smoke.py`. El lot interromput no es reprèn sol.
 
-L’increment fixa Python 3.14 i separa les dependències de desenvolupament de les d’execució. El YAML de configuració es llegeix i es desa fora del repo, a XDG o a la ruta indicada per `TRANSMUTATOR_CONFIG`. Els informes no es migren de lloc ara. L’aplicació no s’ha de tractar com a servei de xarxa: la protecció de les credencials de la configuració i el redisseny de l’API queden fora d’aquest increment.
+- **Diagnòstic del pilot (D021):** informe amb mides comparables i registre per lot. Cal reproduir els incidents de mida amb les noves traces abans de modificar perfils o toleràncies. La prova sintètica de durada verifica el rebuig, no explica per si sola els casos reals.
 
-L’alfa de referència inclou el [pla web](reference/api.md) amb audició i selecció manual d’edicions de Blu-ray/UHD. El suport no inclou DVD, desxifratge ni importació de subtítols. La TUI conserva el flux convencional.
+- **A–C:** dependències separades, fronteres de plataforma identificades i [comparativa de motors](../bench/RESULTS.md). C2 adoptat: Rust amb FFmpeg i FFprobe del sistema. El JSON HandBrake és el format dels perfils, no una garantia d’equivalència. No es migra la TUI.
+- **D:** [validació](../bench/D.md) oberta. Preservar el color HDR de la referència, no confondre UHD amb HDR i mantenir la VO mono quan és l’única disponible. La revisió perceptiva i la reproducció directa de peces completes encara compten.
+- **E:** pilot d’usuari independent, web en xarxa de confiança, tres rutes, selecció de pistes i edicions, credencials per URL, controls de cua, concurrència i informes. L’arrencada automàtica és opcional. [Evidència i condicions d’E25](../bench/E.md). No s’ha acreditat la paritat completa, migrat l’historial de l’alfa ni autoritzat la distribució.
 
-## Qüestions obertes
+## Següent increment i criteri de sortida
 
-- La [captura de la pantalla inicial](screenshots/01-web-home.png) prové d’una execució aïllada amb configuració sintètica i s’ha revisat visualment i amb OCR. No utilitzis captures de viu per ampliar la documentació.
-- La suite i el build no certifiquen la compatibilitat amb versions concretes de Radarr, Sonarr, qBittorrent, servidors de mèdia o punts de muntatge reals. Per verificar-los cal una prova aprovada amb dades descartables.
-- El llançador web de sobretaula (WebView) era una proposta, no un component lliurat.
+1. L’operador dona per assolida la suficiència funcional per entrar en beta. Congelar funcionalitats i verificar el paquet en un entorn net. Recollir incidències reproduïbles i comprovar l’arrencada real sense sessió amb els volums disponibles, també si la xarxa arriba tard. No reiniciar un equip ni interrompre un lot per obtenir aquesta evidència sense permís.
+2. Si hi ha incidències, reproduir amb una mostra descartable, corregir i afegir una regressió. Acceptació: el cas passa, l’original no canvia, no hi ha duplicats i l’informe correspon al lot. Revisar especialment color, sincronització, mescles multicanal, disc, cues mixtes i lliurament a xarxa.
+3. Preparar **paquets de beta tancada**, amb instal·lació neta, actualització, reversió, guia i proves de dependències. No confondre preparació amb publicació. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
+
+Fora de l’alfa, fer commit i push de cada increment i verificar el SHA remot. No modificar l’alfa, migrar dades, substituir originals reals, publicar ni canviar el desplegament sense autorització. D016 continua restringida al laboratori.
 
 ## Producte i abast de l’alfa
 
-Alchemy simplifica i uniformitza fitxers multimèdia: l’operador defineix l’estàndard de vídeo i àudio, tria un origen i una destinació i revisa les excepcions. La destinació pot coincidir amb l’origen com a objectiu de disseny; no és encara una operació validada. Abans d’habilitar-la cal decidir què passa amb l’original, evitar sobreescriptures i reprocessament, i protegir el contingut compartit. Les integracions amb serveis externs no defineixen el producte ni han de ser imprescindibles per processar carpetes locals.
+Alchemy simplifica i uniformitza fitxers multimèdia: l’operador defineix l’estàndard de vídeo i àudio, tria un origen i una destinació i revisa les excepcions. La destinació pot coincidir amb l’origen com a objectiu de disseny; no és encara una operació validada. D016 fixa la casella opcional de substitució, el temporal verificat i la publicació segura. Cal provar-ho abans d’habilitar-ho. Les integracions amb serveis externs no defineixen el producte ni han de ser imprescindibles per processar carpetes locals.
 
-La precisió dels presets és un requisit. Estudiar la importació del JSON versionat de HandBrake sense confondre-la amb l’execució fidel de tots els paràmetres. Distingir els ajustos reproduïts, els substituïts per una política explícita i els no suportats. No acceptar degradacions silencioses. Conserva el preset original i identifica també les aproximacions. Consulta les [fonts de HandBrake](SOURCES.md).
+La precisió dels presets és un requisit. Mantenir el JSON versionat de HandBrake com a format canònic sense confondre-la amb l’execució fidel de tots els paràmetres. Distingir els ajustos reproduïts, els substituïts per una política explícita i els no suportats. No acceptar degradacions silencioses. Conserva el preset original i identifica també les aproximacions. Consulta les [fonts de HandBrake](SOURCES.md).
 
 ## Aplicació, motor i integracions
 
@@ -36,19 +36,19 @@ La precisió dels presets és un requisit. Estudiar la importació del JSON vers
 
 Conservar Radarr, Sonarr, qBittorrent i el lliurament a la carpeta de Plex (no pressuposa una API). Ampliar a Lidarr (més enllà de la categoria musical), Jellyfin i Seerr. Concretar les operacions i els permisos de cada servei abans d’implementar-los. Els serveis són opcionals per a l’usuari; l’extensibilitat és un requisit del projecte. Vegeu [D008](decision-log.md).
 
-## Preparació de la beta oberta
+## Pla original i criteris de validació
 
-L’alfa Linux és la referència de comportament, no una beta publicada. L’objectiu és reduir tant els requisits que instal·la l’usuari com les dependències mantingudes pel projecte. Mesura’ls per separat: empaquetar un binari no elimina el seu manteniment. No s’ha decidit migrar de llenguatge.
+L’alfa Linux és la referència de comportament, no una beta publicada. L’objectiu és reduir tant els requisits que instal·la l’usuari com les dependències mantingudes pel projecte. Mesura’ls per separat: empaquetar un binari no elimina el seu manteniment. La migració a Rust i la substitució progressiva de HandBrake per la CLI de FFmpeg estan aprovades.
 
-1. **A · Dependències.** Desacoblar la web de la TUI: `report.py` importa `widgets.py` i carrega Textual fins i tot en mode web. Preservar les dues interfícies i separar els requisits opcionals. Distribuir el client compilat sense exigir Node.js ni npm a l’usuari final.
-2. **B · Portabilitat.** Aïllar els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. Aquest últim no és necessàriament un intèrpret dins d’un paquet autocontingut.
-3. **C · Experiments aprovats:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Decisió posterior als resultats. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
-4. **D · Decisió pendent dels resultats.** Fixar versions, filtres, paràmetres i fonts sintètiques. Verificar com a regressions qualitat, mida, temps, memòria, ordre de pistes, sincronització i color. Comparar també progrés, pausa, cancel·lació i recuperació. Prioritat: Arch Linux; després altres distribucions Linux si són viables. No tancar la portabilitat a Windows o macOS, però no dedicar-hi desenvolupament ni anunciar-ne suport ara.
+1. **A · Dependències.** La web ja no carrega la TUI i es pot instal·lar per separat. `tools/build-web.sh` genera el paquet. `tools/check-web.sh dist/transmutator-web-*.tar.gz` ha verificat la suma, la instal·lació neta (26 paquets en lloc de 34), `pip check`, HTML, JS, CSS i informe JSON sense Node.js, npm, Textual ni Rich. Cal Python 3.14 i accés als paquets Python.
+2. **B · Portabilitat.** Aïllats els punts dependents del sistema: bloqueig amb `fcntl`, senyals de grup POSIX, publicació amb enllaços durs, càrrega de `libbluray.so.4` i execució del lector mitjançant `sys.executable`. `tools/check-parity.sh` sobre còpies temporals: 201 proves a l’alfa i 209 a B, informes JSON, Markdown i Rich idèntics per a la mostra fixa. Verificació limitada a la suite i fonts sintètiques, sense validar discs comercials ni serveis externs.
+3. **C · Experiments executats sobre el banc comú:** Python empaquetat, Rust amb FFmpeg extern i Rust amb les llibreries natives de FFmpeg. Opció escollida: C2. Conservar el mode de servei sense sessió gràfica. Avaluar la complexitat de distribució, dependències i manteniment, no la velocitat del llenguatge com a substitut del rendiment del còdec.
+4. **D · Validació de C2 abans de substituir l’alfa.** Fixar versions, filtres, paràmetres i fonts sintètiques. Verificar com a regressions qualitat, mida, temps, memòria, ordre de pistes, sincronització i color. Comparar també progrés, pausa, cancel·lació i recuperació. Prioritat: Arch Linux; després altres distribucions Linux si són viables. No tancar la portabilitat a Windows o macOS, però no dedicar-hi desenvolupament ni anunciar-ne suport ara.
 5. **E · Preparació de beta aprovada:** instal·lació, configuració inicial, presets, diagnòstic, credencials, actualitzacions, guies, llicències i proves en net. No implica publicar una beta ni declarar una versió 1.0.
 
 Abans d’obrir la beta, revisar les credencials, els límits de l’API, les llicències de redistribució dels còdecs i les actualitzacions de dependències natives. La migració dels informes a XDG continua sent un increment separat amb còpia de seguretat i verificació de l’historial.
 
-### Què ha de sortir de la fase C
+### Criteris del banc de la fase C
 
 Una taula reproduïble per alternativa, amb ordres, versions, requisits externs, mida instal·lada, arrencada, temps de conversió, pic de memòria del conjunt de processos, mida de sortida i proves de control de feina. Separar dues preguntes:
 

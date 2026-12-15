@@ -11,8 +11,8 @@ if [[ ! -x "$python" ]]; then
     create_venv=1
 fi
 
-if [[ $# -gt 1 || ( $# -eq 1 && "${1:-}" != --dev ) ]]; then
-    printf 'Ús: %s [--dev]\n' "$0" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && "${1:-}" != --dev && "${1:-}" != --web ) ]]; then
+    printf 'Ús: %s [--web|--dev]\n' "$0" >&2
     exit 2
 fi
 
@@ -26,7 +26,9 @@ if (( create_venv )); then
 fi
 
 locks=(-r requirements.lock.txt)
-if [[ ${1:-} == --dev ]]; then
+if [[ ${1:-} == --web ]]; then
+    locks=(-r requirements-web.lock.txt)
+elif [[ ${1:-} == --dev ]]; then
     locks+=(-r requirements-dev.lock.txt)
 fi
 venv/bin/python -I -m pip --disable-pip-version-check install --require-hashes "${locks[@]}"

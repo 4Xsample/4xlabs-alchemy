@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+from . import platform_ops
 import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -103,7 +104,7 @@ class ExtractPhase:
         try:
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                universal_newlines=True, bufsize=1, start_new_session=True,
+                universal_newlines=True, bufsize=1, **platform_ops.session_options(),
             )
             if handle is not None:
                 handle.process = proc
@@ -234,7 +235,7 @@ class LoadPhase:
         try:
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                universal_newlines=True, bufsize=1, start_new_session=True,
+                universal_newlines=True, bufsize=1, **platform_ops.session_options(),
             )
             if handle is not None:
                 handle.process = proc

@@ -2,13 +2,12 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
+from . import platform_ops
 import tempfile
 
 
 def _reader(path, *args):
-    p = subprocess.run([sys.executable, '-I', Path(__file__).with_name('bd_reader.py'), path,
-                        *map(str, args)], capture_output=True, timeout=45)
+    p = subprocess.run(platform_ops.reader_command(path, *args), capture_output=True, timeout=45)
     if p.returncode:
         raise ValueError('Unable to read disc (requires libbluray.so.4 and unencrypted Blu-ray)')
     return json.loads(p.stdout)
@@ -106,7 +105,7 @@ def extract_disc(path, playlist, output, handle, progress):
         dest = Path(tmp) / 'remux.mkv'
         cmd += ['-c', 'copy', str(dest)]
         with tempfile.TemporaryFile(dir=tmp) as err, subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=err, start_new_session=True, text=True) as proc:
+                cmd, stdout=subprocess.PIPE, stderr=err, **platform_ops.session_options(), text=True) as proc:
             handle.process = proc
             try:
                 assert proc.stdout is not None

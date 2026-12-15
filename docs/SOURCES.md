@@ -1,5 +1,16 @@
 # Fonts i referències externes
 
+## Operació sense sessió · 2026-12-15
+
+- `loginctl(1)`, systemd 262: `enable-linger` i `show-user` per a la persistència del gestor d’usuari abans de l’inici de sessió i després de sortir-ne.
+- `systemctl(1)`, systemd 262: `--user`, `enable`, `disable`, `is-enabled` i `is-active`. L’habilitació no és l’estat d’execució.
+- `findmnt(8)` d’util-linux i `/proc/self/mountinfo`: contrast dels punts de muntatge declarats a `fstab` amb els presents abans d’obrir la web.
+
+## Adaptadors experimentals · 2026-12-14
+
+- [Radarr API](https://radarr.video/docs/api/) i [Sonarr API](https://sonarr.tv/docs/api/): cua i parseig amb metadades explícites. El candidat només cobreix la família v3, no pressuposa compatibilitat amb Sonarr v5.
+- [qBittorrent Web API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-5.0)): sessió, llistat i canvi de categoria amb comprovació posterior.
+
 ## Fonts comprovades el 2026-12-14
 
 - libbluray 1.5.1, capçalera pública `libbluray/bluray.h`: ABI de títols, clips, capítols i pistes; `bd_get_titles`, `bd_get_title_info`, `bd_select_playlist` i `bd_seek_time`.
@@ -23,3 +34,9 @@ Enllaços i especificacions consultats el **2026-12-01**. La consulta és docume
 - [Python 3.14 — venv](https://docs.python.org/3.14/library/venv.html) i [npm ci](https://docs.npmjs.com/cli/commands/npm-ci/): aïllament de l’entorn i instal·lació a partir del lockfile del client.
 - [Fallout4TerminalTheme](https://github.com/B4T3S/Fallout4TerminalTheme): inspiració visual original; vegeu les [notes del tema](history/pipboy-theme-notes.md).
 - [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/): ubicació de la configuració d’usuari; la migració dels informes queda pendent.
+
+## Distribució i substitució de fitxers · verificació 2026-12-14
+
+- [FFmpeg: llicències](https://ffmpeg.org/legal.html): opcions LGPL/GPL i consideracions de redistribució i patents (D014).
+- [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html): `LoadCredentialEncrypted=` i credencials d’unitat (D015).
+- [rename(2)](https://man7.org/linux/man-pages/man2/rename.2.html): substitució atòmica a la mateixa ruta i restricció de sistema de fitxers (D016).

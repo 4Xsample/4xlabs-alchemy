@@ -1,0 +1,149 @@
+{
+  "base": "2e0cc2416a1ae4f82ee991bf53473a1349f48d7c",
+  "workers": [
+    {
+      "branch": "experiment/python-bundle",
+      "commit": "3e97d3efb7e202ddc614d7cebc8b5d7623096ab0",
+      "installed_bytes": 174646719,
+      "inputs": {
+        "video.yuv": "d1f28ccd2ade0d0bf84b903797d900dd9dbbf4bcf943ba623396ef11ef489c5f",
+        "cat.f32": "22ef92c007667f947c82f7743389d26338d8a822ca6b7aa6b2b2f333b05edecb",
+        "spa.f32": "0421d8af4cac5856a58ec7c044a2071130b76e5ede6622fb3686bb38aae06322"
+      },
+      "ready_ms": [
+        214.157,
+        214.154,
+        214.272
+      ],
+      "runs": [
+        {
+          "seconds": 1.1024,
+          "rss_bytes": 153415680,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        },
+        {
+          "seconds": 1.1212,
+          "rss_bytes": 152244224,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        },
+        {
+          "seconds": 1.1992,
+          "rss_bytes": 151568384,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        }
+      ],
+      "controls": "stop/continue/kill/limit/restart: OK",
+      "streamhash": {
+        "packets": [
+          "0,      726752, c0643750aeea84b4c1b83744a6db76b3bc8c9741a40868fbbcde577834be0792",
+          "1,      156229, 98b2f1c9397dd02b14dea7205c023c35c196cc0db920b76cdfa66cb2df7abaff",
+          "2,      153756, 6651d9b3044f6cff40a9b7df86f46f8fef64406fdaa21ce492781949c59baf70"
+        ],
+        "decoded": [
+          "0,    69120000, d3cedce2706401894f63133989fffb7ad02cc188a53e237b667cdf4063f08670",
+          "1,     3072000, 708e7514eda8b9ce85934da5803e4de543bd39834c44fbdeda07ac36647537a0",
+          "2,     3072000, ab246fd98228e2d36beb037f06237e89e193f697aef3642b797339388d70f96a"
+        ]
+      }
+    },
+    {
+      "branch": "experiment/rust-external",
+      "commit": "edaac12bde409a56e5451ab6edb61989d1ff85b4",
+      "installed_bytes": 386312,
+      "inputs": {
+        "video.yuv": "d1f28ccd2ade0d0bf84b903797d900dd9dbbf4bcf943ba623396ef11ef489c5f",
+        "cat.f32": "22ef92c007667f947c82f7743389d26338d8a822ca6b7aa6b2b2f333b05edecb",
+        "spa.f32": "0421d8af4cac5856a58ec7c044a2071130b76e5ede6622fb3686bb38aae06322"
+      },
+      "ready_ms": [
+        1.355,
+        1.292,
+        3.455
+      ],
+      "runs": [
+        {
+          "seconds": 0.9556,
+          "rss_bytes": 117567488,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        },
+        {
+          "seconds": 0.9454,
+          "rss_bytes": 118173696,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        },
+        {
+          "seconds": 0.8577,
+          "rss_bytes": 117612544,
+          "output_bytes": 1047842,
+          "sha256": "8ca13b3d6095d0053000dd5a46aa2d7ecf428d6bd5850867037fa68f30434984"
+        }
+      ],
+      "controls": "stop/continue/kill/limit/restart: OK",
+      "streamhash": {
+        "packets": [
+          "0,      726752, c0643750aeea84b4c1b83744a6db76b3bc8c9741a40868fbbcde577834be0792",
+          "1,      156229, 98b2f1c9397dd02b14dea7205c023c35c196cc0db920b76cdfa66cb2df7abaff",
+          "2,      153756, 6651d9b3044f6cff40a9b7df86f46f8fef64406fdaa21ce492781949c59baf70"
+        ],
+        "decoded": [
+          "0,    69120000, d3cedce2706401894f63133989fffb7ad02cc188a53e237b667cdf4063f08670",
+          "1,     3072000, 708e7514eda8b9ce85934da5803e4de543bd39834c44fbdeda07ac36647537a0",
+          "2,     3072000, ab246fd98228e2d36beb037f06237e89e193f697aef3642b797339388d70f96a"
+        ]
+      }
+    },
+    {
+      "branch": "experiment/rust-native",
+      "commit": "7099ecfa0fc178553361cdbf48e1ff873e49b16c",
+      "installed_bytes": 357168,
+      "inputs": {
+        "video.yuv": "d1f28ccd2ade0d0bf84b903797d900dd9dbbf4bcf943ba623396ef11ef489c5f",
+        "cat.f32": "22ef92c007667f947c82f7743389d26338d8a822ca6b7aa6b2b2f333b05edecb",
+        "spa.f32": "0421d8af4cac5856a58ec7c044a2071130b76e5ede6622fb3686bb38aae06322"
+      },
+      "ready_ms": [
+        31.805,
+        63.852,
+        64.002
+      ],
+      "runs": [
+        {
+          "seconds": 0.9669,
+          "rss_bytes": 92663808,
+          "output_bytes": 1047842,
+          "sha256": "9e142acd753efe83a0b28f6866e2b5a5b66075b03f6d33ecbbd32c90fef72d3c"
+        },
+        {
+          "seconds": 0.9529,
+          "rss_bytes": 93061120,
+          "output_bytes": 1047842,
+          "sha256": "9e142acd753efe83a0b28f6866e2b5a5b66075b03f6d33ecbbd32c90fef72d3c"
+        },
+        {
+          "seconds": 0.9511,
+          "rss_bytes": 92745728,
+          "output_bytes": 1047842,
+          "sha256": "9e142acd753efe83a0b28f6866e2b5a5b66075b03f6d33ecbbd32c90fef72d3c"
+        }
+      ],
+      "controls": "stop/continue/kill/limit/restart: OK",
+      "streamhash": {
+        "packets": [
+          "0,      726752, c0643750aeea84b4c1b83744a6db76b3bc8c9741a40868fbbcde577834be0792",
+          "1,      156229, 98b2f1c9397dd02b14dea7205c023c35c196cc0db920b76cdfa66cb2df7abaff",
+          "2,      153756, 6651d9b3044f6cff40a9b7df86f46f8fef64406fdaa21ce492781949c59baf70"
+        ],
+        "decoded": [
+          "0,    69120000, d3cedce2706401894f63133989fffb7ad02cc188a53e237b667cdf4063f08670",
+          "1,     3072000, 708e7514eda8b9ce85934da5803e4de543bd39834c44fbdeda07ac36647537a0",
+          "2,     3072000, ab246fd98228e2d36beb037f06237e89e193f697aef3642b797339388d70f96a"
+        ]
+      }
+    }
+  ]
+}

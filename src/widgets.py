@@ -18,34 +18,11 @@ from textual.containers import Container, Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Static
 
-
-# ── Pip-Boy colour palette ───────────────────────────────────────────
-
-BRIGHT = "#4AEF98"
-MID = "#2d8a4e"
-DIM = "#1a3a1a"
-BAR_OK = "#39FF14"
-WARN = "#FFFF33"
-ERR = "#D41227"
+from .report_style import BAR_OK, BRIGHT, DIM, ERR, MID, WARN, _esc, _trunc
 
 COL_W_DEFAULT = 24    # fallback when size unknown
 SEP = " │ "           # column separator (3 chars)
 MARKER_W = 2          # "▸ " or "  "
-
-
-# ── Helpers ──────────────────────────────────────────────────────────
-
-
-def _esc(s: str) -> str:
-    """Escape Rich markup brackets in arbitrary text."""
-    return s.replace("[", "\\[")
-
-
-def _trunc(name: str, width: int) -> str:
-    """Truncate *name* to *width*, padding with spaces if shorter."""
-    if len(name) <= width:
-        return name.ljust(width)
-    return name[: width - 2] + ".."
 
 
 def gradient(name: str, pct: float, *, source: bool, width: int = COL_W_DEFAULT) -> str:

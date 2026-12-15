@@ -1,3 +1,4 @@
+import { FolderPicker } from "@/components/FolderPicker";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Printer, RefreshCw } from "lucide-react";
@@ -130,6 +131,7 @@ export default function ReportPage() {
         {report && (
           <div className="mt-8 w-full max-w-6xl grid gap-6 lg:grid-cols-[1.1fr_0.9fr] mx-auto">
             <div className="grid gap-6">
+              {report.diagnostic_available && report.report_id && <a className="border border-primary p-3 text-center hover:bg-primary hover:text-black" download href={`/api/diagnostics/${report.report_id}`}>Descarrega el diagnòstic del lot · JSONL</a>}
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="border border-primary/30 bg-black/60 p-5">
                   <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Category Breakdown</h3>
@@ -141,7 +143,7 @@ export default function ReportPage() {
                           <span>{stats.successes} OK / {stats.failures} ERR</span>
                         </div>
                         <div className="mt-1 text-[11px] text-primary/60">
-                          {formatBytes(stats.original_size)} → {formatBytes(stats.output_size)} | {formatDuration(stats.duration_seconds)}
+                          {report.report_id ? "Fitxers comparables: " : "Històric (totals): "}{formatBytes(stats.original_size)} → {formatBytes(stats.output_size)} | {formatDuration(stats.duration_seconds)}
                         </div>
                       </div>
                     ))}
@@ -152,6 +154,7 @@ export default function ReportPage() {
                   <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Runtime</h3>
                   <div className="text-sm font-mono space-y-3">
                     <div className="flex justify-between"><span>Extract</span><span>{report.extract_done}/{report.extract_total || 0}</span></div>
+                    {report.transform_total != null && <div className="flex justify-between"><span>Transform</span><span>{report.transform_done}/{report.transform_total}</span></div>}
                     <div className="flex justify-between"><span>Load</span><span>{report.load_done}/{report.load_total || 0}</span></div>
                     <div className="flex justify-between"><span>Compression</span><span>{formatPercent(report.summary.compression_ratio)}</span></div>
                     <div className="flex justify-between"><span>Media types</span><span>{Object.entries(report.media_types).map(([kind, count]) => `${kind}:${count}`).join(" ") || "—"}</span></div>
@@ -164,7 +167,7 @@ export default function ReportPage() {
                 <h3 className="text-lg uppercase tracking-widest glow-text mb-4">qBittorrent</h3>
                 <div className="text-sm font-mono space-y-3">
                   <div className="flex justify-between"><span>Integration</span><span>{report.qbittorrent.enabled ? "ACTIVE" : "OFF"}</span></div>
-                  <div className="flex justify-between"><span>Category changes</span><span>{report.qbittorrent.successes} OK / {report.qbittorrent.failures} ERR</span></div>
+                  <div className="flex justify-between"><span>Category changes</span><span>{report.qbittorrent.successes} OK / {report.qbittorrent.failures} ERR · {report.qbittorrent.actions.filter(a => a.error?.startsWith("Lot pendent:")).length} pendents durant el lot</span></div>
                   {report.qbittorrent.actions.length === 0 && (
                     <div className="text-primary/60 text-xs">No qBittorrent actions recorded for this run.</div>
                   )}
@@ -172,11 +175,11 @@ export default function ReportPage() {
                     <div key={`${action.media_name}-${index}`} className="border-t border-primary/10 pt-2 text-xs">
                       <div className="flex items-center justify-between gap-3">
                         <div className="truncate">{action.media_name}</div>
-                        <div className={action.success ? "text-primary" : "text-red-400"}>{action.success ? "OK" : "ERR"}</div>
+                        <div className={action.success ? "text-primary" : action.error?.startsWith("Lot pendent:") ? "review-hint" : "review-action"}>{action.success ? "OK" : action.error?.startsWith("Lot pendent:") ? "PENDENT" : "ERR"}</div>
                       </div>
                       <div className="text-primary/60">{action.source_category} → {action.target_category}</div>
                       {action.torrent_name && <div className="text-primary/50 truncate">{action.torrent_name}</div>}
-                      {!action.success && <div className="text-red-400">{action.error || "ERROR"}</div>}
+                      {!action.success && <div className={action.error?.startsWith("Lot pendent:") ? "review-hint" : "review-action"}>{action.error || "ERROR"}</div>}
                     </div>
                   ))}
                 </div>
@@ -186,12 +189,13 @@ export default function ReportPage() {
                 <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Processed Files</h3>
                 <div className="space-y-2 text-xs font-mono max-h-96 overflow-auto">
                   {report.results.map((item, index) => (
-                    <div key={`${item.name}-${index}`} className="grid grid-cols-[2.3fr_1fr_0.8fr_1fr_1fr] gap-3 border-b border-primary/10 pb-2">
+                    <div key={`${item.name}-${index}`} className="grid grid-cols-[2.3fr_1fr_0.8fr_1fr_1fr_auto] gap-3 border-b border-primary/10 pb-2">
                       <div className="truncate">{item.name}</div>
                       <div>{formatBackendCategory(item.category)}</div>
-                      <div>{item.success ? "OK" : "ERROR"}</div>
+                      <div className={item.success ? "" : "review-action"}>{item.success ? "OK" : "ERROR"}</div>
                       <div>{formatDuration(item.duration_seconds || 0)}</div>
-                      <div>{item.success ? formatBytes(item.output_size || 0) : (item.error || "—")}</div>
+                      <div className={item.success && item.original_size && (item.output_size ?? 0)>item.original_size ? "text-amber-400" : ""}>{item.success ? <>{item.original_size != null && `${formatBytes(item.original_size)} → `}{formatBytes(item.output_size || 0)}{item.original_size && (item.output_size ?? 0)>item.original_size ? ` (+${(((item.output_size ?? 0)/item.original_size-1)*100).toFixed(2)}%)` : ""}</> : (item.error || "—")}</div>
+                      {item.output_path ? <FolderPicker kind="report" value={item.output_path} /> : <span/>}
                     </div>
                   ))}
                 </div>

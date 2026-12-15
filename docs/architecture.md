@@ -1,4 +1,18 @@
-# Arquitectura de Transmutator
+# Arquitectura de 4Xlabs Alchemy i de l’alfa de referència
+
+## Pilot Alchemy · C2
+
+El [client React](../Pipboy-Transfer/client/src/) i l’API Axum es serveixen des del mateix origen. [Alchemy](../alchemy/src/web.rs) coordina configuració, pla, audició, proveïdors, cua i informes. [Transmutator](../alchemy/src/engine.rs) aplica els perfils amb FFmpeg extern; no decideix quina integració proveeix metadades. FFprobe i el lector de discs aporten la informació de les fonts.
+
+En mode directe, el pla llegeix la categoria a l’origen i publica al destí. S’ometen les còpies de transport; s’utilitzen els mateixos perfils i controls de verificació. Es conserva el temporal de publicació al destí i, si cal, el remux de disc. No es decideix el mode pel tipus de muntatge.
+
+El [planificador](../alchemy/src/jobs.rs) solapa una importació, una o més conversions i un lliurament. Les cues passen referències a còpies verificades, no dades multimèdia en memòria. No hi ha una finestra màxima de precàrrega. La conversió d’una còpia local no torna a consultar l’origen. L’enviament cedeix temps entre blocs quan coincideix amb una importació; és una preferència, no una garantia d’ample de banda. Pausa i aturada afecten les tres fases. L’estat XDG conserva informes i comprovants de recategorització pendents. No es purguen els resultats ni es reprèn una cua avortada automàticament.
+
+El [llançador](../alchemy/pilot.sh) comprova arrels i muntatges abans de crear l’entorn de treball. Un procés auxiliar del mateix usuari consulta systemd i rep els canvis d’arrencada per un sòcol Unix. El servei continua disponible sense navegador. La LAN del pilot no proporciona autenticació ni TLS. Vegeu [operació i diagnòstic](guides/alchemy-pilot.md).
+
+## Alfa de referència · Python
+
+Les seccions següents descriuen l’alfa anterior, no el servei Rust.
 
 ```mermaid
 flowchart LR
@@ -16,6 +30,7 @@ flowchart LR
 - [`src/web_server.py`](../src/web_server.py) serveix l’API i el build estàtic del client React, a `Pipboy-Transfer/dist/public`. Les rutes web del client retornen `index.html`; el client crida l’API del mateix origen.
 - [`src/runtime_pipeline.py`](../src/runtime_pipeline.py) construeix el pla i coordina una execució web alhora per procés. Manté l’estat actiu en memòria i desa els informes del web al disc. El pla previ inspecciona el lot, però no reserva els fitxers: l’arrencada torna a escanejar.
 - [`src/app.py`](../src/app.py) orquestra la TUI per separat; comparteix peces de detecció, còpia, conversió i informes, però no el mateix estat d’execució ni tot el contracte del web.
+- [`src/report.py`](../src/report.py) comparteix dades i exportació Markdown i JSON sense importar la TUI. [`src/report_tui.py`](../src/report_tui.py) construeix la vista de terminal i comparteix amb els widgets la paleta i les funcions de text de [`src/report_style.py`](../src/report_style.py).
 - [`src/pipeline.py`](../src/pipeline.py), [`src/converter.py`](../src/converter.py) i [`src/audio_tracks.py`](../src/audio_tracks.py) s’encarreguen de les transferències, els subprocessos de conversió i l’anàlisi de pistes. [`src/config.py`](../src/config.py) llegeix la configuració local.
 
 ## Flux i efectes sobre els fitxers
@@ -37,3 +52,7 @@ La interfície i l’API són locals i per a entorns de confiança. La configura
 La còpia general exclou ISO i BDMV. [`disc_jobs.py`](../src/disc_jobs.py) llegeix la font en origen i prepara un MKV local per edició, de manera seqüencial. El directori de treball és fora de les categories escanejades. El convertidor habitual escriu a una àrea privada; només quan té èxit es publica l’MP4 mitjançant un enllaç dur sense sobreescriptura. Requereix que el directori de sortida i l’àrea privada de sortida comparteixin sistema de fitxers amb suport d’enllaços durs. La neteja no rep la ruta original del disc.
 
 En reprendre després d’una interrupció es tornen a generar els intermedis; no es reprèn una codificació al fotograma exacte. La següent feina elimina els temporals propis marcats sota bloqueig exclusiu. La recuperació del pla no equival a una ordre d’execució.
+
+## Frontera Linux
+
+`src/platform_ops.py` conserva el bloqueig exclusiu fins després de netejar els temporals, aïlla cada grup de processos controlat i publica amb un enllaç dur sense alternativa destructiva. `reader_command` diferencia l’intèrpret aïllat del binari congelat (`--bd-reader`). Només el lector carrega `libbluray.so.4` mitjançant `load_bluray`. Això no implica suport fora de Linux.

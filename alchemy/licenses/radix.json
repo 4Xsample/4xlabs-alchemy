@@ -1,0 +1,14 @@
+{
+  "url": "https://raw.githubusercontent.com/radix-ui/primitives/fcef0668a5c827e5a4baac405474d75680f9a4eb/LICENSE",
+  "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138",
+  "identifier": "MIT",
+  "packages": [
+    "@radix-ui/react-compose-refs@1.1.2",
+    "@radix-ui/react-context@1.1.2",
+    "@radix-ui/react-use-callback-ref@1.1.1",
+    "@radix-ui/react-use-escape-keydown@1.1.1",
+    "@radix-ui/react-use-layout-effect@1.1.1",
+    "@radix-ui/react-use-previous@1.1.1",
+    "@radix-ui/react-use-size@1.1.1"
+  ]
+}

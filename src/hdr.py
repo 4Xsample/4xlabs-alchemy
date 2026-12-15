@@ -22,6 +22,7 @@ import logging
 import re
 import shutil
 import subprocess
+from . import platform_ops
 import threading
 import time
 from functools import lru_cache
@@ -385,7 +386,7 @@ class HdrConverter:
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
                 bufsize=1,
-                start_new_session=True,  # lets ProcessHandle kill/pause the whole group
+                **platform_ops.session_options(),  # lets ProcessHandle kill/pause the whole group
             )
             if process_handle is not None:
                 process_handle.process = proc

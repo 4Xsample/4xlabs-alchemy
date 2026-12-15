@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Save, FolderOpen, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { FolderPicker } from "@/components/FolderPicker";
+import { ArrowLeft, Save, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import Layout from "@/components/Layout";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,10 +24,31 @@ const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const [boot, setBoot] = useState<{available:boolean; enabled?:boolean; linger?:boolean}>();
+  const [bootBusy, setBootBusy] = useState(false);
+  const [bootError, setBootError] = useState("");
+  const updateBoot = async (enabled?: boolean) => {
+    setBootBusy(true); setBootError("");
+    try {
+      const res = await fetch("/api/autostart", enabled === undefined ? {} : {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled})
+      });
+      const state = await res.json();
+      if (!res.ok) throw new Error(state.detail || res.statusText);
+      setBoot(state);
+    } catch (e) { setBootError(String(e)); }
+    finally { setBootBusy(false); }
+  };
+  useEffect(() => { void updateBoot(); }, []);
+  const [diagnostics, setDiagnostics] = useState({level:"DEBUG",days:14});
+  const [staging, setStaging] = useState(true);
+  const [limits, setLimits] = useState({video:1, audio:1, serial:true});
+  const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
+  const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
+  const [external, setExternal] = useState(true);
   const [form, setForm] = useState({
     torrent_base: "",
     tmp_staging: "",
-    output_base: "",
     plex_destination: "",
     enabled: false,
     host: "",
@@ -51,6 +73,8 @@ export default function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<QBittorrentTestResult | null>(null);
+  const categoryRequest = useRef(0);
+  const [sources, setSources] = useState<Record<string, string>>({});
   const [availableCategories, setAvailableCategories] = useState<string[]>([]);
   const [testingRadarr, setTestingRadarr] = useState(false);
   const [radarrResult, setRadarrResult] = useState<ArrTestResult | null>(null);
@@ -62,19 +86,36 @@ export default function SettingsPage() {
     getConfig()
       .then((config) => {
         if (cancelled) return;
+        if (config.diagnostics) setDiagnostics(config.diagnostics);
+        if (config.concurrency) setLimits(config.concurrency);
+        setStaging(config.local_staging !== false);
+        setProfiles(config.video);
+        setExternal(config.external_credentials === true);
+        setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
+        setSources(config.qbittorrent.categories);
+        if (config.qbittorrent.credential_configured || config.external_credentials) {
+          const request = ++categoryRequest.current;
+          testQBittorrent({}).then(result => {
+            if (cancelled || request !== categoryRequest.current) return;
+            setAvailableCategories(result.categories || []);
+            setTestResult(result);
+          }).catch(() => {
+            if (!cancelled && request === categoryRequest.current)
+              setTestResult({success:false,url:"",error:"No s’han pogut llegir les categories"});
+          });
+        }
         setForm({
           torrent_base: config.paths.torrent_base,
           tmp_staging: config.paths.tmp_staging,
-          output_base: config.paths.output_base,
           plex_destination: config.paths.plex_destination,
           enabled: config.qbittorrent.enabled,
           host: config.qbittorrent.host,
           port: String(config.qbittorrent.port || 8080),
           url: config.qbittorrent.url,
           username: config.qbittorrent.username,
-          password: config.qbittorrent.password,
-          api_key: config.qbittorrent.api_key,
-          api_key_header: config.qbittorrent.api_key_header,
+          password: config.qbittorrent.password || "",
+          api_key: config.qbittorrent.api_key || "",
+          api_key_header: config.qbittorrent.api_key_header || "X-API-Key",
           processed_category: config.qbittorrent.processed_category,
           modify_torrent_category: config.qbittorrent.modify_torrent_category,
           radarr_enabled: Boolean(config.radarr?.enabled),
@@ -88,6 +129,7 @@ export default function SettingsPage() {
           setAudioPriority(config.audio_priority);
         }
       })
+      .catch(() => { if (!cancelled) setSaveError("No es pot carregar la configuració"); })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -97,7 +139,11 @@ export default function SettingsPage() {
   }, []);
 
   const updateField = (key: keyof typeof form, value: string | boolean) => {
+    if (["host", "port", "url", "username", "password", "api_key", "api_key_header"].includes(String(key))) { categoryRequest.current++; setAvailableCategories([]); }
     setSaveSuccess(false);
+    if (key.startsWith("radarr_")) setRadarrResult(null);
+    else if (key.startsWith("sonarr_")) setSonarrResult(null);
+    else setTestResult(null);
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === "radarr_api_key" && typeof value === "string" && value.trim() && !prev.radarr_api_key.trim()) {
@@ -122,26 +168,40 @@ export default function SettingsPage() {
     });
   };
 
+  const torrentUrl = () => {
+    const host = form.host.trim();
+    if (!host) return form.url;
+    const url = new URL(host.includes("://") ? host : `http://${host}`);
+    if (url.username || url.password || url.search || url.hash) throw new Error("URL no admesa");
+    if (!url.port) url.port = form.port || "8080";
+    return url.href.replace(/\/$/, "");
+  };
+  const [saveError, setSaveError] = useState("");
   const handleSave = async () => {
+    setSaveError("");
     setSaving(true);
     setSaveSuccess(false);
     try {
       await saveConfig({
+        diagnostics,
+        local_staging: staging,
+        concurrency: limits,
+        ...(profiles && { video: profiles }),
         paths: {
           torrent_base: form.torrent_base,
-          tmp_staging: form.tmp_staging,
-          output_base: form.output_base,
+          ...(staging && {tmp_staging: form.tmp_staging}),
           plex_destination: form.plex_destination,
         },
         qbittorrent: {
           enabled: form.enabled,
           host: form.host,
           port: Number(form.port || 8080),
-          url: form.url,
+          url: torrentUrl(),
           username: form.username,
           password: form.password,
           api_key: form.api_key,
           api_key_header: form.api_key_header,
+          categories: sources,
           processed_category: form.processed_category,
           modify_torrent_category: form.modify_torrent_category,
         } as any,
@@ -157,20 +217,25 @@ export default function SettingsPage() {
         },
         audio_priority: audioPriority,
       });
+      setForm(prev => ({...prev, password:"", api_key:"", radarr_api_key:"", sonarr_api_key:""}));
+      const config = await getConfig();
+      setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
       setSaveSuccess(true);
+    } catch (e) { setSaveError(String(e));
     } finally {
       setSaving(false);
     }
   };
 
   const handleTest = async () => {
+    const request = ++categoryRequest.current;
     setTesting(true);
     try {
       const result = await testQBittorrent({
         enabled: form.enabled,
         host: form.host,
         port: Number(form.port || 8080),
-        url: form.url,
+        url: torrentUrl(),
         username: form.username,
         password: form.password,
         api_key: form.api_key,
@@ -178,8 +243,13 @@ export default function SettingsPage() {
         processed_category: form.processed_category,
         modify_torrent_category: form.modify_torrent_category,
       });
+      if (request !== categoryRequest.current) return;
       setTestResult(result);
       setAvailableCategories(result.categories || []);
+    } catch (e) {
+      if (request !== categoryRequest.current) return;
+      setAvailableCategories([]);
+      setTestResult({success:false,url:"",error:String(e)});
     } finally {
       setTesting(false);
     }
@@ -194,6 +264,8 @@ export default function SettingsPage() {
         api_key: form.radarr_api_key,
       });
       setRadarrResult(result);
+    } catch (e) {
+      setRadarrResult({success:false,service:"radarr",url:"",error:String(e)});
     } finally {
       setTestingRadarr(false);
     }
@@ -208,6 +280,8 @@ export default function SettingsPage() {
         api_key: form.sonarr_api_key,
       });
       setSonarrResult(result);
+    } catch (e) {
+      setSonarrResult({success:false,service:"sonarr",url:"",error:String(e)});
     } finally {
       setTestingSonarr(false);
     }
@@ -232,33 +306,92 @@ export default function SettingsPage() {
             <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">File Directories</h2>
             <div className="grid gap-4 bg-primary/5 p-6 border border-primary/20">
               <div className="grid gap-2">
-                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Source Path (Torrent Download)</Label>
+                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Origen · Arrel de les categories</Label>
                 <div className="flex gap-2">
                   <Input id="source" value={form.torrent_base} onChange={(e) => updateField("torrent_base", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="torrent_base" value={form.torrent_base} choose={p => updateField("torrent_base", p)} />
                 </div>
               </div>
               
-              <div className="grid gap-2">
-                <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporary Path (Local Processing)</Label>
+              <fieldset className="grid gap-2 border border-primary/40 p-3">
+                <legend>Flux de treball</legend>
+                <label className="flex gap-3 items-center">
+                  <input id="local-staging" type="checkbox" checked={staging} disabled={loading || saving}
+                    onChange={e => { setStaging(e.target.checked); setSaveSuccess(false); }} />
+                  Servidor / NAS · Treballa amb còpies locals
+                </label>
+                <p className="text-xs">{staging
+                  ? "Importa tot el lot mentre converteix i envia els resultats verificats. Reserva espai local per a entrades i sortides. Si falla el destí, repeteix només Enviar."
+                  : "Directe · Llegeix l’origen i publica al destí després de verificar. No crea una còpia local de l’entrada."}</p>
+              </fieldset>
+              {staging && <div className="grid gap-2">
+                <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporals · Treball i còpies processades</Label>
                 <div className="flex gap-2">
                   <Input id="temp" value={form.tmp_staging} onChange={(e) => updateField("tmp_staging", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="tmp_staging" value={form.tmp_staging} choose={p => updateField("tmp_staging", p)} />
                 </div>
-              </div>
+              </div>}
 
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Diagnòstic per lot</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <label>Nivell
+                    <select id="log-level" className="block w-full bg-black p-2 border border-primary/50" value={diagnostics.level} disabled={loading || saving} onChange={e=>{setDiagnostics({...diagnostics,level:e.target.value});setSaveSuccess(false);}}>
+                      {["ERROR","WARN","INFO","DEBUG","TRACE"].map(level=><option key={level}>{level}</option>)}
+                    </select>
+                  </label>
+                  <label>Dies de conservació
+                    <Input id="log-days" type="number" min={1} max={90} disabled={loading || saving} value={diagnostics.days || ""} onChange={e=>{setDiagnostics({...diagnostics,days:Number(e.target.value)});setSaveSuccess(false);}} />
+                  </label>
+                </div>
+                <p className="text-xs">DEBUG registra pistes, mides i verificacions. TRACE inclou ordres i rutes privades. Descarrega el diagnòstic des de l’informe.</p>
+              </fieldset>
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Servei</legend>
+                <label className="flex items-center gap-3">
+                  <input id="autostart" type="checkbox" checked={!!boot?.enabled} disabled={bootBusy || !boot?.available}
+                    onChange={e => void updateBoot(e.target.checked)} />
+                  Arrenca Alchemy automàticament en engegar l’equip
+                </label>
+                <p role="status" className="text-xs">{bootError || (bootBusy ? "Consultant systemd…" : !boot?.available ? "Cal executar el servei del pilot." : !boot.enabled ? "Desactivat. No atura el servei actual." : boot.linger ? "Activat · No cal iniciar sessió." : "Activat en iniciar sessió. Cal habilitar linger per arrencar abans.")}</p>
+                <p className="text-xs">El canvi es desa immediatament. No reprèn lots interromputs.</p>
+              </fieldset>
+              <fieldset className="grid gap-3 border border-primary/40 p-3">
+                <legend>Processos simultanis</legend>
+                <label className="flex items-center gap-3">
+                  <input id="serial" type="checkbox" checked={limits.serial} disabled={loading || saving}
+                    onChange={e => { setLimits({...limits, serial:e.target.checked}); setSaveSuccess(false); }} />
+                  Una sola conversió alhora
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["video", "audio"] as const).map(kind => <label key={kind} className="flex flex-col gap-1">
+                    {kind === "video" ? "Vídeo" : "Àudio"}
+                    <select id={`limit-${kind}`} className="bg-black p-2 border border-primary/50 disabled:opacity-40"
+                      value={limits[kind]} disabled={loading || saving || limits.serial}
+                      onChange={e => { setLimits({...limits,[kind]:Number(e.target.value)}); setSaveSuccess(false); }}>
+                      {Array.from({length:16}, (_, i) => <option key={i+1}>{i+1}</option>)}
+                    </select>
+                  </label>)}
+                </div>
+                <p className="text-xs">{limits.serial ? "Desmarca la casella per configurar cada tipus." : `Fins a ${limits.video + limits.audio} fitxers alhora en un lot mixt. Les pistes d’un vídeo no consumeixen places d’àudio.`}</p>
+              </fieldset>
+              {profiles && <fieldset className="grid gap-2 border border-primary/40 p-3">
+                <legend>Perfils HandBrake · JSON importat</legend>
+                {(["preset_movies", "preset_series"] as const).map(key => (
+                  <div key={key}>
+                    <Label htmlFor={key}>{key === "preset_movies" ? "Pel·lícules" : "Sèries"}</Label>
+                    <Input id={key} value={profiles[key]} disabled={loading || saving} onChange={e => {
+                      setProfiles({ ...profiles, [key]: e.target.value }); setSaveSuccess(false);
+                    }} />
+                  </div>
+                ))}
+                <p className="text-xs">Importa el JSON amb 4xlabs-alchemy import-presets. S’utilitza el nom exacte del perfil.</p>
+              </fieldset>}
               <div className="grid gap-2">
-                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destination Path (Network Share)</Label>
+                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destí · Resultats verificats</Label>
                 <div className="flex gap-2">
                   <Input id="dest" value={form.plex_destination} onChange={(e) => updateField("plex_destination", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="output" className="uppercase text-xs tracking-widest">Processed Output Path</Label>
-                <div className="flex gap-2">
-                  <Input id="output" value={form.output_base} onChange={(e) => updateField("output_base", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  <Button variant="outline" className="border-primary/50 hover:bg-primary hover:text-black"><FolderOpen className="w-4 h-4" /></Button>
+                  <FolderPicker kind="plex_destination" value={form.plex_destination} choose={p => updateField("plex_destination", p)} />
                 </div>
               </div>
             </div>
@@ -266,6 +399,7 @@ export default function SettingsPage() {
 
           <div className="space-y-4">
             <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">Radarr &amp; Sonarr (VO Detection)</h2>
+            {!external && <p className="text-sm">Prova abans de desar. Deixa la clau buida per conservar la desada per a la mateixa URL. Per HTTP les claus viatgen sense xifrar: introdueix-les des del mateix servidor.</p>}
             <div className="grid gap-6 bg-primary/5 p-6 border border-primary/20">
               {/* Radarr */}
               <div className="space-y-3 border border-primary/20 bg-black/30 p-4">
@@ -282,8 +416,8 @@ export default function SettingsPage() {
                     <Input id="radarr-url" value={form.radarr_url} onChange={(e) => updateField("radarr_url", e.target.value)} disabled={loading || saving} placeholder="http://192.168.30.x:7878" className="bg-black/50 border-primary/50 text-primary font-mono" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="radarr-key" className="uppercase text-xs tracking-widest">Radarr API Key</Label>
-                    <Input id="radarr-key" type="password" value={form.radarr_api_key} onChange={(e) => updateField("radarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />
+                    <Label htmlFor="radarr-key" className="uppercase text-xs tracking-widest">Radarr API Key {saved.radarr && "· desada"}</Label>
+                    {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="radarr-key" type="password" value={form.radarr_api_key} onChange={(e) => updateField("radarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-4 pt-2">
@@ -293,7 +427,7 @@ export default function SettingsPage() {
                   {radarrResult && (
                     <div className={`text-xs font-mono ${radarrResult.success ? "text-primary" : "text-red-400"}`}>
                       {radarrResult.success
-                        ? `OK ${radarrResult.app_name || "Radarr"} ${radarrResult.version} | ${radarrResult.item_count ?? 0} pel·lícules`
+                        ? `OK ${radarrResult.app_name || "Radarr"} ${radarrResult.version || ""}`
                         : `ERROR: ${radarrResult.error}`}
                     </div>
                   )}
@@ -315,8 +449,8 @@ export default function SettingsPage() {
                     <Input id="sonarr-url" value={form.sonarr_url} onChange={(e) => updateField("sonarr_url", e.target.value)} disabled={loading || saving} placeholder="http://192.168.30.x:8989" className="bg-black/50 border-primary/50 text-primary font-mono" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="sonarr-key" className="uppercase text-xs tracking-widest">Sonarr API Key</Label>
-                    <Input id="sonarr-key" type="password" value={form.sonarr_api_key} onChange={(e) => updateField("sonarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />
+                    <Label htmlFor="sonarr-key" className="uppercase text-xs tracking-widest">Sonarr API Key {saved.sonarr && "· desada"}</Label>
+                    {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="sonarr-key" type="password" value={form.sonarr_api_key} onChange={(e) => updateField("sonarr_api_key", e.target.value)} disabled={loading || saving} placeholder="X-Api-Key" className="bg-black/50 border-primary/50 text-primary font-mono" />}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-4 pt-2">
@@ -326,7 +460,7 @@ export default function SettingsPage() {
                   {sonarrResult && (
                     <div className={`text-xs font-mono ${sonarrResult.success ? "text-primary" : "text-red-400"}`}>
                       {sonarrResult.success
-                        ? `OK ${sonarrResult.app_name || "Sonarr"} ${sonarrResult.version} | ${sonarrResult.item_count ?? 0} sèries`
+                        ? `OK ${sonarrResult.app_name || "Sonarr"} ${sonarrResult.version || ""}`
                         : `ERROR: ${sonarrResult.error}`}
                     </div>
                   )}
@@ -382,7 +516,8 @@ export default function SettingsPage() {
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">qBittorrent</h2>
+            <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">qBittorrent {saved.qbittorrent && "· credencial desada"}</h2>
+            <p className="text-xs">Contrasenya o clau API. Per a Bearer, escriu Authorization com a capçalera.</p>
             <div className="grid gap-4 bg-primary/5 p-6 border border-primary/20">
               <div className="flex items-center justify-between border border-primary/20 bg-black/30 px-4 py-3">
                 <div>
@@ -408,42 +543,41 @@ export default function SettingsPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-pass" className="uppercase text-xs tracking-widest">Password</Label>
-                  <Input id="qbt-pass" type="password" value={form.password} onChange={(e) => updateField("password", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-pass" type="password" value={form.password} onChange={(e) => updateField("password", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key" className="uppercase text-xs tracking-widest">API Key</Label>
-                  <Input id="qbt-api-key" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key" type="password" value={form.api_key} onChange={(e) => updateField("api_key", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="qbt-api-key-header" className="uppercase text-xs tracking-widest">API Key Header</Label>
-                  <Input id="qbt-api-key-header" value={form.api_key_header} onChange={(e) => updateField("api_key_header", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
+                  {external ? <span className="text-sm">Configuració externa · no es desa al navegador</span> : <Input id="qbt-api-key-header" value={form.api_key_header} onChange={(e) => updateField("api_key_header", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="processed-category" className="uppercase text-xs tracking-widest">Processed Category</Label>
-                  <Input id="processed-category" value={form.processed_category} onChange={(e) => updateField("processed_category", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  {availableCategories.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {availableCategories.map((category) => (
-                        <button
-                          key={category}
-                          type="button"
-                          onClick={() => updateField("processed_category", category)}
-                          className={`border px-2 py-1 text-[10px] uppercase tracking-widest ${
-                            form.processed_category === category
-                              ? "border-primary bg-primary/20 text-primary"
-                              : "border-primary/30 text-primary/70 hover:bg-primary/10"
-                          }`}
-                        >
-                          {category}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {[...Object.keys(sources), "processed"].map(key => {
+                  const processed = key === "processed";
+                  const value = processed ? form.processed_category : sources[key];
+                  const id = processed ? "processed-category" : `source-category-${key}`;
+                  const missing = !availableCategories.includes(value);
+                  return <div key={id} className="grid gap-2 min-w-0">
+                    <Label htmlFor={id} className="uppercase text-xs tracking-widest">{processed ? "Destí · Processats" : `Origen · ${key}`}</Label>
+                    <select id={id} value={value} disabled={loading || saving || testing || !availableCategories.length}
+                      className="bg-black border border-primary/50 text-primary font-mono p-2 w-full"
+                      onChange={event => {
+                        const selected = event.target.value;
+                        if (processed) updateField("processed_category", selected);
+                        else { setSources(prev => ({...prev, [key]:selected})); setSaveSuccess(false); }
+                      }}>
+                      {missing && <option disabled value={value}>{value || "Tria una categoria"}</option>}
+                      {availableCategories.map(category => <option key={category} value={category}>{category}</option>)}
+                    </select>
+                    {!!availableCategories.length && missing && <small className="text-amber-400">Categoria no trobada. Tria el nom exacte i desa.</small>}
+                    {processed && !availableCategories.length && <small>Prem Test qBittorrent per carregar les categories.</small>}
+                  </div>;
+                })}
                 <div className="flex items-end justify-between border border-primary/20 bg-black/30 px-4 py-3">
                   <div>
                     <div className="uppercase text-xs tracking-widest text-primary/70">Auto-change Category</div>
@@ -462,7 +596,7 @@ export default function SettingsPage() {
                 {testResult && (
                   <div className={`text-xs font-mono ${testResult.success ? "text-primary" : "text-red-400"}`}>
                     {testResult.success
-                      ? `OK ${testResult.version} | API ${testResult.api_version} | ${testResult.categories_count} categories`
+                      ? `OK qBittorrent · ${testResult.categories_count} categories`
                       : `ERROR: ${testResult.error}`}
                   </div>
                 )}
@@ -476,6 +610,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="pt-4 flex items-center justify-end gap-4">
+            {saveError && <p role="alert" className="text-red-400 break-all">{saveError}</p>}
             {saveSuccess && (
               <span className="text-xs uppercase tracking-widest text-primary glow-text">
                 Configuració desada

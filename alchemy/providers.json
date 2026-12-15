@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "definitions": {
+    "movies-v3": {"adapter":"arr-v3", "capability":"original-language", "collection":"movie", "item":"movie"},
+    "series-v3": {"adapter":"arr-v3", "capability":"original-language", "collection":"series", "item":"series"},
+    "torrents-v2": {"adapter":"qbt-v2", "capability":"recategorize"}
+  },
+  "bindings": {
+    "radarr":{"provider":"movies-v3", "instance":"radarr"},
+    "tv-sonarr":{"provider":"series-v3", "instance":"sonarr"},
+    "delivery":{"provider":"torrents-v2", "instance":"qbittorrent"}
+  }
+}

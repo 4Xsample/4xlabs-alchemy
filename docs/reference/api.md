@@ -1,5 +1,27 @@
 # Referència de l’API local
 
+## Alchemy · pilot Rust
+
+`POST /api/pipeline/start` admet `audio_labels` opcional: `{"video-id":{"2":"VO + comentaris"}}`. La clau interior és l’índex d’àudio d’entrada `hb_index` seleccionat, no la posició de sortida. Màxim 100 caràcters sense controls. S’aplica a `name` i `handler_name` de la pista MP4 corresponent; un nom buit no imposa cap canvi.
+
+`GET /api/diagnostics/{report_id}` descarrega els segments conservats en ordre cronològic (`application/x-ndjson`, una línia JSON per esdeveniment); 404 si no hi ha registre. Usa `report_id` de l’informe, no `diagnostic_id` (correspon a `batch`). `diagnostic_available` indica disponibilitat en consultar l’informe.
+
+Als resums nous, `original_size` i `output_size` només sumen èxits amb totes dues mides conegudes. `size_delta` és sortida menys entrada en bytes: positiu indica creixement. `total_original_size` inclou també les entrades fallides conegudes; `total_output_size` suma les sortides reeixides. No calculis l’estalvi restant aquests dos totals.
+
+Contracte de [web.rs](../../alchemy/src/web.rs). El pilot comparteix la cua entre navegadors. Les escriptures requereixen l’origen de la web. L’API no és una interfície pública estable.
+
+| Operació | Resultat |
+|---|---|
+| `GET /api/autostart` | `available`, i si està disponible, `enabled` i `linger`. Sense l’auxiliar del pilot retorna `available: false`. |
+| `PUT /api/autostart` | Cos `{"enabled":true}` o `{"enabled":false}`. Comprova l’estat retornat per systemd. Independent del lot i del pla. Error 409 si no es confirma. |
+| `GET /api/config`, `PUT /api/config` | [Configuració parcial](configuration.md), sense retornar claus. Desar invalida el pla i requereix cua inactiva. |
+| `GET /api/folders` | `kind` i `path`; ruta buida per llistar arrels. `report` inclou noms de fitxer. |
+| `POST /api/arr/test`, `POST /api/qbittorrent/test` | Prova sense persistir. Consulta `success` i `error`. |
+| `POST /api/plan` | Amb `local_staging=false`, ignora Importar i Enviar encara que el client els demani. Utilitza `selection` retornat per iniciar el lot. |
+| `GET /api/status` | `local_staging`, `extract_done/total`, `transform_done/total` i `load_done/total` (parelles de camps amb prefix de fase). `waiting` indica una fila preparada per a la fase següent; `pending`, pendent d’entrar a la cua. `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
+
+## Transmutator · alfa Python
+
 API interna que consumeix Pipboy-Transfer. El contracte el defineixen [`src/web_server.py`](../../src/web_server.py) i [`client/src/lib/api.ts`](../../Pipboy-Transfer/client/src/lib/api.ts). El servidor serveix també el client estàtic al mateix origen. Per arrencar-lo només a loopback, segueix la [guia local](../guides/install-and-run.md).
 
 ## Configuració, escaneig i pla
@@ -22,7 +44,7 @@ API interna que consumeix Pipboy-Transfer. El contracte el defineixen [`src/web_
 
 ## Informes
 
-- `GET /api/report/latest`: últim informe disponible; `404` si no n’hi ha.
+- `GET /api/report/latest`: últim informe disponible; `404` si no n’hi ha. En Rust, `original_size` es captura abans de convertir o substituir el fitxer. Si la font és un directori, la mida desconeguda és `null`, no la mida de l’entrada del directori. `total_original_size` inclou totes les fonts de mida coneguda. `space_saved` i `compression_ratio` només comparen parelles reeixides amb les dues mides conegudes i no baixen de zero. Són diferències de mida multimèdia, no espai alliberat al disc.
 - `GET /api/report/history?limit=20`: retorna `reports`, amb les metadades dels informes. `limit` és enter, per defecte 20, limitat a l’interval 1–100.
 - `GET /api/report/{report_id}`: informe per identificador retornat a l’historial; `404` si no existeix.
 
@@ -36,4 +58,5 @@ L’API no és una interfície pública versionada. No té el model d’autentic
 
 - `GET /api/audition?key=…&track=1&start=0`: fragment WAV; `key` és l’`id` del vídeo del pla, `track` comença a 1 i `start` s’expressa en segons.
 - `GET /api/dialogue?key=…&start=0`: llista `times` de marques temporals orientatives; pot ser buida. No s’incorporen subtítols a la sortida.
+- **Només Rust experimental:** si el pla retorna `replacement_target` per a un vídeo local, `POST /api/pipeline/start` pot incloure’n l’identificador a `overwrite_ids` juntament amb `plan_id`. Sense inclusió explícita no se substitueix la font. No s’accepten rutes de destinació enviades pel client. Consulteu les restriccions de [laboratori](../../alchemy/README.md).
 - `POST /api/pipeline/start`: `disc_editions` associa cada identificador escollit a una etiqueta d’edició. Cal aportar també `audio_plan` per a cada muntatge triat. Si no hi ha mapa d’edicions no es processa cap disc. Si l’etiqueta és buida s’utilitza el número de playlist. Un pla obsolet o una selecció invàlida de disc retorna `409`; torna a generar el pla i revisa la selecció.

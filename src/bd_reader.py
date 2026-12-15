@@ -69,8 +69,16 @@ def describe(t):
                 stable=all(audio(x)==tracks and x.counts[0] and x.streams[0][0].pid==video.pid for x in clips))
 
 
+def load_bluray():
+    """Use the dynamic loader's search path, but never guess a different ABI."""
+    try:
+        return c.CDLL("libbluray.so.4")
+    except OSError as exc:
+        raise RuntimeError("Blu-ray support requires libbluray ABI 4") from exc
+
+
 def main(path, *args):
-    lib = c.CDLL('libbluray.so.4')
+    lib = load_bluray()
     ptr = c.c_void_p
     bd = bind(lib, 'open', ptr, c.c_char_p, c.c_char_p)(os.fsencode(path), None)
     if not bd:

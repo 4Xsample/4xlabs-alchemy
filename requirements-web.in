@@ -1,0 +1,9 @@
+# qBittorrent API integration
+qbittorrent-api>=2023.10.50
+
+# Configuration management
+pyyaml>=6.0
+
+# Web UI server (Fase 5)
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0

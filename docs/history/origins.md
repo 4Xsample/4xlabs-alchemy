@@ -2,6 +2,8 @@
 
 Nota històrica a partir de la documentació original del 25 de gener de 2026. Els scripts es descriuen com a antecedents, no com a comandes disponibles en aquest repositori. Per al comportament vigent, consulta l’[arquitectura](../architecture.md) i la [guia de processament](../guides/process-media.md).
 
+Els scripts Bash i el coordinador van precedir Git. Es van conservar pel seu valor històric i personal. El repositori es va crear per anar més enllà d’aquells scripts: el primer commit (`2b11d1c`) ja conté Python i la nota d’orígens. `transmutator-final-alpha` (`a8eea32`) identifica l’última alfa de referència. Alchemy continua la mateixa història Git; no es reconstrueixen commits anteriors ficticis.
+
 ## Flux original
 
 ```text

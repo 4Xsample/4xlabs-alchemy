@@ -19,19 +19,25 @@ export interface PipelineSelection {
 }
 
 export interface ArrServiceConfig {
+  credential_configured?: boolean;
   enabled: boolean;
   url: string;
   api_key: string;
 }
 
 export interface ApiConfig {
+  local_staging?: boolean;
+  diagnostics?: {level:string; days:number};
+  concurrency?: { video: number; audio: number; serial: boolean };
+  video?: { preset_movies: string; preset_series: string };
+  external_credentials?: boolean;
   paths: {
     torrent_base: string;
     tmp_staging: string;
-    output_base: string;
     plex_destination: string;
   };
   qbittorrent: {
+    credential_configured?: boolean;
     enabled: boolean;
     host: string;
     port: number;
@@ -72,11 +78,13 @@ export interface PlanAudioTrack {
   detail: string;
   is_vo: boolean;
   is_commentary: boolean;
+  is_description?: boolean;
   is_dub: boolean;
   is_latino: boolean;
 }
 
 export interface PlanVideoItem {
+  replacement_target?: string;
   fingerprint: string;
   disc?: { id: string; playlist: number; playlists: number[]; duration: number; chapters: number; clips: number; group: string; hdr: boolean };
   id: string;
@@ -85,7 +93,7 @@ export interface PlanVideoItem {
   display_title: string;
   category: BackendCategory;
   series_group: string | null;
-  origin: "tmp" | "torrent";
+  origin: "tmp" | "torrent" | "local";
   source_resolution: string;
   target_resolution: string;
   vo_lang: string | null;
@@ -97,6 +105,7 @@ export interface PlanVideoItem {
 }
 
 export interface ExecutionPlan {
+  plan_id?: string;
   disc_errors?: string[];
   selection: Record<BackendCategory, PipelineSelection>;
   audio_priority: string[];
@@ -122,6 +131,10 @@ export interface ExecutionPlan {
 }
 
 export interface StatusFileRow {
+  phase?: PipelinePhase;
+  media_type?: "video" | "audio";
+  eta?: string;
+  transfer?: PipelineStatus["transfer"];
   id: string;
   path?: string;
   name: string;
@@ -131,6 +144,13 @@ export interface StatusFileRow {
 }
 
 export interface PipelineStatus {
+  local_staging?: boolean;
+  extract_done?: number;
+  extract_total?: number;
+  transform_done?: number;
+  transform_total?: number;
+  load_done?: number;
+  load_total?: number;
   pipeline: PipelineState;
   phase: PipelinePhase;
   files: StatusFileRow[];
@@ -138,6 +158,7 @@ export interface PipelineStatus {
   current_file: string;
   current_progress: number;
   current_eta: string;
+  transfer?: { step: string; bytes: number; total: number; speed: number } | null;
   last_error: string;
   started_at: number | null;
   finished_at: number | null;
@@ -149,6 +170,10 @@ export interface PipelineStatus {
 }
 
 export interface PersistedReport {
+  transform_done?: number;
+  transform_total?: number;
+  report_id?: string;
+  diagnostic_available?: boolean;
   timestamp: string;
   extract_done: number;
   extract_total: number;
@@ -259,7 +284,7 @@ export async function getConfig(): Promise<ApiConfig> {
   return res.json();
 }
 
-export async function saveConfig(payload: Partial<ApiConfig>): Promise<void> {
+export async function saveConfig(payload: Partial<Omit<ApiConfig, "paths">> & {paths?: Partial<ApiConfig["paths"]>}): Promise<void> {
   await apiRequest("PUT", "/api/config", payload);
 }
 
@@ -318,8 +343,11 @@ export async function fetchExecutionPlan(
 }
 
 export interface StartPipelineOptions {
+  overwrite_ids?: string[];
+  plan_id?: string;
   pipeline_selection?: Record<BackendCategory, PipelineSelection>;
   audio_plan?: Record<string, number[]>;
+  audio_labels?: Record<string, Record<number, string>>;
   excluded_ids?: string[];
   disc_editions?: Record<string, string>;
 }

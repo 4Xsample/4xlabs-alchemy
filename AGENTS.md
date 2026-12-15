@@ -1,6 +1,6 @@
-# Treballar amb Transmutator
+# Treballar amb 4Xlabs Alchemy
 
-- GitLab és la font de veritat. Per a Alchemy, treballa en branques curtes des de `develop/alchemy` i adreça-hi les merge requests. `main` conserva l’alfa estable. Vegeu D012 al registre de decisions.
+- GitLab és la font de veritat. Per a Alchemy, treballa en branques curtes des de `develop/alchemy` i adreça-hi les merge requests. Cada fase fora de l’alfa requereix commit i push a la branca de treball, amb verificació del SHA remot. No modifiquis l’alfa estable (`main` ni la instal·lació en ús) sense confirmació prèvia. Vegeu D012 i D026 al registre de decisions. Durant la preparació de la beta, prioritza estabilitat, empaquetament i regressions.
 - Llegeix el [context del projecte](docs/PROJECT_CONTEXT.md) i el [registre de decisions](docs/decision-log.md) abans de canviar el comportament. Si canvia el contracte, actualitza també la guia o la referència afectada.
 - Per aplicar els estàndards 4Xlabs, consulta l’índex local `~/Documents/standards/README.md` i segueix els enllaços a Desenvolupament i Documentació. Si el canvi afecta un desplegament o la xarxa, consulta també l’estàndard corresponent. No incorporis dades de l’operador ni topologia interna al repo.
 - Executa les proves en una còpia amb configuració sintètica i sense serveis reals: `./setup_venv.sh --dev` i `./venv/bin/python -m pytest -q`. Per a canvis web, executa a `Pipboy-Transfer/` `npm ci`, `npm run check` i `npm run build`. Consulta la [guia de verificació](docs/guides/install-and-run.md#verificació-per-a-desenvolupament).

@@ -84,8 +84,16 @@ def test_file_detection():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("--tui", "-t"):
-        from .app import run_app
+    if len(sys.argv) > 1 and sys.argv[1] == "--bd-reader":
+        from .bd_reader import main
+        main(*sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] in ("--tui", "-t"):
+        try:
+            from .app import run_app
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"textual", "rich"}:
+                raise
+            sys.exit("Per activar la TUI, executa ./setup_venv.sh sense --web.")
         run_app()
     elif len(sys.argv) > 1 and sys.argv[1] in ("doctor", "--doctor"):
         print(render_diagnostics())

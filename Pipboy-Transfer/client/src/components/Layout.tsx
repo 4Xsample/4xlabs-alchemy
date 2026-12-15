@@ -87,8 +87,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       
       {/* Top Bar */}
       <header className="border-b-2 border-primary/50 p-4 flex justify-between items-end relative z-10 bg-background/90 backdrop-blur-sm">
-        <div className="flex gap-6 items-baseline">
-          <h1 className="text-4xl font-display font-bold glow-text tracking-widest">PIP-MANAGER 3000</h1>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 items-center">
+          <div>
+            <h1 className="text-4xl font-display font-bold glow-text tracking-widest normal-case">4Xlabs</h1>
+            <div className="text-xs tracking-widest text-primary/75 normal-case [text-shadow:none]">Media Processing Suite</div>
+          </div>
           <nav className="flex gap-4 text-lg">
             <Link
               href="/"
@@ -136,7 +139,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <SignatureMark />
             </div>
             <div className="flex flex-col items-end">
-              <div className="text-xs text-primary/70 uppercase tracking-widest">Vault-Tec Ops</div>
+              <div className="text-xs text-primary/70 uppercase tracking-widest">Alchemy · Alfa</div>
               <div className="text-xl font-display">{time}</div>
             </div>
           </div>
@@ -161,9 +164,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Footer */}
       <footer className="border-t-2 border-primary/50 p-2 px-6 flex justify-between text-xs text-primary/60 uppercase tracking-wider relative z-10 bg-background">
         <div className="flex gap-4">
-          <span>HP: 100/100</span>
-          <span>AP: 95/100</span>
-          <span>RADS: 0</span>
+          <span className="normal-case">Powered by Transmutator</span>
         </div>
         <div>
           SYS.STATUS: ONLINE

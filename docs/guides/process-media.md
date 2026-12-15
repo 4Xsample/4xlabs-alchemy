@@ -1,5 +1,7 @@
 # Processar i revisar un lot de mèdia
 
+Aquesta guia descriu l’alfa Python. Per a la gestió de temporals, l’enviament i els informes del pilot Rust, segueix la [guia d’Alchemy](alchemy-pilot.md).
+
 Fes el primer recorregut amb fitxers sintètics o còpies descartables i amb les integracions desactivades. La conversió pot eliminar còpies del staging i l’enviament retira fitxers de sortida que ja s’han transferit.
 
 ![Pantalla inicial en repòs amb els selectors Importar, Convertir i Enviar per a música, sèries i pel·lícules](../screenshots/01-web-home.png)
