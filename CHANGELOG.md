@@ -6,6 +6,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+- Recuperat el context històric de la selecció de fases i el pas de la TUI al control web a les [fites de desenvolupament](docs/history/milestones.md).
+
 ## [0.1.0-beta.1-arch.2] — 2026-12-16
 
 - Revisió pública del paquet Arch amb verificació OpenPGP, crèdits, text LGPL 2.1, metadades d’Alchemy i favicon 4X. Retirada la captura de la plantilla. Motor sense canvis.
