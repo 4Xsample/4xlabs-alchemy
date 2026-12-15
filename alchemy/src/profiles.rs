@@ -95,7 +95,7 @@ pub fn import(path: &Path) -> Result<()> {
         let name = cfg["video"][k].as_str().context("Nom absent")?;
         select(&doc, name)?;
         println!(
-            "{name}: candidat experimental; decomb, retall, DRC, color i alineació sense garantia de paritat; subtítols exclosos."
+            "{name}: beta tancada; decomb, retall, DRC, color i alineació sense garantia de paritat; subtítols exclosos."
         );
     }
     config::write(&config::base("DATA")?.join("presets.json"), &bytes, false)

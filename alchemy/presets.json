@@ -1,0 +1,77 @@
+{
+  "VersionMajor": 72,
+  "VersionMinor": 0,
+  "VersionMicro": 0,
+  "PresetList": [
+    {
+      "PresetName": "4Xmovie",
+      "Folder": false,
+      "FileFormat": "av_mp4",
+      "VideoEncoder": "x264",
+      "VideoQualityType": 2,
+      "VideoQualitySlider": 22,
+      "VideoFramerate": "30",
+      "VideoFramerateMode": "cfr",
+      "VideoPreset": "slow",
+      "VideoProfile": "high",
+      "VideoLevel": "4.1",
+      "VideoTune": "",
+      "VideoOptionExtra": "",
+      "PictureWidth": 1920,
+      "PictureHeight": 1080,
+      "PictureKeepRatio": true,
+      "PictureAllowUpscaling": false,
+      "PictureAutoCrop": true,
+      "PictureDeinterlaceFilter": "decomb",
+      "PictureDenoiseFilter": "off",
+      "PictureDetelecine": "off",
+      "PictureRotate": "angle=0:hflip=0",
+      "AudioList": [
+        {
+          "AudioEncoder": "av_aac",
+          "AudioMixdown": "stereo",
+          "AudioSamplerate": "auto",
+          "AudioTrackQualityEnable": false,
+          "AudioBitrate": 160,
+          "AudioTrackGainSlider": 3.8,
+          "AudioTrackDRCSlider": 1.9
+        }
+      ]
+    },
+    {
+      "PresetName": "4Xseries",
+      "Folder": false,
+      "FileFormat": "av_mp4",
+      "VideoEncoder": "x264",
+      "VideoQualityType": 2,
+      "VideoQualitySlider": 26,
+      "VideoFramerate": "30",
+      "VideoFramerateMode": "cfr",
+      "VideoPreset": "slow",
+      "VideoProfile": "main",
+      "VideoLevel": "3.1",
+      "VideoTune": "fastdecode",
+      "VideoOptionExtra": "",
+      "PictureWidth": 1280,
+      "PictureHeight": 720,
+      "PictureKeepRatio": true,
+      "PictureAllowUpscaling": false,
+      "PictureAutoCrop": true,
+      "PictureDeinterlaceFilter": "decomb",
+      "PictureDenoiseFilter": "off",
+      "PictureDetelecine": "off",
+      "PictureRotate": "angle=0:hflip=0",
+      "AudioList": [
+        {
+          "AudioEncoder": "av_aac",
+          "AudioMixdown": "stereo",
+          "AudioSamplerate": "auto",
+          "AudioTrackQualityEnable": false,
+          "AudioBitrate": 160,
+          "AudioTrackGainSlider": 3.8,
+          "AudioTrackDRCSlider": 1.9
+        }
+      ]
+    }
+  ]
+}

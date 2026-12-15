@@ -498,6 +498,7 @@ esac"""}.items():
             assert len(call("/api/report/history")["reports"]) == (3 if real else 2)
             if server:
                 assert events == ['parse', 'confirmed'], events
+                assert not call('/api/status')['qbittorrent']['actions']
                 server.shutdown()
                 server.server_close()
                 print('OK: second provider, VO, credentials, post-delivery category exactly once')

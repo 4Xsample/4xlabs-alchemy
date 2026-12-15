@@ -322,7 +322,8 @@ fn failures_preserve_source() -> Result<()> {
     assert!(!dest.exists());
     j["fingerprint"] = json!(storage::stamp(&src)?);
     j["interrupt"] = json!(true);
-    assert!(publish(&q, &src, &dest, &j, &[1], copy).is_err());
+    let failure = publish(&q, &src, &dest, &j, &[1], copy).unwrap_err();
+    assert_eq!(failure.to_string(), "interrupció simulada", "{failure:#}");
     assert_eq!(storage::digest(&dest)?, digest);
     assert!(dir.join(".alchemy-replacement.json").exists());
     assert!(publish(&q, &src, &dest, &j, &[1], copy).is_err());
