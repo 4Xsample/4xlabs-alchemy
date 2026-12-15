@@ -170,3 +170,10 @@
 - **Context i opcions:** el resum no permet distingir creixement, còpia incompleta i rebuig de durada. El diari general barreja processos i bolcar-hi tota la configuració exposaria secrets.
 - **Decisió:** registre JSONL separat de l’informe, identificadors de pla i fitxer, rotació fixa i retenció configurable en dies. `DEBUG` per defecte; arguments multimèdia complets a `TRACE`. No registrar credencials d’integracions ni peticions completes. Comparar només parelles de mides conegudes i reeixides.
 - **Conseqüències:** la rotació pot perdre l’inici d’un lot llarg. Els informes sobreviuen a la caducitat del diagnòstic. El registre és privat i no anònim. No es relaxa la verificació ni es canvia la codificació.
+
+## D022 — Carpetes del servidor sense llista prèvia al pilot
+
+- **Data:** 2026-12-15. **Estat:** adoptada per al pilot supervisat. Actualitza D020.
+- **Context:** una carpeta escrivible del sistema podia ser invisible per al servei i rebutjada pel validador. Afegir excepcions per muntatge obligava a reiniciar i no resolia la tria des de la web.
+- **Decisió:** el pilot utilitza els muntatges vius i permisos del compte, sense elevar privilegis. El selector i la cua apliquen el mateix criteri. L’espera d’arrencada usa els muntatges de `fstab` de les rutes desades.
+- **Conseqüències:** només per a xarxa de confiança: els clients poden explorar directoris i dirigir les operacions del servei. Es mantenen la verificació de còpies, la no-substitució per defecte i l’aïllament de les proves.

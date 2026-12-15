@@ -110,11 +110,11 @@ fn api(
                 for e in dir.read_dir()? {
                     let e = e?;
                     let name = e.file_name().to_string_lossy().into_owned();
-                    if name.starts_with('.') {
+                    if !jobs::host_paths() && name.starts_with('.') {
                         continue;
                     }
                     let ty = e.file_type()?;
-                    if ty.is_dir() {
+                    if ty.is_dir() || (jobs::host_paths() && ty.is_symlink() && e.path().is_dir()) {
                         folders.push(e.path());
                     } else if key == "report" && ty.is_file() {
                         files.push(name);
@@ -173,7 +173,14 @@ fn api(
             if let Some(paths) = body["paths"].as_object() {
                 for (key, v) in paths {
                     if let Some(path) = v.as_str().filter(|x| !x.is_empty()) {
-                        jobs::checked(&app.scope, key, path)?;
+                        let dir = jobs::checked(&app.scope, key, path)?;
+                        ensure!(
+                            dir.parent().is_some(),
+                            "Tria una carpeta, no l’arrel del sistema"
+                        );
+                        if jobs::host_paths() {
+                            c["paths"][key] = json!(dir);
+                        }
                     }
                 }
             }

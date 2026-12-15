@@ -14,7 +14,13 @@ use std::{
 pub fn now() -> f64 {
     chrono::Utc::now().timestamp_millis() as f64 / 1000.
 }
+pub fn host_paths() -> bool {
+    std::env::var("ALCHEMY_HOST_PATHS").as_deref() == Ok("1")
+}
 pub fn bases(scope: &Path, key: &str) -> Vec<PathBuf> {
+    if host_paths() {
+        return vec![PathBuf::from("/")];
+    }
     let mut roots = Vec::new();
     if std::env::var_os("ALCHEMY_SUPERVISED_LAN").is_some() {
         for name in ["Entrada", "Treball", "Lliurament"] {
@@ -58,11 +64,12 @@ pub fn bases(scope: &Path, key: &str) -> Vec<PathBuf> {
 }
 pub fn checked(scope: &Path, key: &str, path: &str) -> Result<PathBuf> {
     let p = Path::new(path);
-    let canonical = p.canonicalize().with_context(|| {
-        format!("{key}: no es pot accedir a {path}. Tria una carpeta del servidor.")
-    })?;
+    ensure!(p.is_absolute(), "{key}: cal una ruta absoluta");
+    let canonical = p
+        .canonicalize()
+        .map_err(|e| anyhow::anyhow!("{key}: {path}: {e}"))?;
     ensure!(
-        p == canonical
+        (host_paths() || p == canonical)
             && canonical.is_dir()
             && bases(scope, key).iter().any(|r| canonical.starts_with(r)),
         "{key}: ruta no disponible al pilot: {path}"
@@ -83,7 +90,9 @@ fn root(cfg: &V, key: &str, c: &str, scope: &Path) -> Result<PathBuf> {
     checked(scope, key, cfg["paths"][key].as_str().unwrap_or(""))?;
     let d = storage::root(cfg, key, c)?;
     ensure!(
-        (matches!(key, "torrent_base" | "plex_destination") || d.starts_with(scope)) && d != scope,
+        host_paths()
+            || ((matches!(key, "torrent_base" | "plex_destination") || d.starts_with(scope))
+                && d != scope),
         "Ruta fora de la carpeta de proves"
     );
     Ok(d)

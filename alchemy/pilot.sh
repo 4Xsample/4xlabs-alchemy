@@ -21,7 +21,6 @@ case ${1:-} in
     for p in "$config/$app" "$data/$app" "$state/$app" "$unit" "$root"; do
       if [[ -e $p || -L $p ]]; then printf 'Ja existeix: %s\n' "$p" >&2; exit 1; fi
     done
-    command -v bwrap >/dev/null
     "$src/usr/bin/$app" doctor
     mkdir -p "$release" "$config/$app" "$state/$app" "$(dirname "$unit")"
     cp -R "$src/usr" "$release/"
@@ -65,16 +64,15 @@ WantedBy=default.target
 PY
     ;;
   wait-mounts)
-    # A bind made too early would keep showing the empty mount point after boot.
+    # Wait for declared mounts so delivery does not land under an empty mount point.
     python3 - "$config/$app" <<'PY'
 import json, subprocess, sys, time
 from pathlib import Path
 conf = Path(sys.argv[1])
-roots = []
-for name in ('sources', 'targets'):
-    file = conf / name
-    if file.exists():
-        roots.extend(Path(p) for p in file.read_text().splitlines() if p.startswith('/'))
+saved = conf / 'config.json'
+paths = json.loads(saved.read_text()).get('paths', {}) if saved.exists() else {}
+roots = [Path(paths[k]) for k in ('torrent_base', 'tmp_staging', 'plex_destination')
+         if isinstance(paths.get(k), str) and paths[k].startswith('/')]
 if roots:
     table = subprocess.run(['findmnt','--fstab','--json','--output','TARGET'], capture_output=True)
     if table.returncode and Path('/etc/fstab').exists() and any(line.strip() and not line.lstrip().startswith('#') for line in Path('/etc/fstab').read_text().splitlines()):
@@ -83,7 +81,8 @@ if roots:
     required = {m for m in mounts if m != Path('/') and any(r.is_relative_to(m) for r in roots)}
     while True:
         live = {Path(line.split()[4].replace(r'\040',' ')) for line in Path('/proc/self/mountinfo').read_text().splitlines() if ' - autofs ' not in line}
-        if all(r.is_dir() for r in roots) and required <= live:
+        for r in roots: r.is_dir()  # trigger automounts; missing folders remain editable
+        if required <= live:
             break
         print('Esperant els volums del pilot; reintent en 10 s', flush=True)
         time.sleep(10)
@@ -126,32 +125,11 @@ PY
     helper=$!
     trap 'kill "$helper" 2>/dev/null || true' EXIT
     for _ in {1..100}; do [[ -S $socket ]] && break; sleep .03; done
-    mounts=()
-    sources=''
-    if [[ -f $config/$app/sources ]]; then
-      while IFS= read -r dir || [[ -n $dir ]]; do
-        [[ -n $dir && $dir != *:* && $dir != / && -d $dir && $(realpath -- "$dir") == "$dir" ]] || continue
-        mounts+=(--ro-bind "$dir" "$dir")
-        sources+=${sources:+:}$dir
-      done < "$config/$app/sources"
-    fi
-    targets=''
-    if [[ -f $config/$app/targets ]]; then
-      while IFS= read -r dir || [[ -n $dir ]]; do
-        [[ -n $dir && $dir != *:* && $dir != / && -d $dir && $(realpath -- "$dir") == "$dir" ]] || continue
-        mounts+=(--bind "$dir" "$dir")
-        targets+=${targets:+:}$dir
-      done < "$config/$app/targets"
-    fi
-    bwrap --die-with-parent --unshare-pid --unshare-ipc --clearenv --setenv ALCHEMY_BOOT_SOCKET "$socket" --setenv ALCHEMY_TARGETS "$targets" "${mounts[@]}" --setenv ALCHEMY_SOURCES "$sources" \
-      --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
-      --proc /proc --dev /dev --tmpfs /tmp --ro-bind /etc /etc \
-      --setenv HOME "$HOME" --setenv PATH /usr/bin --setenv ALCHEMY_SUPERVISED_LAN 1 \
-      --setenv XDG_CONFIG_HOME "$config" --setenv XDG_DATA_HOME "$data" --setenv XDG_STATE_HOME "$state" \
-      --ro-bind "$data/$app" "$data/$app" --bind "$config/$app" "$config/$app" --bind "$state/$app" "$state/$app" \
-      --ro-bind "$root" "$root" --bind "$root/Treball" "$root/Treball" \
-      --bind "$root/Lliurament" "$root/Lliurament" \
-      --chdir "$root" "$bin" web "$root" "$web" 1313
+    # Use the service account's live mount namespace, including later mounts.
+    cd "$root"
+    env -i HOME="$HOME" PATH=/usr/bin XDG_CONFIG_HOME="$config" XDG_DATA_HOME="$data" \
+      XDG_STATE_HOME="$state" ALCHEMY_BOOT_SOCKET="$socket" ALCHEMY_HOST_PATHS=1 \
+      ALCHEMY_SUPERVISED_LAN=1 "$bin" web "$root" "$web" 1313
     ;;
   *) printf 'pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE | run\n' >&2; exit 2;;
 esac

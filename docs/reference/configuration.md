@@ -11,7 +11,7 @@ Directori `4xlabs-alchemy` sota cada base XDG absoluta; alternatives `~/.config`
 | `diagnostics.days` | Enter d’1 a 90; 14 per defecte. Caducitat per última escriptura sota `$XDG_STATE_HOME/4xlabs-alchemy/diagnostics`. Rotació de quatre segments de 4 MiB per pla, no un límit global. |
 | `concurrency.serial` | `true` per defecte: un sol fitxer per lot alhora. |
 | `concurrency.video`, `concurrency.audio` | En paral·lel, enters d’1 a 16 per tipus. No són fils del còdec. |
-| `sources`, `targets` | Fitxers opcionals de configuració, una arrel absoluta canònica existent per línia, sense dos punts. Lectura per a orígens, escriptura per a destins. Evita superposicions. Totes les arrels han d’estar disponibles en arrencar. |
+| `ALCHEMY_HOST_PATHS=1` | Activat per `pilot.sh run`, independent de l’escolta LAN. Origen, temporals i destí admeten carpetes accessibles al compte del servei, locals o muntades. `sources` i `targets` ja no són necessaris. Les proves aïllades no activen aquest mode per defecte. |
 | `web-credentials/` | Credencials privades per servei i URL, fora del JSON general. Les credencials gestionades per systemd tenen preferència. |
 | Arrencada | Estat de `4xlabs-alchemy.service` a systemd d’usuari, no una clau de `config.json`. |
 

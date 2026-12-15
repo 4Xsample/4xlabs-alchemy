@@ -4,7 +4,7 @@
 
 ## Per reprendre la feina
 
-**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D021](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D022](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
 

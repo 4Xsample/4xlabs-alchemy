@@ -26,7 +26,7 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 
 ## Comprovar fitxers i arrencada sense sessió
 
-1. Configura els volums de xarxa al sistema, no només al gestor de fitxers gràfic. Revisa les arrels `sources` i `targets` a la [referència](../reference/configuration.md). Comprova permisos efectius del compte i disponibilitat del directori personal sense desbloqueig gràfic.
+1. Configura els volums de xarxa al sistema, no només al gestor de fitxers gràfic. A Configuració → Arrels → `/`, navega fins a la carpeta o escriu-ne el camí absolut. Els [muntatges](../reference/configuration.md) són els del servidor, no els del navegador. Qualsevol client amb accés al pilot pot explorar aquests directoris i configurar destinacions amb els permisos del servei. Comprova permisos efectius del compte i disponibilitat del directori personal sense desbloqueig gràfic.
 2. En un reinici programat amb la cua en repòs, abans d’iniciar sessió al servidor, obre la web des d’un altre equip. A Configuració, navega per l’origen i comprova les categories. La pàgina d’estat no és suficient per acreditar accés a les dades.
 3. Processa una còpia descartable. Comprova que el fitxer final s’obre, que l’informe indica el destí real i que l’original no ha canviat. No s’han de reprendre automàticament lots interromputs.
 

@@ -77,7 +77,13 @@ esac"""}.items():
                 if (d/'boot.sock').is_socket(): break
                 time.sleep(.02)
             assert (d/'boot.sock').is_socket()
-        service = sp.Popen([binary, "web", d, client, "0"], env=env, stdout=sp.PIPE, text=True)
+        scope = d
+        if os.environ.get('ALCHEMY_HOST_PATHS') == '1':
+            env['ALCHEMY_HOST_PATHS'] = '1'
+            scope = d / 'workspace'
+            scope.mkdir()
+            (scope / '.alchemy-test').touch()
+        service = sp.Popen([binary, "web", scope, client, "0"], env=env, stdout=sp.PIPE, text=True)
         try:
             base = service.stdout.readline().strip()
             assert base.startswith("http://127.0.0.1:")
@@ -150,7 +156,17 @@ esac"""}.items():
             from urllib.parse import urlencode
             def folders(kind, path):
                 return call('/api/folders?' + urlencode(dict(kind=kind, path=str(path))))
-            assert paths['torrent_base'] in folders('torrent_base', '')['folders']
+            if scope != d:
+                for kind, path in paths.items():
+                    assert '/' in folders(kind, '')['folders']
+                    assert folders(kind, path + '/')['path'] == path
+                alias = d / 'destí amb espais'
+                alias.symlink_to(paths['plex_destination'], target_is_directory=True)
+                call('/api/config', {'paths': {'plex_destination': str(alias) + '/'}}, 'PUT')
+                assert call('/api/config')['paths'] == paths
+                print('OK host paths: browse, save, resolve alias outside workspace')
+            else:
+                assert paths['torrent_base'] in folders('torrent_base', '')['folders']
             assert str(d / 'torrent_base/radarr') in folders('torrent_base', paths['torrent_base'])['folders']
             try:
                 call('/api/config', {'paths': {'torrent_base': str(d / 'missing')}}, 'PUT')
