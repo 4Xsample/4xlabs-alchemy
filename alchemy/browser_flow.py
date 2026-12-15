@@ -57,6 +57,9 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         session = '/session/'+wd('/session',{'capabilities':{'alwaysMatch':{'goog:chromeOptions':opts}}})['sessionId']
         wd('/url', {'url':base+'/settings'})
         wait('document.querySelector("#radarr-key:enabled")')
+        assert js('document.querySelector("header h1").textContent') == '4Xlabs'
+        assert js('document.querySelector("header").textContent.includes("Media Processing Suite")')
+        assert js('document.querySelector("footer").textContent.includes("Powered by Transmutator")')
         assert js('document.querySelectorAll("input[type=password]").length') == 4
         for index, name in enumerate(('Radarr','Sonarr','qBittorrent'),1):
             click('Test '+name)
