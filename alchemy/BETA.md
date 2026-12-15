@@ -4,12 +4,36 @@ Arch Linux x86-64 · 0.1.0-beta.1 · Powered by Transmutator
 
 ## Instal·lació nova
 
-Només per a participants de la prova supervisada. No instal·lis sobre el pilot manual: la seva unitat apunta a una còpia privada. Utilitza un compte de prova diferent, en una màquina o VM sense cap altre servei al port 1313. No cal HandBrake: s’inclouen els perfils JSON 4Xmovie i 4Xseries. FFmpeg és una dependència del sistema.
+Descàrrega pública per a proves supervisades. El programa de proves continua sent tancat. No instal·lis sobre el pilot manual: la seva unitat apunta a una còpia privada. Utilitza un compte de prova diferent, en una màquina o VM sense cap altre servei al port 1313. No cal HandBrake: s’inclouen els perfils JSON 4Xmovie i 4Xseries. FFmpeg és una dependència del sistema.
 
-Comprova el SHA-256 per un canal de confiança. El paquet privat no té signatura de distribució. No desactivis la política de signatures de pacman. Des de la carpeta de la descàrrega, en un sistema actualitzat:
+### Verificació del paquet signat
+
+Descarrega el paquet de la Release de GitLab amb `SHA256SUMS`, `.sig` i `4Xlabs-signing.asc`. La signatura cobreix el paquet Arch, no el ZIP, el manual ni l’etiqueta Git. Confirma per un canal independent les empremtes completes de la clau principal i de la subclau de signatura. No et refiïs exclusivament de la clau inclosa al ZIP.
+
+Desa tots els fitxers en una carpeta buida. Des d’aquesta carpeta, amb Bash i GnuPG:
 
 ```bash
-sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-1-x86_64.pkg.tar.zst
+(
+  set -euo pipefail
+  pkg=4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
+  grep -F "  $pkg" SHA256SUMS | sha256sum --strict -c -
+  export GNUPGHOME=$(mktemp -d)
+  trap 'rm -rf -- "$GNUPGHOME"' EXIT
+  gpg --batch --import 4Xlabs-signing.asc
+  gpg --batch --status-fd 1 --verify "$pkg.sig" "$pkg" | awk '
+    $2=="VALIDSIG" && $3=="2315FB092D63D5C96D356F0744847F1423CF3B91" && $NF=="D525A49715EE8E8EA604E77123170AF9B86EF9EA" {ok=1}
+    END {if (!ok) exit 1; print "Signatura de 4Xlabs verificada"}'
+)
+```
+
+Si falla la suma, la signatura o la comprovació de les empremtes, no instal·lis el paquet. El clauer temporal no canvia la confiança de pacman. Si pacman no reconeix el signant, demana a l’administrador que validi la clau abans de continuar.
+
+### Instal·lació amb pacman
+
+Per instal·lar, conserva la signatura al costat del paquet. No desactivis la política de signatures de pacman. Des de la carpeta de la descàrrega, en un sistema actualitzat:
+
+```bash
+sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
 4xlabs-alchemy --version
 4xlabs-alchemy doctor
 4xlabs-alchemy-service init "$HOME/Alchemy-Beta"

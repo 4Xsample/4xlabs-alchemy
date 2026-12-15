@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a private, uninstalled Arch x86-64 candidate, entirely from Git.
+# Build an uninstalled Arch x86-64 candidate, entirely from Git.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rev=$(git rev-parse --verify "${1:-HEAD}^{tree}")
@@ -26,7 +26,8 @@ mkdir -p pkg
 cc -O2 -Wall -Wextra alchemy/reader.c -lbluray -o pkg/alchemy-bd
 cp "$target/release/4xlabs-alchemy" pkg/
 cp -r Pipboy-Transfer/dist/public pkg/
-cp LICENSE alchemy/{README.md,BETA.md,presets.json,pilot.sh} pkg/
+cp LICENSE alchemy/{README.md,BETA.md,CREDITS.md,presets.json,pilot.sh} pkg/
+cp /usr/share/licenses/spdx/LGPL-2.1-only.txt pkg/
 python3 alchemy/notices.py Pipboy-Transfer pkg/THIRD-PARTY.txt
 rm pkg/public/client-licenses.json
 printf '%s\n' "$rev" > pkg/SOURCE_TREE
