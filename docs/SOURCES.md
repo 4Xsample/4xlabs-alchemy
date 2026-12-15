@@ -1,5 +1,11 @@
 # Fonts i referències externes
 
+## Operació sense sessió · 2026-12-15
+
+- `loginctl(1)`, systemd 262: `enable-linger` i `show-user` per a la persistència del gestor d’usuari abans de l’inici de sessió i després de sortir-ne.
+- `systemctl(1)`, systemd 262: `--user`, `enable`, `disable`, `is-enabled` i `is-active`. L’habilitació no és l’estat d’execució.
+- `findmnt(8)` d’util-linux i `/proc/self/mountinfo`: contrast dels punts de muntatge declarats a `fstab` amb els presents abans d’obrir la web.
+
 ## Adaptadors experimentals · 2026-12-14
 
 - [Radarr API](https://radarr.video/docs/api/) i [Sonarr API](https://sonarr.tv/docs/api/): cua i parseig amb metadades explícites. El candidat només cobreix la família v3, no pressuposa compatibilitat amb Sonarr v5.

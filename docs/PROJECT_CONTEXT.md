@@ -4,27 +4,21 @@
 
 ## Per reprendre la feina
 
-La font de veritat és el repositori de GitLab. Abans de reprendre la feina, actualitza les referències remotes i compara la branca local amb `origin/develop/alchemy`; no sobreescriguis canvis locals. Llegeix [AGENTS.md](../AGENTS.md), les decisions [D008–D016](decision-log.md) i el [flux actual](guides/process-media.md). La marca i el repartiment de responsabilitats estan decidits. L’arquitectura objectiu és Rust amb FFmpeg extern (C2, D013). FFmpeg i FFprobe provenen del sistema. Conservar la web actual; la TUI queda fora de la migració. Identitat objectiu: `4xlabs-alchemy`. Credencials externes per instància. Vegeu D014–D016 abans d’implementar aquests canvis. L’alfa `a8eea32` és la referència; `bf7cb49` retira `psutil`. Els [resultats de C](../bench/RESULTS.md) i les dades individuals estan disponibles. Els prototips romanen a les seves branques, fora del flux de l’alfa.
-
-**Fase A · Informes i dependències.** Base `3c095f4`: 201 proves superades. Amb el desacoblament: 204 proves superades, inclosa l’obertura i el tancament de l’informe a la TUI Textual. Totes dues suites mantenen un avís de Starlette sobre `httpx`. En entorns nous amb configuració sintètica, `pip check` passa i el perfil `--web` redueix els paquets Python fixats de 34 a 26. Sense Textual ni Rich, el servidor genera Markdown i JSON i retorna HTTP 200 a `/`, `/api/report/latest` i `/api/report/history`. Client compilat amb `npm ci`, `npm run check` i `npm run build`, obert en Chromium sobre loopback sense Node.js ni npm al PATH del servidor.
-
-**Fases D i E · candidat intern, no publicable.** Reprendre a `feature/alchemy-rust`, no a l’alfa. [Dictamen i diferències D1–D8](../bench/D.md), [proves i límits E24–E25](../bench/E.md), [execució del candidat](../alchemy/README.md). C2 funciona en laboratori; no s’ha acreditat la paritat de producte. D017 fixa com a referència HDR la ruta específica de l’alfa i conserva la VO si només està disponible en mono. El color SDR sense etiquetes coincideix amb HandBrake en les 24 combinacions documentades a D3. Hi ha un pilot d’usuari supervisat independent de l’alfa. Queden la revisió perceptiva i les condicions d’E25. No substituir l’alfa ni publicar la beta.
-
-Fora de l’alfa, cada fase requereix commit i push a la branca de treball i verificació del SHA a GitLab (D012). No modifiquis l’alfa (`main` ni la instal·lació en ús) sense confirmació prèvia. No facis desplegaments, reinicis, canvis de nom operatius ni migracions de dades sense autorització. Si cal comprometre qualitat, compatibilitat, conservació de dades o el flux habitual, presenta alternatives i espera una decisió.
+**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D020](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
 
-Transmutator és un projecte Linux mantingut (versió interna `0.9.2`). A l’alfa la web és la interfície principal i la TUI continua disponible. L’[arquitectura](architecture.md) i la [referència](reference/api.md) descriuen el comportament implementat, no les propostes històriques.
+- **A–C:** dependències separades, fronteres de plataforma identificades i [comparativa de motors](../bench/RESULTS.md). C2 adoptat: Rust amb FFmpeg i FFprobe del sistema. El JSON HandBrake és el format dels perfils, no una garantia d’equivalència. No es migra la TUI.
+- **D:** [validació](../bench/D.md) oberta. Preservar el color HDR de la referència, no confondre UHD amb HDR i mantenir la VO mono quan és l’única disponible. La revisió perceptiva i la reproducció directa de peces completes encara compten.
+- **E:** pilot d’usuari independent, web en xarxa de confiança, tres rutes, selecció de pistes i edicions, credencials per URL, controls de cua, concurrència i informes. L’arrencada automàtica és opcional. [Evidència i condicions d’E25](../bench/E.md). No s’ha acreditat la paritat completa, migrat l’historial de l’alfa ni autoritzat la distribució.
 
-L’increment fixa Python 3.14 i separa les dependències de desenvolupament de les d’execució. El YAML de configuració es llegeix i es desa fora del repo, a XDG o a la ruta indicada per `TRANSMUTATOR_CONFIG`. Els informes no es migren de lloc ara. L’aplicació no s’ha de tractar com a servei de xarxa: la protecció de les credencials de la configuració i el redisseny de l’API queden fora d’aquest increment.
+## Següent increment i criteri de sortida
 
-L’alfa de referència inclou el [pla web](reference/api.md) amb audició i selecció manual d’edicions de Blu-ray/UHD. El suport no inclou DVD, desxifratge ni importació de subtítols. La TUI conserva el flux convencional.
+1. L’operador prova el pilot durant uns dies. Recollir incidències reproduïbles i comprovar l’arrencada real sense sessió amb els volums disponibles, també si la xarxa arriba tard. No reiniciar un equip ni interrompre un lot per obtenir aquesta evidència sense permís.
+2. Si hi ha incidències, reproduir amb una mostra descartable, corregir i afegir una regressió. Acceptació: el cas passa, l’original no canvia, no hi ha duplicats i l’informe correspon al lot. Revisar especialment color, sincronització, mescles multicanal, disc, cues mixtes i lliurament a xarxa.
+3. Si l’operador aprova la prova, preparar **paquets de beta tancada**, amb instal·lació neta, actualització, reversió, guia i proves de dependències. No confondre preparació amb publicació. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
 
-## Qüestions obertes
-
-- La [captura de la pantalla inicial](screenshots/01-web-home.png) prové d’una execució aïllada amb configuració sintètica i s’ha revisat visualment i amb OCR. No utilitzis captures de viu per ampliar la documentació.
-- La suite i el build no certifiquen la compatibilitat amb versions concretes de Radarr, Sonarr, qBittorrent, servidors de mèdia o punts de muntatge reals. Per verificar-los cal una prova aprovada amb dades descartables.
-- El llançador web de sobretaula (WebView) era una proposta, no un component lliurat.
+Fora de l’alfa, fer commit i push de cada increment i verificar el SHA remot. No modificar l’alfa, migrar dades, substituir originals reals, publicar ni canviar el desplegament sense autorització. D016 continua restringida al laboratori.
 
 ## Producte i abast de l’alfa
 
@@ -38,7 +32,7 @@ La precisió dels presets és un requisit. Mantenir el JSON versionat de HandBra
 
 Conservar Radarr, Sonarr, qBittorrent i el lliurament a la carpeta de Plex (no pressuposa una API). Ampliar a Lidarr (més enllà de la categoria musical), Jellyfin i Seerr. Concretar les operacions i els permisos de cada servei abans d’implementar-los. Els serveis són opcionals per a l’usuari; l’extensibilitat és un requisit del projecte. Vegeu [D008](decision-log.md).
 
-## Preparació de la beta oberta
+## Pla original i criteris de validació
 
 L’alfa Linux és la referència de comportament, no una beta publicada. L’objectiu és reduir tant els requisits que instal·la l’usuari com les dependències mantingudes pel projecte. Mesura’ls per separat: empaquetar un binari no elimina el seu manteniment. La migració a Rust i la substitució progressiva de HandBrake per la CLI de FFmpeg estan aprovades.
 

@@ -1,34 +1,28 @@
-# Transmutator — Processament local de biblioteques multimèdia
+# 4Xlabs Alchemy — Media Processing Suite
 
-Si vols normalitzar pel·lícules, sèries i música per a la biblioteca sense modificar els fitxers que encara comparteixes, Transmutator separa la còpia original dels fitxers de treball. Pots triar quines categories importes, converteixes o envies i revisar el resultat de cada lot.
+Per preparar pel·lícules, sèries i música per a la biblioteca sense alterar les descàrregues compartides, Alchemy separa els originals del treball temporal i publica la còpia processada al destí escollit.
 
-![Pantalla inicial de la interfície web Pip-Boy en repòs, amb els controls d’importació, conversió i enviament per categoria](docs/screenshots/01-web-home.png)
+![Interfície de referència de Transmutator, anterior al canvi de marca del pilot](docs/screenshots/01-web-home.png)
 
-La interfície web Pip-Boy és el punt d’entrada principal; la TUI en terminal continua disponible. El projecte està orientat a Linux: el client s’ha construït i la pantalla inicial s’ha comprovat en una instància aïllada amb dades sintètiques. Aquestes comprovacions no certifiquen la integració amb serveis de viu.
+**Powered by Transmutator.** Revisa edicions i pistes abans de començar, tria límits de vídeo i àudio i consulta el resultat de cada fitxer. El pilot s’ha provat amb lots mixtos, Chromium i serveis aïllats. Falta validar l’ús continuat i la reproducció al dispositiu final.
 
 ## Estat del projecte
 
-- **Maduresa:** projecte mantingut.
-- **Versió interna:** `0.9.2`.
-- **Funciona:** flux d’importació, conversió i enviament; previsualització web amb selecció de pistes, controls d’execució i informes. Radarr i Sonarr es poden usar per consultar l’idioma original; el canvi de categoria a qBittorrent és opcional.
-- **Pendent:** redisseny de credencials i migració dels informes a XDG. L’API és per a ús local de confiança; no l’exposis a la LAN ni a Internet.
+- **Alfa avançada en validació operativa**, branca `feature/alchemy-rust`. Paquet intern Arch `0.1.0.alpha-3`. No és una beta publicada. La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
+- **Pilot:** Rust, web React, FFmpeg i FFprobe del sistema, perfils JSON HandBrake. Integracions opcionals amb Radarr, Sonarr i qBittorrent. La LAN del pilot ha de ser de confiança: HTTP sense autenticació. No publicar a internet.
+- **Referència:** Transmutator `0.9.2` en Python a `main`, amb TUI pròpia. No substituït. Les guies originals de Python no instal·len el pilot.
+- **Pas següent:** corregir incidències reproduïbles o, amb aprovació de l’operador, preparar la beta tancada. Vegeu [estat i criteris](docs/PROJECT_CONTEXT.md).
 
 ## Instal·lació i execució ràpida
 
-Cal Linux, Python 3.14 amb `venv`, Node.js (20.19 o 22.12 com a mínim en les seves branques, o una branca posterior compatible amb Vite) i npm. Per al pipeline calen `HandBrakeCLI`, `ffmpeg` i `ffprobe`; es recomana `rsync` per a les transferències.
-
-Des de l’arrel del repositori:
+Des de l’arrel d’un clon Linux de proves amb Rust i FFmpeg, comprova el motor abans de [preparar el paquet i el servei](alchemy/README.md):
 
 ```bash
-./setup_venv.sh
-(cd Pipboy-Transfer && npm ci && npm run build)
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/transmutator"
-install -d -m 700 "$config_dir"
-test -e "$config_dir/config.yaml" || install -m 600 config.example.yaml "$config_dir/config.yaml"
-./venv/bin/python -m src.main doctor
+cargo test --locked --manifest-path alchemy/Cargo.toml
+cargo run --locked --manifest-path alchemy/Cargo.toml -- doctor
 ```
 
-Ajusta les rutes i els presets del `config.yaml` local abans de processar fitxers. Arrenca el servidor només en loopback amb `./venv/bin/python -m uvicorn src.web_server:app --host 127.0.0.1 --port 1312` i obre `http://127.0.0.1:1312/`. Consulta la [guia d’instal·lació](docs/guides/install-and-run.md) per al diagnòstic i la TUI.
+En un pilot ja instal·lat, `systemctl --user start 4xlabs-alchemy.service` obre el servei al port `1313`. No executis la preparació sobre una instal·lació existent. La [guia anterior](docs/guides/install-and-run.md) correspon a l’alfa Python.
 
 ## Documentació
 
@@ -45,11 +39,14 @@ Ajusta les rutes i els presets del `config.yaml` local abans de processar fitxer
 11. [Notes del tema Pip-Boy](docs/history/pipboy-theme-notes.md) — paleta i referències de la TUI.
 12. [Fites](docs/history/milestones.md) — evolució de la TUI a la web.
 13. [Notes de la versió 0.8.0](docs/history/release-notes-v0.8.0.md) — informe final, efectes CRT i progrés de conversió.
+14. [Pilot Alchemy](docs/guides/alchemy-pilot.md) — servei, volums i validació operativa.
 
 ## Estructura del repositori
 
 ```text
 .
+├── alchemy/              # Pilot Rust, llançador i proves del paquet
+├── bench/                # Comparatives i criteris de validació
 ├── docs/                 # Context, arquitectura, guies, referència i historial
 ├── Pipboy-Transfer/       # Client web i eines de build
 ├── src/                  # Pipeline, API i TUI en Python

@@ -6,6 +6,13 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+### Alchemy · alfa avançada en validació operativa
+
+- Pilot Rust amb FFmpeg extern, perfils JSON HandBrake i revisió web d’àudios i edicions. Color HDR i VO mono segons D017.
+- Tres rutes, selector del servidor i accés al resultat des de l’informe. Transferències verificades amb progrés, pausa i aturada. Límits de vídeo i música independents, canvi de color ajustat al nom visible i identificació de la suite i el motor.
+- Prova i persistència de credencials per URL. Arrencada opcional des de Configuració, servei d’usuari i espera de volums. [Guia del pilot](docs/guides/alchemy-pilot.md).
+- Sense substitució de l’alfa ni publicació de paquets de beta.
+
 ### Afegit
 
 - **Tone mapping HDR→SDR** per a fonts HDR10/HLG: un sol ffmpeg (retall automàtic, escalat en llum lineal, tone mapping, BT.709, libx264 per CPU) amb els paràmetres del preset de HandBrake i un limitador d’àudio després del guany. Opcions `video.hdr_mode` i `video.hdr_tonemap`. Vegeu D005.

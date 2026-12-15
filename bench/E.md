@@ -39,6 +39,12 @@ Segona passada amb els mateixos binaris: catàlegs sintètics carregats en bases
 
 El lector excloïa tot títol amb una segona capa Dolby Vision. Ara només considera una capa base HEVC marcada HDR10, d’un sol vídeo principal i PID diferent del de millora. Comprova PQ, BT.2020 no constant i 10 bits en inspecció i després del remux; no aplica les metadades dinàmiques. Amb un disc real s’ha verificat una base 3840×2160 PQ i cinc pistes. Per repetir en lectura: definir `ALCHEMY_TEST_ISO` i `ALCHEMY_TEST_READER` amb rutes absolutes i executar `cargo test --locked inspect_dual_layer -- --ignored --nocapture` des d’`alchemy/`. La prova no extreu el títol sencer.
 
+## Pilot supervisat · 2026-12-15
+
+- `21ef426`: lot sintètic de set fitxers, límits de dos vídeos i tres àudios assolits, pausa estable, represa i set lliuraments. Aturada de tres grups de processos en prova independent. El mode per defecte és seqüencial.
+- `8063146`: paquet intern, 27 proves Rust superades i una d’omesa. Chromium amb `ALCHEMY_BOOT_TEST=1 ALCHEMY_CLICKS=1 ALCHEMY_MIXED=1`: activació, desactivació i persistència contra un substitut de systemd; límits, pistes, progrés, pausa, represa, lliurament i informe. La suite Python de referència de la branca ha passat 209 proves amb un avís.
+- Instància independent del paquet amb estat temporal: lectura real de l’habilitació i de `linger` i enumeració d’una categoria de xarxa. Prova separada amb directori absent i recuperat al reintent. No equival a un reinici físic amb la xarxa tardana.
+
 ## Condicions pendents per a E25
 
 1. Ampliar [D3 i D5](D.md) més enllà de les mostres sintètiques: validar color, retall, cadència, veu multicanal, DRC, sincronització i reproducció directa. No retirar la referència HandBrake.

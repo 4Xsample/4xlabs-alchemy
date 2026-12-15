@@ -1,4 +1,16 @@
-# Arquitectura de Transmutator
+# Arquitectura de 4Xlabs Alchemy i de l’alfa de referència
+
+## Pilot Alchemy · C2
+
+El [client React](../Pipboy-Transfer/client/src/) i l’API Axum es serveixen des del mateix origen. [Alchemy](../alchemy/src/web.rs) coordina configuració, pla, audició, proveïdors, cua i informes. [Transmutator](../alchemy/src/engine.rs) aplica els perfils amb FFmpeg extern; no decideix quina integració proveeix metadades. FFprobe i el lector de discs aporten la informació de les fonts.
+
+El [planificador](../alchemy/src/jobs.rs) assigna cada fitxer a una plaça, amb una única cua seqüencial o amb límits independents. Importar llegeix l’origen, Convertir crea una còpia verificada als temporals i Enviar publica al destí. Les tres rutes són del servidor. Els informes nous són a l’estat XDG d’Alchemy. El pilot no purga automàticament ni migra l’historial anterior.
+
+El [llançador](../alchemy/pilot.sh) comprova arrels i muntatges abans de crear l’entorn de treball. Un procés auxiliar del mateix usuari consulta systemd i rep els canvis d’arrencada per un sòcol Unix. El servei continua disponible sense navegador. La LAN del pilot no proporciona autenticació ni TLS. Vegeu [operació i diagnòstic](guides/alchemy-pilot.md).
+
+## Alfa de referència · Python
+
+Les seccions següents descriuen l’alfa anterior, no el servei Rust.
 
 ```mermaid
 flowchart LR

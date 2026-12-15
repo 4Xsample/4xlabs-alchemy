@@ -1,6 +1,6 @@
 # Instal·lar i obrir Transmutator en local
 
-Aquesta guia és per a Linux i no necessita cap servei extern de mèdia per comprovar l’arrencada.
+Per a la branca Rust, consulta la [guia d’Alchemy](alchemy-pilot.md). Aquesta guia de Transmutator és per a Linux i no necessita cap servei extern de mèdia per comprovar l’arrencada.
 
 ![Pantalla inicial de la web després d’arrencar en local, amb el pipeline en repòs](../screenshots/01-web-home.png)
 

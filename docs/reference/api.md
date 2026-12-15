@@ -1,5 +1,20 @@
 # Referència de l’API local
 
+## Alchemy · pilot Rust
+
+Contracte de [web.rs](../../alchemy/src/web.rs). El pilot comparteix la cua entre navegadors. Les escriptures requereixen l’origen de la web. L’API no és una interfície pública estable.
+
+| Operació | Resultat |
+|---|---|
+| `GET /api/autostart` | `available`, i si està disponible, `enabled` i `linger`. Sense l’auxiliar del pilot retorna `available: false`. |
+| `PUT /api/autostart` | Cos `{"enabled":true}` o `{"enabled":false}`. Comprova l’estat retornat per systemd. Independent del lot i del pla. Error 409 si no es confirma. |
+| `GET /api/config`, `PUT /api/config` | [Configuració parcial](configuration.md), sense retornar claus. Desar invalida el pla i requereix cua inactiva. |
+| `GET /api/folders` | `kind` i `path`; ruta buida per llistar arrels. `report` inclou noms de fitxer. |
+| `POST /api/arr/test`, `POST /api/qbittorrent/test` | Prova sense persistir. Consulta `success` i `error`. |
+| `GET /api/status` | `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
+
+## Transmutator · alfa Python
+
 API interna que consumeix Pipboy-Transfer. El contracte el defineixen [`src/web_server.py`](../../src/web_server.py) i [`client/src/lib/api.ts`](../../Pipboy-Transfer/client/src/lib/api.ts). El servidor serveix també el client estàtic al mateix origen. Per arrencar-lo només a loopback, segueix la [guia local](../guides/install-and-run.md).
 
 ## Configuració, escaneig i pla

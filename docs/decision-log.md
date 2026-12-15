@@ -149,3 +149,17 @@
 
 - **Decisió:** origen, temporals i destí. La còpia processada i verificada forma part del treball temporal. Enviar publica aquesta còpia directament al destí, local o muntat en xarxa. No hi ha una quarta ruta configurable.
 - **Motiu:** separar conversió i lliurament permet reintentar només l’enviament sense recodificar ni confondre l’original amb el resultat. Els temporals no es purguen automàticament. La substitució continua subjecta a D016.
+
+## D019 — Paral·lelisme per tipus de fitxer
+
+- **Data:** 2026-12-15. **Estat:** adoptada al pilot.
+- **Context i opcions:** una única cua seqüencial desaprofita la capacitat disponible per a música; un sol límit global no diferencia el cost de vídeo i àudio.
+- **Decisió:** mantenir el mode seqüencial per defecte i oferir límits independents per tipus. Una plaça segueix el fitxer de la importació fins al lliurament. Les pistes d’un vídeo no són tasques de música.
+- **Conseqüències:** progrés per fila, pausa i aturada de tot el lot, informe en ordre de pla. La suma dels límits pot saturar el disc o la CPU. La substitució experimental continua seqüencial.
+
+## D020 — Arrencada sense sessió gràfica
+
+- **Data:** 2026-12-15. **Estat:** adoptada per al pilot Linux.
+- **Context i opcions:** l’autoinici de l’escriptori exigeix sessió. Un servei de sistema independent canviaria la identitat d’accés a dades i configuració. Es conserva la unitat d’usuari amb persistència del gestor (`linger`).
+- **Decisió:** la casella consulta i canvia l’habilitació real de la unitat. No duplica aquest estat al JSON ni altera la cua. El llançador espera els volums declarats abans dels muntatges de Bubblewrap.
+- **Conseqüències:** sense persistència del gestor, l’activació queda vinculada a la sessió. Si falta una arrel, el port no s’obre fins que aparegui. Arrencar el servei no equival a reprendre treballs interromputs. La comprovació de reinici físic continua pendent.
