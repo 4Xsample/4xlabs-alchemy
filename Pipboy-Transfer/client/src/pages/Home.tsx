@@ -22,6 +22,7 @@ export default function Home() {
     movies: { import: false, convert: false, send: false },
   });
   const [loading, setLoading] = useState(true);
+  const [staging, setStaging] = useState(true);
   const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +38,7 @@ export default function Home() {
       .then((config) => {
         if (!cancelled) {
           if (config.concurrency) setLimits(config.concurrency);
+        setStaging(config.local_staging !== false);
           setSelections(selectionFromApi(config.pipeline_selection));
         }
       })
@@ -62,13 +64,13 @@ export default function Home() {
 
   const toggleAllInCategory = (catId: UiCategory) => {
     setSelections(prev => {
-      const allActive = prev[catId].import && prev[catId].convert && prev[catId].send;
+      const allActive = prev[catId].convert && (!staging || (prev[catId].import && prev[catId].send));
       return {
         ...prev,
         [catId]: {
-          import: !allActive,
+          import: staging && !allActive,
           convert: !allActive,
-          send: !allActive,
+          send: staging && !allActive,
         }
       };
     });
@@ -78,6 +80,10 @@ export default function Home() {
     setSaving(true);
     try {
       const pipelineSelection = selectionToApi(selections);
+      if (!staging) for (const row of Object.values(pipelineSelection)) {
+        row.importar = false;
+        row.enviar = false;
+      }
       await saveConfig({ pipeline_selection: pipelineSelection });
       setLocation("/plan");
     } finally {
@@ -86,7 +92,7 @@ export default function Home() {
   };
 
   const hasAnySelection = Object.values(selections).some(cat => 
-    cat.import || cat.convert || cat.send
+    cat.convert || (staging && (cat.import || cat.send))
   );
 
   return (
@@ -109,7 +115,7 @@ export default function Home() {
               </button>
               
               <ul className="space-y-4">
-                {(['import', 'convert', 'send'] as ActionKey[]).map((action) => (
+                {((staging ? ['import', 'convert', 'send'] : ['convert']) as ActionKey[]).map((action) => (
                   <li key={action} className="flex items-center justify-between group">
                     <span className="text-sm uppercase tracking-widest group-hover:text-primary transition-colors">
                       {action === 'import' ? 'Importar' : action === 'convert' ? 'Convertir' : 'Enviar'}
@@ -130,7 +136,7 @@ export default function Home() {
         <div className="mt-auto flex justify-between items-end border-t border-primary/20 pt-8">
           <div className="border border-primary/30 bg-black/80 p-4 text-xs font-mono max-w-sm">
             <p className="typing-effect">{">"} CONFIGURE MODULES AND INITIALIZE SEQUENCE.</p>
-            <p className="text-primary/50 mt-1">{">"} {limits.serial ? "1 FITXER ALHORA" : `SIMULTANIS · VÍDEO: ${limits.video} · ÀUDIO: ${limits.audio}`}</p>
+            <p className="text-primary/50 mt-1">{">"} {staging ? "NAS · CÒPIES LOCALS" : "DIRECTE"} · {limits.serial ? "1 CONVERSIÓ ALHORA" : `SIMULTANIS · VÍDEO: ${limits.video} · ÀUDIO: ${limits.audio}`}</p>
           </div>
 
           <div className="flex flex-col items-end gap-4">

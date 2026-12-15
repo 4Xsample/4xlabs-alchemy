@@ -55,6 +55,7 @@ pub fn file() -> Result<PathBuf> {
 }
 pub fn defaults() -> V {
     let mut v = json!({"paths":{"torrent_base":"","tmp_staging":"","plex_destination":""},"video":{"preset_movies":"4Xmovie","preset_series":"4Xseries"},"categories":{},"audio_priority":["cat","spa","vo"],"pipeline_selection":{},"qbittorrent":{"enabled":false,"host":"","port":8080,"url":"","username":"","processed_category":"processat","modify_torrent_category":false,"categories":{}},"radarr":{"enabled":false,"url":""},"sonarr":{"enabled":false,"url":""}});
+    v["local_staging"] = json!(false);
     v["diagnostics"] = json!({"level":"DEBUG","days":14});
     v["concurrency"] = json!({"video":1,"audio":1,"serial":true});
     for c in CATS {
@@ -116,12 +117,39 @@ pub fn load() -> Result<V> {
     let mut cfg = defaults();
     let f = file()?;
     if f.try_exists()? {
-        let v = serde_json::from_slice(&fs::read(f)?)?;
-        update(&mut cfg, &v)?;
+        let v: V = serde_json::from_slice(&fs::read(f)?)?;
+        merge_saved(&mut cfg, &v)?;
     }
     limits(&cfg)?;
     validate_endpoints(&cfg)?;
     Ok(cfg)
+}
+fn merge_saved(cfg: &mut V, v: &V) -> Result<()> {
+    // Pre-D024 installations always staged. Never silently change their workflow.
+    if v.get("local_staging").is_none()
+        && v["paths"]["tmp_staging"]
+            .as_str()
+            .is_some_and(|p| !p.is_empty())
+    {
+        cfg["local_staging"] = json!(true);
+    }
+    update(cfg, v)
+}
+#[test]
+fn staging_migration() -> Result<()> {
+    for (saved, expected) in [
+        (json!({}), false),
+        (json!({"paths":{"tmp_staging":"/work"}}), true),
+        (
+            json!({"paths":{"tmp_staging":"/work"},"local_staging":false}),
+            false,
+        ),
+    ] {
+        let mut cfg = defaults();
+        merge_saved(&mut cfg, &saved)?;
+        assert_eq!(cfg["local_staging"], expected);
+    }
+    Ok(())
 }
 pub fn import(path: &Path) -> Result<()> {
     let legacy: V = serde_yaml_ng::from_slice(&fs::read(path)?)

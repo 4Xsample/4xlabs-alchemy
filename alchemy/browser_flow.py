@@ -1,5 +1,6 @@
 """Exercise the packaged React client with W3C WebDriver, no personal profile."""
 import json
+import os
 import shutil
 import socket
 import subprocess as sp
@@ -87,6 +88,16 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             assert call('/api/config')['concurrency']=={'video':2,'audio':3,'serial':False}
             assert call('/api/config')['diagnostics']['level']=='TRACE'
             print('OK Chromium: persisted independent limits and TRACE')
+        direct = os.environ.get('ALCHEMY_DIRECT') == '1'
+        if direct:
+            wait('document.querySelector("#local-staging:checked") && document.querySelector("#temp")')
+            click(selector='#local-staging')
+            wait('!document.querySelector("#temp")')
+            click('Save Configuration')
+            wait('document.body.innerText.toLowerCase().includes("configuració desada")')
+            assert call('/api/config')['local_staging'] is False
+            wd('/refresh', {})
+            wait('document.querySelector("#local-staging:enabled:not(:checked)") && !document.querySelector("#temp")')
         # Browser-only fixture; the real queue stays idle until Initialize.
         wd('/url', {'url':base+'/process/movies/convert'})
         js("""(() => {
@@ -110,13 +121,13 @@ def exercise(base, root, env, call, mixed=False, disc=False):
             wait(f"[...document.querySelectorAll('[data-part=done]')].every(el=>el.textContent.length==={count//2} && el.nextElementSibling.textContent.length==={count-count//2})")
         print('OK Chromium: 50% on both columns at 10, 6 and 27 visible characters')
         wd('/url', {'url':base})
-        wait('document.querySelectorAll("button[role=switch]:enabled").length===9')
+        wait('document.querySelectorAll("button[role=switch]:enabled").length===' + ('3' if direct else '9'))
         click('PELICULES')
-        wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===3')
+        wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===' + ('1' if direct else '3'))
         if mixed:
             click('SERIES')
             click('MUSICA')
-            wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===9')
+            wait('document.querySelectorAll("[role=switch][aria-checked=true]").length===' + ('3' if direct else '9'))
         click('Next')
         source = 'sample.iso' if disc else 'sample.mkv'
         wait(f'location.pathname==="/plan" && document.body.innerText.toLowerCase().includes("{source}")')
@@ -172,6 +183,12 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         assert call('/api/status')['pipeline']=='paused'
         click('Resume')
         wait('document.body.innerText.toLowerCase().includes("pipeline completed")',240 if disc else 60)
+        wait('document.querySelectorAll("[data-testid=phase-counts] progress").length===' + ('1' if direct else '3'))
+        if direct:
+            status=call('/api/status')
+            assert status['extract_total']==status['load_total']==0
+            assert not any((root/'tmp_staging').iterdir())
+            print('OK direct: persisted toggle, conversion only, no staging writes')
         click('Generate Receipt')
         reported = 'sample - pl00000 - prova.mp4' if disc else source
         wait(f'location.pathname==="/report" && document.body.innerText.toLowerCase().includes("{reported}")')

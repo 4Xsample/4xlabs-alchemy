@@ -154,6 +154,7 @@ export default function ReportPage() {
                   <h3 className="text-lg uppercase tracking-widest glow-text mb-4">Runtime</h3>
                   <div className="text-sm font-mono space-y-3">
                     <div className="flex justify-between"><span>Extract</span><span>{report.extract_done}/{report.extract_total || 0}</span></div>
+                    {report.transform_total != null && <div className="flex justify-between"><span>Transform</span><span>{report.transform_done}/{report.transform_total}</span></div>}
                     <div className="flex justify-between"><span>Load</span><span>{report.load_done}/{report.load_total || 0}</span></div>
                     <div className="flex justify-between"><span>Compression</span><span>{formatPercent(report.summary.compression_ratio)}</span></div>
                     <div className="flex justify-between"><span>Media types</span><span>{Object.entries(report.media_types).map(([kind, count]) => `${kind}:${count}`).join(" ") || "—"}</span></div>

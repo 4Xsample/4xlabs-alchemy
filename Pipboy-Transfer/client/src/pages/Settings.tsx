@@ -41,6 +41,7 @@ export default function SettingsPage() {
   };
   useEffect(() => { void updateBoot(); }, []);
   const [diagnostics, setDiagnostics] = useState({level:"DEBUG",days:14});
+  const [staging, setStaging] = useState(true);
   const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
   const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
@@ -85,6 +86,7 @@ export default function SettingsPage() {
         if (cancelled) return;
         if (config.diagnostics) setDiagnostics(config.diagnostics);
         if (config.concurrency) setLimits(config.concurrency);
+        setStaging(config.local_staging !== false);
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
         setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
@@ -167,11 +169,12 @@ export default function SettingsPage() {
     try {
       await saveConfig({
         diagnostics,
+        local_staging: staging,
         concurrency: limits,
         ...(profiles && { video: profiles }),
         paths: {
           torrent_base: form.torrent_base,
-          tmp_staging: form.tmp_staging,
+          ...(staging && {tmp_staging: form.tmp_staging}),
           plex_destination: form.plex_destination,
         },
         qbittorrent: {
@@ -284,20 +287,31 @@ export default function SettingsPage() {
             <h2 className="text-xl font-bold border-l-4 border-primary pl-3 uppercase">File Directories</h2>
             <div className="grid gap-4 bg-primary/5 p-6 border border-primary/20">
               <div className="grid gap-2">
-                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Origen · Descàrregues (arrel de les categories)</Label>
+                <Label htmlFor="source" className="uppercase text-xs tracking-widest">Origen · Arrel de les categories</Label>
                 <div className="flex gap-2">
                   <Input id="source" value={form.torrent_base} onChange={(e) => updateField("torrent_base", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
                   <FolderPicker kind="torrent_base" value={form.torrent_base} choose={p => updateField("torrent_base", p)} />
                 </div>
               </div>
               
-              <div className="grid gap-2">
+              <fieldset className="grid gap-2 border border-primary/40 p-3">
+                <legend>Flux de treball</legend>
+                <label className="flex gap-3 items-center">
+                  <input id="local-staging" type="checkbox" checked={staging} disabled={loading || saving}
+                    onChange={e => { setStaging(e.target.checked); setSaveSuccess(false); }} />
+                  Servidor / NAS · Treballa amb còpies locals
+                </label>
+                <p className="text-xs">{staging
+                  ? "Importa tot el lot mentre converteix i envia els resultats verificats. Reserva espai local per a entrades i sortides. Si falla el destí, repeteix només Enviar."
+                  : "Directe · Llegeix l’origen i publica al destí després de verificar. No crea una còpia local de l’entrada."}</p>
+              </fieldset>
+              {staging && <div className="grid gap-2">
                 <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporals · Treball i còpies processades</Label>
                 <div className="flex gap-2">
                   <Input id="temp" value={form.tmp_staging} onChange={(e) => updateField("tmp_staging", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
                   <FolderPicker kind="tmp_staging" value={form.tmp_staging} choose={p => updateField("tmp_staging", p)} />
                 </div>
-              </div>
+              </div>}
 
               <fieldset className="grid gap-3 border border-primary/40 p-3">
                 <legend>Diagnòstic per lot</legend>
@@ -328,7 +342,7 @@ export default function SettingsPage() {
                 <label className="flex items-center gap-3">
                   <input id="serial" type="checkbox" checked={limits.serial} disabled={loading || saving}
                     onChange={e => { setLimits({...limits, serial:e.target.checked}); setSaveSuccess(false); }} />
-                  Un sol fitxer alhora per a tot el lot
+                  Una sola conversió alhora
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   {(["video", "audio"] as const).map(kind => <label key={kind} className="flex flex-col gap-1">
@@ -355,7 +369,7 @@ export default function SettingsPage() {
                 <p className="text-xs">Importa el JSON amb 4xlabs-alchemy import-presets. S’utilitza el nom exacte del perfil.</p>
               </fieldset>}
               <div className="grid gap-2">
-                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destí · Enviar hi deixa la còpia final</Label>
+                <Label htmlFor="dest" className="uppercase text-xs tracking-widest">Destí · Resultats verificats</Label>
                 <div className="flex gap-2">
                   <Input id="dest" value={form.plex_destination} onChange={(e) => updateField("plex_destination", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
                   <FolderPicker kind="plex_destination" value={form.plex_destination} choose={p => updateField("plex_destination", p)} />

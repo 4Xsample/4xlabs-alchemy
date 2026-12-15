@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- Flux directe per a noves instal·lacions i còpies locals opcionals per a NAS. Importació anticipada, conversió i lliurament independents amb comptadors i reenviament sense recodificar. Les configuracions amb temporals conserven el flux per lots.
+
 - El pilot admet carpetes locals i muntades sense llistes prèvies ni reinici per afegir un destí.
 
 - Nom MP4 editable per pista d’àudio seleccionada al pla. Es manté en reordenar les pistes.

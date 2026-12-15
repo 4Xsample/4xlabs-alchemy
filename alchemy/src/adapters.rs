@@ -341,8 +341,7 @@ pub fn confirm(cfg: &V, j: &V) -> Result<bool> {
     let q = &cfg[id];
     if q["enabled"] != true
         || q["modify_torrent_category"] != true
-        || j["load"] != true
-        || j["import"] != true
+        || (j["direct"] != true && (j["load"] != true || j["import"] != true))
         || j["convert"] != true
         || j.get("disc").is_some()
     {

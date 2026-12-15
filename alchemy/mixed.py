@@ -26,11 +26,12 @@ def generate(root):
     return {p:digest(p) for p in src.rglob('*') if p.is_file()}
 
 
-def check(root, originals, report):
+def check(root, originals, report, direct=False):
     assert all(digest(p)==sha for p,sha in originals.items())
     dest=root/'plex_destination'
     assert report['media_types']=={'video':2,'audio':2}
-    assert report['extract_done']==report['load_done']==report['summary']['total_results']==4
+    assert report['extract_done']==report['load_done']==(0 if direct else 4)
+    assert report['transform_done']==report['transform_total']==report['summary']['total_results']==4
     assert {k:v['successes'] for k,v in report['by_category'].items()}=={'radarr':1,'tv-sonarr':1,'lidarr':2}
     assert len([p for p in dest.rglob('*') if p.is_file()])==4
     for p in originals:

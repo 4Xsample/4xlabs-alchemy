@@ -184,3 +184,10 @@
 - **Context:** una plaça per fitxer de principi a fi deixava la CPU sense feina si fallava la xarxa. Esperar la descàrrega íntegra ajornaria innecessàriament la primera conversió.
 - **Decisió:** importar tot el lot sense esperar la CPU, convertir cada entrada ja verificada i lliurar cada resultat disponible. Límits de vídeo i música només a la conversió. Conservar les còpies locals i vincular la recategorització pendent a les empremtes de font i resultat, mai només al nom.
 - **Conseqüències:** cal espai local suficient. Un error no cancel·la les altres files. Enviar sol pot completar un canvi de categoria pendent després de verificar el lliurament, si el torrent complet s’identifica inequívocament per la ruta del fitxer. No s’infereix la categoria de carpetes amb múltiples fitxers ni de discs.
+
+## D024 — Flux directe o amb còpies locals
+
+- **Data:** 2026-12-15. **Estat:** adoptada; complementa D018 i D023, no amplia l’autorització de substitució de D016.
+- **Context:** copiar les entrades és essencial per treballar sense xarxa, però duplica E/S i espai si tot és local. El tipus de muntatge no revela la intenció de l’operador.
+- **Decisió:** `local_staging` explícit. Directe en instal·lacions noves; les configuracions anteriors amb temporals conserven les tres fases. En directe només se selecciona Convertir; el temporal de publicació es verifica al destí. Els discs necessiten remux privat. El canvi de categoria és opcional i posterior a la publicació verificada.
+- **Conseqüències:** la desconnexió en directe pot interrompre la conversió. No es canvien perfils, límits d’integritat ni polítiques de col·lisió. No s’esborren fitxers en canviar de mode.

@@ -34,9 +34,17 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 
 Abans d’iniciar la cua, desplega el vídeo amb **[+]**. Escolta cada pista seleccionada i escriu a **Nom MP4** el text que vols al reproductor, per exemple `VO` i `VO + comentaris`. Deixa el camp buit per no imposar cap nom. Reordenar les pistes mou també els noms. El navegador recorda la tria mentre coincideixi l’empremta del fitxer. El nom no canvia la llengua, l’ordre ni la pista predeterminada. Alguns reproductors només mostren la llengua o el número.
 
+## Triar el flux de treball
+
+A **Edit System Config → Flux de treball**, activa **Servidor / NAS · Treballa amb còpies locals** per usar les tres cues. Situa els temporals en un disc local amb espai per al lot complet, inclosos resultats. A l’inici activa Importar, Convertir i Enviar per categoria. La primera entrada verificada passa a conversió mentre continua la importació. A **Files**, comprova els tres comptadors: quan Importar arriba al total, les conversions ja no necessiten l’origen. Un muntatge bloquejat pot mantenir pendent el final del lot, però no ocupa una plaça de conversió.
+
+Si falla el destí, recupera el muntatge i activa **només Enviar** a la categoria. Es revisa tot `.processed`, també d’altres lots. No es recodifica ni es reemplaça un fitxer diferent. Els idèntics es comproven per SHA-256. Si qBittorrent està configurat, el comprovant pendent permet recategoritzar després del lliurament quan la font continua identificable. Revisa els avisos de categoria per separat. No es dedueix la correspondència només per semblança del nom.
+
+Desactiva la casella per al mode **Directe**: només Origen i Destí, amb les mateixes subcarpetes de categoria. Tria Convertir. Un fitxer ordinari no es descarrega primer, però encara es verifica la còpia abans de publicar-la. Evita orígens i destins coincidents: no s’activa cap substitució real. Canvia de mode només amb el lot aturat.
+
 ## Validar el lot
 
-1. Tria origen, temporals i destí. Comença en sèrie; per provar un lot mixt, desmarca «Un sol fitxer alhora» i tria límits separats. Desa els canvis abans del pla.
+1. Tria les rutes segons el mode. Per provar un lot mixt en paral·lel, desmarca «Una sola conversió alhora» i tria límits separats. Desa els canvis abans del pla.
 2. Prova les integracions abans de desar-les. Revisa la VO, l’ordre i l’audició de pistes i, als discs, tria explícitament l’edició. No interpretis una VO desconeguda com a anglès.
 3. A **Files**, comprova progrés per fila, velocitat i ETA. Prova pausa i represa. A **Processed Files**, obre la carpeta del resultat. Per reintentar un lliurament sense convertir, activa només Enviar.
 4. Anota tipus de font, perfil, acció, resultat esperat i observat, fase i missatge. Evita adjuntar credencials, rutes privades o informes sense revisar. Comprova reproducció directa, color i sincronització al dispositiu final.

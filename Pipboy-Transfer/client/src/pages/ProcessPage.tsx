@@ -220,8 +220,16 @@ export default function ProcessPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-4">
+          {status?.transform_total !== undefined && <div className="flex flex-wrap gap-3 mb-2 text-xs font-mono" data-testid="phase-counts">
+            {([['Importar', status.extract_done, status.extract_total], ['Convertir', status.transform_done, status.transform_total], ['Enviar', status.load_done, status.load_total]] as const).map(([label, done, total]) => total ? (
+              <div key={label} className="flex-1 min-w-32">
+                <div className="flex justify-between"><span>{label}</span><span>{done ?? 0}/{total}</span></div>
+                <progress aria-label={label} className="w-full h-2 accent-primary" value={done ?? 0} max={total} />
+              </div>
+            ) : null)}
+          </div>}
           {active.length > 0 && <div role="status" className="text-sm font-mono">
-            {isPaused ? "En pausa" : status?.pipeline === "stopping" ? "Aturant…" : "En curs"} · Vídeo: {active.filter(f => f.media_type === "video").length} · Àudio: {active.filter(f => f.media_type === "audio").length}
+            {isPaused ? "En pausa" : status?.pipeline === "stopping" ? "Aturant…" : "En curs"} · Vídeo: {active.filter(f => f.phase === "transform" && f.media_type === "video").length} · Àudio: {active.filter(f => f.phase === "transform" && f.media_type === "audio").length}
           </div>}
           <div className="grid grid-cols-[2fr_1fr_2fr] gap-4 text-xs uppercase tracking-widest text-primary/50 px-4 shrink-0">
             <div>Origen</div>
@@ -271,6 +279,7 @@ export default function ProcessPage() {
                 <div className="text-right truncate">
                    <FileProgressText text={file.name} progress={file.progress} isSource={false} />
                 </div>
+                {file.status === "waiting" && <div className="col-span-full text-xs">{file.phase === "load" ? "Verificat · pendent de lliurament" : "Disponible · pendent de conversió"}</div>}
                 {file.status === "running" && <div className="col-span-full text-xs font-mono break-words">
                   {file.phase === "extract" ? "Importació" : file.phase === "load" ? "Enviament" : "Conversió"} · {file.progress.toFixed(1)}%
                   {file.transfer && ` · ${file.transfer.step} · ${(file.transfer.bytes/1e9).toFixed(2)} / ${(file.transfer.total/1e9).toFixed(2)} GB${isRunning ? ` · ${(file.transfer.speed/1e6).toFixed(1)} MB/s` : ""}`}

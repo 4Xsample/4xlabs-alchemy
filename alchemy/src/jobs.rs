@@ -109,6 +109,13 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
     if !selection.is_null() {
         config::update(&mut sel, selection)?;
     }
+    let direct = cfg["local_staging"] == false;
+    if direct {
+        for c in CATS {
+            sel[c]["importar"] = json!(false);
+            sel[c]["enviar"] = json!(false);
+        }
+    }
     let mut catalog = json!({});
     let mut items = vec![];
     let offline = json!({"enabled":false,"online":false,"count":0,"error":""});
@@ -126,7 +133,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
         if !import && !convert && !load {
             continue;
         }
-        let key = if import {
+        let key = if import || direct {
             "torrent_base"
         } else if convert {
             "tmp_staging"
@@ -137,6 +144,12 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
         if !dir.try_exists()? {
             continue;
         }
+        let destination = if direct {
+            Some(root(cfg, "plex_destination", c, scope)?)
+        } else {
+            None
+        };
+        // Never scan the output tree nested under a direct input.
         let mut walk = walkdir::WalkDir::new(&dir)
             .sort_by_file_name()
             .into_iter()
@@ -144,6 +157,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                 (e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'))
                     && !e.file_type().is_symlink()
                     && e.file_name() != "BDMV"
+                    && !(e.depth() > 0 && destination.as_deref() == Some(e.path()))
             });
         while let Some(entry) = walk.next() {
             let entry = entry?;
@@ -211,7 +225,7 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                     id.clone()
                 };
                 crate::diagnostics::file(json!(id));
-                let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":crate::disc::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load});
+                let mut job = json!({"id":id,"path":p,"name":name,"category":c,"relative":rel,"fingerprint":crate::disc::stamp(p)?,"status":"pending","progress":0,"music":song,"lossless":transcode,"import":import,"convert":convert,"load":load,"direct":direct});
                 if convert && !song {
                     let media = if disc.is_object() {
                         job["disc"] = disc.clone();
@@ -262,13 +276,14 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                     job["mono_vo"] = info["mono_vo"].clone();
                     job["selected_tracks"] = info["selected_tracks"].clone();
                     job["count"] = json!(info["tracks"].as_array().unwrap().len());
-                    let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
+                    let mut item = json!({"id":id,"fingerprint":job["fingerprint"],"name":name,"display_title":name,"category":c,"path":p,"series_group":if c=="tv-sonarr"{rel.parent()}else{None},"origin":if direct{"local"}else if import{"torrent"}else{"tmp"},"source_resolution":format!("{}x{}",v["width"],v["height"]),"target_resolution":format!("{}x{}",preset["PictureWidth"],preset["PictureHeight"])});
                     item.as_object_mut()
                         .unwrap()
                         .extend(info.as_object().unwrap().clone());
                     if disc.is_object() {
                         item["disc"] = disc;
-                    } else if !import
+                    } else if !direct
+                        && !import
                         && !load
                         && cfg["qbittorrent"]["enabled"] == false
                         && scope.join(".exclusive-synthetic").is_file()
@@ -377,7 +392,16 @@ impl Work {
         self.original_size = Some(src.metadata()?.len());
         if j["disc"].is_object() {
             phase(q, "extract")?;
-            let stage = root(cfg, "tmp_staging", c, scope)?;
+            let stage = root(
+                cfg,
+                if j["direct"] == true {
+                    "plex_destination"
+                } else {
+                    "tmp_staging"
+                },
+                c,
+                scope,
+            )?;
             config::mkdir(&stage)?;
             let tmp = tempfile::tempdir_in(stage)?;
             self.src = tmp.path().join("remux.mkv");
@@ -418,7 +442,9 @@ impl Work {
         let out = storage::target(
             &root(
                 cfg,
-                if j["overwrite"] == true {
+                if j["direct"] == true {
+                    "plex_destination"
+                } else if j["overwrite"] == true {
                     "tmp_staging"
                 } else {
                     "processed"
@@ -428,6 +454,10 @@ impl Work {
             )?,
             &rel,
         )?;
+        ensure!(
+            src != out || j["overwrite"] == true,
+            "Origen i sortida coincidents: es conserva l’original. Tria un altre destí."
+        );
         if !video && j["lossless"] != true {
             storage::transfer(Some(q), &src, &out)?;
         } else {
@@ -540,7 +570,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             let p = Path::new(j["path"].as_str().context("disc")?);
             let rel = p.strip_prefix(root(
                 &cfg,
-                if j["import"] == true {
+                if j["import"] == true || j["direct"] == true {
                     "torrent_base"
                 } else {
                     "tmp_staging"
@@ -616,6 +646,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
     let batch = body["plan_id"].as_str().unwrap().to_owned();
     state.status["diagnostic_id"] = json!(batch);
     state.status["concurrency"] = cfg["concurrency"].clone();
+    state.status["local_staging"] = cfg["local_staging"].clone();
     state.save()?;
     let status = state.status.clone();
     drop(state);
@@ -707,12 +738,21 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     }
                     let _log = work.begin(q, cfg, batch);
                     let local = work.src.clone();
-                    let result = work.send(q, cfg, scope);
+                    let result = if work.job["direct"] == true {
+                        work.check()
+                    } else {
+                        work.send(q, cfg, scope)
+                    };
                     finish(work, local, result);
                 }
             });
             let forward = move |work: Work, result: Result<()>| {
-                if result.is_ok() && work.job["load"] == true {
+                if result.is_ok()
+                    && (work.job["load"] == true
+                        || (work.job["direct"] == true
+                            && cfg["qbittorrent"]["enabled"] == true
+                            && cfg["qbittorrent"]["modify_torrent_category"] == true))
+                {
                     work.waiting(q, "load");
                     let _ = load_tx.send(work);
                 } else {
@@ -789,6 +829,16 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
         } else {
             "completed"
         });
+        if s.status["pipeline"] == "stopped" {
+            for f in s.status["files"].as_array_mut().unwrap() {
+                if matches!(
+                    f["status"].as_str(),
+                    Some("waiting" | "running" | "pending")
+                ) {
+                    f["status"] = json!("stopped");
+                }
+            }
+        }
         s.status["finished_at"] = json!(now());
         crate::diagnostics::log(2, "batch.end", s.status["results"].clone());
         s.status["phase"] = V::Null;

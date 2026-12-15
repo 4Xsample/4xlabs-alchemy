@@ -4,6 +4,8 @@
 
 El [client React](../Pipboy-Transfer/client/src/) i l’API Axum es serveixen des del mateix origen. [Alchemy](../alchemy/src/web.rs) coordina configuració, pla, audició, proveïdors, cua i informes. [Transmutator](../alchemy/src/engine.rs) aplica els perfils amb FFmpeg extern; no decideix quina integració proveeix metadades. FFprobe i el lector de discs aporten la informació de les fonts.
 
+En mode directe, el pla llegeix la categoria a l’origen i publica al destí. S’ometen les còpies de transport; s’utilitzen els mateixos perfils i controls de verificació. Es conserva el temporal de publicació al destí i, si cal, el remux de disc. No es decideix el mode pel tipus de muntatge.
+
 El [planificador](../alchemy/src/jobs.rs) solapa una importació, una o més conversions i un lliurament. Les cues passen referències a còpies verificades, no dades multimèdia en memòria. No hi ha una finestra màxima de precàrrega. La conversió d’una còpia local no torna a consultar l’origen. L’enviament cedeix temps entre blocs quan coincideix amb una importació; és una preferència, no una garantia d’ample de banda. Pausa i aturada afecten les tres fases. L’estat XDG conserva informes i comprovants de recategorització pendents. No es purguen els resultats ni es reprèn una cua avortada automàticament.
 
 El [llançador](../alchemy/pilot.sh) comprova arrels i muntatges abans de crear l’entorn de treball. Un procés auxiliar del mateix usuari consulta systemd i rep els canvis d’arrencada per un sòcol Unix. El servei continua disponible sense navegador. La LAN del pilot no proporciona autenticació ni TLS. Vegeu [operació i diagnòstic](guides/alchemy-pilot.md).

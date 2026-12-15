@@ -35,7 +35,7 @@ from pathlib import Path
 paths = dict(zip(('torrent_base','tmp_staging','plex_destination'),
                  (str(Path(sys.argv[1])/d) for d in ('Entrada','Treball','Lliurament'))))
 with open(sys.argv[2], 'x') as out:
-    json.dump({'paths':paths}, out, indent=2)
+    json.dump({'paths':paths, 'local_staging':False}, out, indent=2)
 PY
     python3 - "$unit" "$release/pilot.sh" <<'PY'
 import sys
@@ -70,7 +70,9 @@ import json, subprocess, sys, time
 from pathlib import Path
 conf = Path(sys.argv[1])
 saved = conf / 'config.json'
-paths = json.loads(saved.read_text()).get('paths', {}) if saved.exists() else {}
+settings = json.loads(saved.read_text()) if saved.exists() else {}
+paths = settings.get('paths', {})
+if not settings.get('local_staging', True): paths.pop('tmp_staging', None)
 roots = [Path(paths[k]) for k in ('torrent_base', 'tmp_staging', 'plex_destination')
          if isinstance(paths.get(k), str) and paths[k].startswith('/')]
 if roots:

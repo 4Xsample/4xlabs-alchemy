@@ -35,6 +35,14 @@ pub fn remember(local: &Path, j: &V) -> Result<()> {
     crate::config::write(&receipt(local)?, &serde_json::to_vec(&r)?, true)
 }
 pub fn confirm(cfg: &V, j: &V, local: &Path) -> Result<bool> {
+    if j["direct"] == true
+        && !j["disc"].is_object()
+        && cfg["qbittorrent"]["enabled"] == true
+        && cfg["qbittorrent"]["modify_torrent_category"] == true
+    {
+        crate::jobs::path(j)?;
+        return crate::adapters::confirm(cfg, j);
+    }
     if j["load"] != true
         || j["disc"].is_object()
         || cfg["qbittorrent"]["enabled"] != true

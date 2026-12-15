@@ -4,9 +4,11 @@
 
 ## Per reprendre la feina
 
-**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D022](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Alfa avançada en validació operativa supervisada. No és una beta publicada.** GitLab és la font de veritat. Reprendre `feature/alchemy-rust`, comparar-la amb `origin/feature/alchemy-rust` i revisar els canvis locals. La base d’integració és `develop/alchemy`; `main` (`a8eea32`) és l’alfa de referència, no el lloc on desenvolupar. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D024](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
+
+- **Flux de treball (D023–D024):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització es prova amb un proveïdor simulat; queda validar amb el NAS real i torrents de carpeta. El lot interromput no es reprèn sol.
 
 - **Diagnòstic del pilot (D021):** informe amb mides comparables i registre per lot. Cal reproduir els incidents de mida amb les noves traces abans de modificar perfils o toleràncies. La prova sintètica de durada verifica el rebuig, no explica per si sola els casos reals.
 

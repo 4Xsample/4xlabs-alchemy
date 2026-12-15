@@ -26,6 +26,7 @@ export interface ArrServiceConfig {
 }
 
 export interface ApiConfig {
+  local_staging?: boolean;
   diagnostics?: {level:string; days:number};
   concurrency?: { video: number; audio: number; serial: boolean };
   video?: { preset_movies: string; preset_series: string };
@@ -91,7 +92,7 @@ export interface PlanVideoItem {
   display_title: string;
   category: BackendCategory;
   series_group: string | null;
-  origin: "tmp" | "torrent";
+  origin: "tmp" | "torrent" | "local";
   source_resolution: string;
   target_resolution: string;
   vo_lang: string | null;
@@ -142,6 +143,13 @@ export interface StatusFileRow {
 }
 
 export interface PipelineStatus {
+  local_staging?: boolean;
+  extract_done?: number;
+  extract_total?: number;
+  transform_done?: number;
+  transform_total?: number;
+  load_done?: number;
+  load_total?: number;
   pipeline: PipelineState;
   phase: PipelinePhase;
   files: StatusFileRow[];
@@ -161,6 +169,8 @@ export interface PipelineStatus {
 }
 
 export interface PersistedReport {
+  transform_done?: number;
+  transform_total?: number;
   report_id?: string;
   diagnostic_available?: boolean;
   timestamp: string;
@@ -273,7 +283,7 @@ export async function getConfig(): Promise<ApiConfig> {
   return res.json();
 }
 
-export async function saveConfig(payload: Partial<ApiConfig>): Promise<void> {
+export async function saveConfig(payload: Partial<Omit<ApiConfig, "paths">> & {paths?: Partial<ApiConfig["paths"]>}): Promise<void> {
   await apiRequest("PUT", "/api/config", payload);
 }
 

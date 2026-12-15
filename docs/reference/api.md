@@ -17,7 +17,8 @@ Contracte de [web.rs](../../alchemy/src/web.rs). El pilot comparteix la cua entr
 | `GET /api/config`, `PUT /api/config` | [Configuració parcial](configuration.md), sense retornar claus. Desar invalida el pla i requereix cua inactiva. |
 | `GET /api/folders` | `kind` i `path`; ruta buida per llistar arrels. `report` inclou noms de fitxer. |
 | `POST /api/arr/test`, `POST /api/qbittorrent/test` | Prova sense persistir. Consulta `success` i `error`. |
-| `GET /api/status` | `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
+| `POST /api/plan` | Amb `local_staging=false`, ignora Importar i Enviar encara que el client els demani. Utilitza `selection` retornat per iniciar el lot. |
+| `GET /api/status` | `local_staging`, `extract_done/total`, `transform_done/total` i `load_done/total` (parelles de camps amb prefix de fase). `waiting` indica una fila preparada per a la fase següent; `pending`, pendent d’entrar a la cua. `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
 
 ## Transmutator · alfa Python
 

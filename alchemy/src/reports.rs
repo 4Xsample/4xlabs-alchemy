@@ -51,7 +51,7 @@ pub fn save(dir: &Path, s: &V, rows: &[V]) -> Result<String> {
         let t = r["media_type"].as_str().unwrap_or("other");
         media[t] = json!(media[t].as_u64().unwrap_or(0) + 1);
     }
-    let value = json!({"report_id":id,"diagnostic_id":s["diagnostic_id"],"timestamp":now.to_rfc3339(),"runtime":{"pipeline_state":s["pipeline"],"started_at":s["started_at"],"finished_at":s["finished_at"],"last_error":s["last_error"],"selection":s["selection"]},"summary":summary,"by_category":cats,"media_types":media,"results":rows,"extract_done":s["extract_done"],"extract_total":s["extract_total"],"load_done":s["load_done"],"load_total":s["load_total"],"qbittorrent":s["qbittorrent"]});
+    let value = json!({"report_id":id,"diagnostic_id":s["diagnostic_id"],"timestamp":now.to_rfc3339(),"runtime":{"pipeline_state":s["pipeline"],"started_at":s["started_at"],"finished_at":s["finished_at"],"last_error":s["last_error"],"selection":s["selection"]},"summary":summary,"by_category":cats,"media_types":media,"results":rows,"transform_done":s["transform_done"],"transform_total":s["transform_total"],"extract_done":s["extract_done"],"extract_total":s["extract_total"],"load_done":s["load_done"],"load_total":s["load_total"],"qbittorrent":s["qbittorrent"]});
     let mut md = format!(
         "# Alchemy · {now}\n\n{} èxits, {} errors\n",
         summary["successes"], summary["failures"]

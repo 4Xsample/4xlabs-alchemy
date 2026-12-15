@@ -119,7 +119,8 @@ esac"""}.items():
                 providers['video'] = {'preset_movies': reference}
             if video_case:
                 providers['video']={'preset_movies':video_case.name}
-            call("/api/config", {"paths": paths, **providers}, "PUT")
+            assert call('/api/config')['local_staging'] is False
+            call("/api/config", {"paths": paths, "local_staging": True, **providers}, "PUT")
             assert call('/api/config')['diagnostics']=={'level':'DEBUG','days':14}
             for invalid in [{'level':'ALL'},{'days':0},{'days':91}]:
                 try:
@@ -174,6 +175,25 @@ esac"""}.items():
             except HTTPError as exc:
                 assert 'torrent_base' in json.load(exc)['detail']
             assert call('/api/config')['paths'] == paths
+            if os.environ.get('ALCHEMY_DIRECT_API') == '1':
+                assert server
+                Path(paths['tmp_staging']).rmdir()
+                call('/api/config', {'local_staging': False}, 'PUT')
+                sel = {'radarr':dict(importar=True, convertir=True, enviar=True)}
+                plan = call('/api/plan', {'pipeline_selection':sel})
+                assert plan['selection']['radarr']==dict(importar=False, convertir=True, enviar=False)
+                call('/api/pipeline/start', {'plan_id':plan['plan_id']})
+                for _ in range(600):
+                    status=call('/api/status')
+                    if status['pipeline']!='running': break
+                    time.sleep(.05)
+                assert status['pipeline']=='completed' and status['transform_done']==1, status
+                assert events==['parse','confirmed'] and not Path(paths['tmp_staging']).exists()
+                assert hashlib.sha256(src.read_bytes()).digest()==digest
+                server.shutdown()
+                server.server_close()
+                print('OK direct API: no staging directory, source intact, torrent confirmed after publication')
+                return
             if os.environ.get('ALCHEMY_OUTAGE') == '1':
                 assert server
                 # The destination disappears, while three verified inputs become local.
@@ -269,7 +289,7 @@ esac"""}.items():
                 assert not (mixed_batch and disc)
                 exercise(base, d, env, call, mixed_batch, bool(disc))
                 if mixed_batch:
-                    mixed.check(d, originals, call('/api/report/latest'))
+                    mixed.check(d, originals, call('/api/report/latest'), os.environ.get('ALCHEMY_DIRECT') == '1')
                 filename = 'sample - PL00000 - Prova.mp4' if disc else 'sample.mp4'
                 delivered = d / 'plex_destination/radarr' / filename
                 assert delivered.is_file()
