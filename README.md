@@ -8,7 +8,7 @@ Per preparar pel·lícules, sèries i música per a la biblioteca sense alterar 
 
 ## Estat del projecte
 
-- **Beta tancada 1** · `0.1.0-beta.1`. [Guia del paquet Arch x86-64](alchemy/BETA.md). Distribució privada, sense publicació oberta del binari. La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
+- **Beta tancada 1** · `0.1.0-beta.1`. [Guia del paquet Arch x86-64](alchemy/BETA.md). Paquet signat a GitLab Releases. [Crèdits i llicències](alchemy/CREDITS.md). La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
 - **Pilot:** Rust, web React, FFmpeg i FFprobe del sistema, perfils JSON HandBrake. Integracions opcionals amb Radarr, Sonarr i qBittorrent. La LAN del pilot ha de ser de confiança: HTTP sense autenticació. No publicar a internet.
 - **Referència:** Transmutator `0.9.2` en Python a `main`, amb TUI pròpia. Punt històric `transmutator-final-alpha`. Les guies originals de Python no instal·len el pilot.
 - **Pas següent:** recollir incidències dels participants i validar reproducció directa i estabilitat en altres entorns. Vegeu [estat i criteris](docs/PROJECT_CONTEXT.md).

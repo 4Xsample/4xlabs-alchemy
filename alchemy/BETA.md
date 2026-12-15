@@ -4,19 +4,19 @@ Arch Linux x86-64 · 0.1.0-beta.1 · Powered by Transmutator
 
 ## Instal·lació nova
 
-Només per a participants de la prova supervisada. No instal·lis sobre el pilot manual: la seva unitat apunta a una còpia privada. Utilitza un compte de prova diferent, en una màquina o VM sense cap altre servei al port 1313. No cal HandBrake: s’inclouen els perfils JSON 4Xmovie i 4Xseries. FFmpeg és una dependència del sistema.
+Descàrrega pública per a proves supervisades. El programa de proves continua sent tancat. No instal·lis sobre el pilot manual: la seva unitat apunta a una còpia privada. Utilitza un compte de prova diferent, en una màquina o VM sense cap altre servei al port 1313. No cal HandBrake: s’inclouen els perfils JSON 4Xmovie i 4Xseries. FFmpeg és una dependència del sistema.
 
 ### Verificació del paquet signat
 
-Utilitza el lliurament privat amb `.sig` i `4Xlabs-signing.asc`. La signatura cobreix el paquet Arch, no el ZIP, el manual ni l’etiqueta Git. Confirma per un canal independent les empremtes completes de la clau principal i de la subclau de signatura. No et refiïs exclusivament de la clau inclosa al ZIP.
+Descarrega el paquet de la Release de GitLab amb `SHA256SUMS`, `.sig` i `4Xlabs-signing.asc`. La signatura cobreix el paquet Arch, no el ZIP, el manual ni l’etiqueta Git. Confirma per un canal independent les empremtes completes de la clau principal i de la subclau de signatura. No et refiïs exclusivament de la clau inclosa al ZIP.
 
-Descomprimeix el ZIP en una carpeta buida. Des d’aquesta carpeta, amb Bash i GnuPG:
+Desa tots els fitxers en una carpeta buida. Des d’aquesta carpeta, amb Bash i GnuPG:
 
 ```bash
 (
   set -euo pipefail
-  pkg=4xlabs-alchemy-0.1.0.beta1-1-x86_64.pkg.tar.zst
-  printf '%s  %s\n' fadd10a8701afc367965904b76cbf17a009a09805ce3ac7b7758a44666759236 "$pkg" | sha256sum -c -
+  pkg=4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
+  grep -F "  $pkg" SHA256SUMS | sha256sum --strict -c -
   export GNUPGHOME=$(mktemp -d)
   trap 'rm -rf -- "$GNUPGHOME"' EXIT
   gpg --batch --import 4Xlabs-signing.asc
@@ -33,7 +33,7 @@ Si falla la suma, la signatura o la comprovació de les empremtes, no instal·li
 Per instal·lar, conserva la signatura al costat del paquet. No desactivis la política de signatures de pacman. Des de la carpeta de la descàrrega, en un sistema actualitzat:
 
 ```bash
-sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
 4xlabs-alchemy --version
 4xlabs-alchemy doctor
 4xlabs-alchemy-service init "$HOME/Alchemy-Beta"

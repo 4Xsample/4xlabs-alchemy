@@ -72,7 +72,7 @@ Desactiva la casella per al mode **Directe**: només Origen i Destí, amb les ma
 
 ## Actualitzar una còpia privada del pilot
 
-1. Verifica el [paquet signat](../../alchemy/BETA.md) i contrasta `SOURCE_TREE` amb `git rev-parse 'v0.1.0-beta.1^{tree}'`. Comprova amb `systemctl --user show 4xlabs-alchemy -p ExecStart` que la unitat usa el llançador privat, no el de pacman.
+1. Verifica el [paquet signat](../../alchemy/BETA.md) i contrasta `SOURCE_TREE` amb `git rev-parse 'v0.1.0-beta.1-arch.2^{tree}'`. Comprova amb `systemctl --user show 4xlabs-alchemy -p ExecStart` que la unitat usa el llançador privat, no el de pacman.
 2. Prepara un directori germà de `pilot` al mateix volum amb `usr` extret, `usr/bin/4xlabs-alchemy-service` copiat com a `pilot.sh` i el fitxer `workspace` anterior. No executis `init` ni `prepare` i no substitueixis els perfils XDG.
 3. Espera que el lot acabi. Si està en pausa o aturant-se, no reiniciïs. Evita l’inici de nous lots durant el canvi. Amb la cua inactiva, atura la unitat, intercanvia els dos directoris amb `mv --exchange -T` i arrenca la unitat.
 4. Verifica el binari del procés, el client web, `/api/status`, `/api/autostart` i l’accés a les rutes configurades. Si falla l’arrencada, atura la unitat, desfés l’intercanvi i torna a iniciar la versió anterior. Conserva la còpia de retorn fins a validar el pilot.

@@ -6,7 +6,9 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
-- Documentada la verificació OpenPGP del paquet privat de la beta 1 i l’actualització del pilot sense interrompre lots. No canvien els bytes del paquet.
+## [0.1.0-beta.1-arch.2] — 2026-12-16
+
+- Revisió pública del paquet Arch amb verificació OpenPGP, crèdits, text LGPL 2.1, metadades d’Alchemy i favicon 4X. Retirada la captura de la plantilla. Motor sense canvis.
 
 ## [0.1.0-beta.1] — 2026-12-15
 

@@ -4,11 +4,11 @@
 
 ## Per reprendre la feina
 
-**Beta tancada 1 · `0.1.0-beta.1`.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` i consultar la [guia de prova](../alchemy/BETA.md). `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D028](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Beta tancada 1 · `0.1.0-beta.1`.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` i consultar la [guia de prova](../alchemy/BETA.md). `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D029](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
 
-- **Distribució (D028):** paquet Arch privat de `v0.1.0-beta.1` amb signatura separada verificada. La guia de prova descriu el control de procedència. La signatura no implica publicació oberta ni instal·lació automàtica de confiança.
+- **Distribució (D029):** la revisió Arch `0.1.0.beta1-2` es distribueix públicament amb signatura separada. El programa de proves continua supervisat. Vegeu [crèdits i llicències](../alchemy/CREDITS.md).
 
 - **Flux de treball (D023–D025):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització admet arrels diferents, lots i reenviaments anteriors amb original local. Prova reproduïble: `ALCHEMY_MOCK=1 ALCHEMY_PACK=1` amb `alchemy/smoke.py`. El lot interromput no es reprèn sol.
 
@@ -22,7 +22,7 @@
 
 1. L’operador dona per assolida la suficiència funcional per entrar en beta. Congelar funcionalitats i verificar el paquet en un entorn net. Recollir incidències reproduïbles i comprovar l’arrencada real sense sessió amb els volums disponibles, també si la xarxa arriba tard. No reiniciar un equip ni interrompre un lot per obtenir aquesta evidència sense permís.
 2. Si hi ha incidències, reproduir amb una mostra descartable, corregir i afegir una regressió. Acceptació: el cas passa, l’original no canvia, no hi ha duplicats i l’informe correspon al lot. Revisar especialment color, sincronització, mescles multicanal, disc, cues mixtes i lliurament a xarxa.
-3. Recollir resultats d’instal·lació, actualització, reversió i reproducció dels participants. No confondre beta tancada amb publicació oberta. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
+3. Recollir resultats d’instal·lació, actualització, reversió i reproducció dels participants. La descàrrega pública no implica suport general. Bazarr i altres adaptadors són candidats posteriors, no funcions disponibles.
 
 Fora de l’alfa, fer commit i push de cada increment i verificar el SHA remot. No modificar l’alfa, migrar dades, substituir originals reals, publicar ni canviar el desplegament sense autorització. D016 continua restringida al laboratori.
 

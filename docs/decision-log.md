@@ -220,3 +220,10 @@
 - **Context:** una suma distribuïda amb el binari no autentica el productor.
 - **Decisió:** signatura OpenPGP separada amb la subclau Ed25519 de 4Xlabs sobre el paquet ja validat. Comprovar les dues empremtes per un canal independent i verificar amb un clauer buit segons la [guia de la beta](../alchemy/BETA.md).
 - **Conseqüències:** no es reconstrueix el paquet, no es mou l’etiqueta i no es publica el binari. La confiança de pacman es gestiona a part. El pilot manual conserva la configuració i s’actualitza només fora de lot.
+
+## D029 — Descàrrega pública de la beta 1 · revisió Arch 2
+
+- **Data:** 2026-12-16. **Estat:** adoptada; substitueix la restricció de distribució de D027–D028.
+- **Context:** una etiqueta de codi no facilita la instal·lació. La revisió dels crèdits ha identificat recursos de plantilla i la necessitat d’acompanyar el lector amb el text de la LGPL.
+- **Decisió:** publicar el paquet `0.1.0.beta1-2` a GitLab Releases amb la signatura, el certificat públic, les sumes, la guia i els crèdits. Conservar la revisió privada anterior sense moure l’etiqueta. No incloure còpies del clauer ni claus privades.
+- **Conseqüències:** distingir l’abast de la prova del de la descàrrega. El servei continua sent només per a xarxes de confiança. La [revisió de dependències](../alchemy/CREDITS.md) no és una certificació jurídica.
