@@ -4,9 +4,11 @@
 
 ## Per reprendre la feina
 
-**Beta tancada 1 · `0.1.0-beta.1`.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` i consultar la [guia de prova](../alchemy/BETA.md). `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D027](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
+**Beta tancada 1 · `0.1.0-beta.1`.** GitLab és la font de veritat. Partir de `origin/develop/alchemy` i consultar la [guia de prova](../alchemy/BETA.md). `main` (`a8eea32`, etiqueta `transmutator-final-alpha`) conserva l’alfa de referència. Llegir [AGENTS.md](../AGENTS.md), [arquitectura](architecture.md), [decisions D008–D028](decision-log.md) i [guia del pilot](guides/alchemy-pilot.md).
 
 ## Estat actual
+
+- **Distribució (D028):** paquet Arch privat de `v0.1.0-beta.1` amb signatura separada verificada. La guia de prova descriu el control de procedència. La signatura no implica publicació oberta ni instal·lació automàtica de confiança.
 
 - **Flux de treball (D023–D025):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització admet arrels diferents, lots i reenviaments anteriors amb original local. Prova reproduïble: `ALCHEMY_MOCK=1 ALCHEMY_PACK=1` amb `alchemy/smoke.py`. El lot interromput no es reprèn sol.
 

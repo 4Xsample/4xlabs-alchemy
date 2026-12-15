@@ -213,3 +213,10 @@
 - **Context:** una còpia del pilot depèn de perfils locals i el seu servei executa binaris privats. Una actualització per pacman no modificaria aquella còpia.
 - **Decisió:** `0.1.0-beta.1` (`0.1.0.beta1-1` a Arch) incorpora dos perfils mínims JSON 72, no pas dades d’usuari. `4xlabs-alchemy-service init` prepara un compte nou i fa servir `/usr/bin`. Es manté el pilot independent. FFmpeg i libbluray són dependències del sistema.
 - **Límits:** lliurament privat, SHA-256 per canal de confiança i sense signatura pública de distribució. L’etiqueta identifica codi font, no publica binaris. S’apliquen les condicions pendents d’E25 abans de substituir l’alfa a `main`. No es migren automàticament l’historial ni les credencials. Vegeu [guia de la beta](../alchemy/BETA.md).
+
+## D028 — Signatura del paquet privat
+
+- **Data:** 2026-12-16. **Estat:** adoptada; substitueix la previsió de lliurament sense signatura de D027.
+- **Context:** una suma distribuïda amb el binari no autentica el productor.
+- **Decisió:** signatura OpenPGP separada amb la subclau Ed25519 de 4Xlabs sobre el paquet ja validat. Comprovar les dues empremtes per un canal independent i verificar amb un clauer buit segons la [guia de la beta](../alchemy/BETA.md).
+- **Conseqüències:** no es reconstrueix el paquet, no es mou l’etiqueta i no es publica el binari. La confiança de pacman es gestiona a part. El pilot manual conserva la configuració i s’actualitza només fora de lot.

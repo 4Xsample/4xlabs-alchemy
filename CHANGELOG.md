@@ -6,6 +6,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+- Documentada la verificació OpenPGP del paquet privat de la beta 1 i l’actualització del pilot sense interrompre lots. No canvien els bytes del paquet.
+
 ## [0.1.0-beta.1] — 2026-12-15
 
 ### Alchemy · beta tancada 1
