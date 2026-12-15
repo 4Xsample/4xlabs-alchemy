@@ -6,6 +6,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+- Guia de primera conversió, captures reals de la beta, contracte de la cua i distinció entre el paquet públic i el pilot.
+
 - Recuperat el context històric de la selecció de fases i el pas de la TUI al control web a les [fites de desenvolupament](docs/history/milestones.md).
 
 ## [0.1.0-beta.1-arch.2] — 2026-12-16

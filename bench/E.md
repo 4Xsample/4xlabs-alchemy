@@ -1,6 +1,10 @@
 # E24–E25 · Avaluació del candidat intern
 
-**Decisió tècnica: no publicar ni migrar.** L’arbre `2c8abbeb7d9fe37df38b8cf2d58481d32177ee87` (`6d5ce51`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lar-lo a l’amfitrió. És una prova del candidat, no una acceptació de la beta.
+**Dictamen històric sobre el candidat alfa: no publicar ni migrar aquest arbre.** L’arbre `2c8abbeb7d9fe37df38b8cf2d58481d32177ee87` (`6d5ce51`) s’ha compilat i provat com a paquet Arch x86-64 sense instal·lar-lo a l’amfitrió. És una prova del candidat, no una acceptació de la beta.
+
+## Abast del dictamen
+
+La [decisió D029](../docs/decision-log.md) autoritza la descàrrega pública d’un altre arbre: `v0.1.0-beta.1-arch.2` (`3a9eb05`). La revisió 2 ha passat la instal·lació i retirada en Arch net i la verificació OpenPGP independent. La prova d’instal·lació usa una clau efímera dins del contenidor, no la confiança de pacman de l’operador. Els criteris per substituir l’alfa no es donen per superats pel fet de publicar un paquet.
 
 ## Repetició
 

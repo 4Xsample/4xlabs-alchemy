@@ -1,5 +1,14 @@
 # Instal·lar i obrir Transmutator en local
 
+**Contingut**
+
+1. [Revisar discs i comparar àudios](#revisar-discs-i-comparar-àudios)
+2. [Paquet amb el client compilat](#paquet-amb-el-client-compilat)
+3. [Preparació i arrencada](#preparació-i-arrencada)
+4. [Migrar una configuració existent](#migrar-una-configuració-existent)
+5. [Resolució d’incidències](#resolució-dincidències)
+6. [Verificació per a desenvolupament](#verificació-per-a-desenvolupament)
+
 Per a la branca Rust, consulta la [guia d’Alchemy](alchemy-pilot.md). Aquesta guia de Transmutator és per a Linux i no necessita cap servei extern de mèdia per comprovar l’arrencada.
 
 ![Pantalla inicial de la web després d’arrencar en local, amb el pipeline en repòs](../screenshots/01-web-home.png)
