@@ -1,6 +1,18 @@
 # Referència de l’API local
 
-## Alchemy · pilot Rust
+Contrastat el 2026-12-16 amb el codi de la beta 1 i la referència Python. Els apartats a partir de «Transmutator» corresponen només a Python.
+
+**Contingut**
+
+1. [Alchemy amb Rust](#alchemy-amb-rust)
+2. [Transmutator amb Python](#transmutator-amb-python)
+3. [Configuració, escaneig i pla](#configuració-escaneig-i-pla)
+4. [Execució i estat](#execució-i-estat)
+5. [Informes](#informes)
+6. [Notes d’ús](#notes-dús)
+7. [Discs i audició](#discs-i-audició)
+
+## Alchemy amb Rust
 
 `POST /api/pipeline/start` admet `audio_labels` opcional: `{"video-id":{"2":"VO + comentaris"}}`. La clau interior és l’índex d’àudio d’entrada `hb_index` seleccionat, no la posició de sortida. Màxim 100 caràcters sense controls. S’aplica a `name` i `handler_name` de la pista MP4 corresponent; un nom buit no imposa cap canvi.
 
@@ -18,9 +30,19 @@ Contracte de [web.rs](../../alchemy/src/web.rs). El pilot comparteix la cua entr
 | `GET /api/folders` | `kind` i `path`; ruta buida per llistar arrels. `report` inclou noms de fitxer. |
 | `POST /api/arr/test`, `POST /api/qbittorrent/test` | Prova sense persistir. Consulta `success` i `error`. |
 | `POST /api/plan` | Amb `local_staging=false`, ignora Importar i Enviar encara que el client els demani. Utilitza `selection` retornat per iniciar el lot. |
-| `GET /api/status` | `local_staging`, `extract_done/total`, `transform_done/total` i `load_done/total` (parelles de camps amb prefix de fase). `waiting` indica una fila preparada per a la fase següent; `pending`, pendent d’entrar a la cua. `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
+| `GET /api/status` | `local_staging`, `extract_done` i `extract_total`, `transform_done` i `transform_total`, `load_done` i `load_total` (comptadors enters de fitxers). `waiting` indica una fila preparada per a la fase següent; `pending`, pendent d’entrar a la cua. `files` amb estat, progrés, fase, ETA i transferència per fila. En paral·lel, no extrapolar l’ETA d’una fila al lot. |
+| `POST /api/scan` | Genera un catàleg amb `pipeline_selection` sense substituir el pla. `GET /api/scan` retorna els fitxers de l’estat de la cua. |
+| `POST /api/pipeline/start` | Requereix el `plan_id` vigent. `audio_plan` associa identificadors a llistes ordenades de pistes. `disc_editions` indica les edicions triades. |
+| `POST /api/pipeline/reorder` | `ordered_ids`: llista de cadenes amb els mateixos identificadors de la cua activa, sense omissions ni duplicats nous. |
+| `POST /api/pipeline/pause`, `POST /api/pipeline/resume`, `POST /api/pipeline/stop` | Accions sobre tot el lot. Només es pot reprendre un lot en pausa; aturar no és posar en pausa. |
+| `GET /api/audition`, `GET /api/dialogue` | `key`: identificador del pla. `start`: segons, zero per defecte. L’audició requereix `track` i retorna WAV. |
+| `GET /api/report/history`, `GET /api/report/latest`, `GET /api/report/{id}` | Historial, últim informe o informe concret. No confonguis l’identificador de l’informe amb el del diagnòstic. |
 
-## Transmutator · alfa Python
+- **Només al laboratori Rust (D016):** si el pla retorna `replacement_target` per a un vídeo local, `POST /api/pipeline/start` pot incloure’n l’identificador a `overwrite_ids` juntament amb `plan_id`. Sense inclusió explícita no se substitueix la font. No s’accepten rutes de destinació enviades pel client. Consulteu les restriccions de [laboratori](../../alchemy/README.md).
+
+## Transmutator amb Python
+
+Les seccions següents descriuen la referència Python. No pressuposis que les seves rutes o respostes són intercanviables amb les d’Alchemy.
 
 API interna que consumeix Pipboy-Transfer. El contracte el defineixen [`src/web_server.py`](../../src/web_server.py) i [`client/src/lib/api.ts`](../../Pipboy-Transfer/client/src/lib/api.ts). El servidor serveix també el client estàtic al mateix origen. Per arrencar-lo només a loopback, segueix la [guia local](../guides/install-and-run.md).
 
@@ -58,5 +80,4 @@ L’API no és una interfície pública versionada. No té el model d’autentic
 
 - `GET /api/audition?key=…&track=1&start=0`: fragment WAV; `key` és l’`id` del vídeo del pla, `track` comença a 1 i `start` s’expressa en segons.
 - `GET /api/dialogue?key=…&start=0`: llista `times` de marques temporals orientatives; pot ser buida. No s’incorporen subtítols a la sortida.
-- **Només Rust experimental:** si el pla retorna `replacement_target` per a un vídeo local, `POST /api/pipeline/start` pot incloure’n l’identificador a `overwrite_ids` juntament amb `plan_id`. Sense inclusió explícita no se substitueix la font. No s’accepten rutes de destinació enviades pel client. Consulteu les restriccions de [laboratori](../../alchemy/README.md).
 - `POST /api/pipeline/start`: `disc_editions` associa cada identificador escollit a una etiqueta d’edició. Cal aportar també `audio_plan` per a cada muntatge triat. Si no hi ha mapa d’edicions no es processa cap disc. Si l’etiqueta és buida s’utilitza el número de playlist. Un pla obsolet o una selecció invàlida de disc retorna `409`; torna a generar el pla i revisa la selecció.

@@ -1,11 +1,30 @@
 # Alchemy · beta tancada 1
 
+**Contingut**
+
+1. [Pilot supervisat en una xarxa de confiança](#pilot-supervisat-en-una-xarxa-de-confiança)
+2. [Processos simultanis](#processos-simultanis)
+3. [Configuració](#configuració)
+4. [Diagnòstic](#diagnòstic)
+5. [Presets](#presets)
+6. [Prova de transcodificació](#prova-de-transcodificació)
+7. [Prova local](#prova-local)
+8. [Prova interactiva](#prova-interactiva)
+9. [Interfície](#interfície)
+10. [Paquet de laboratori Arch Linux](#paquet-de-laboratori-arch-linux)
+11. [Credencials](#credencials)
+12. [Actualització i retorn de laboratori](#actualització-i-retorn-de-laboratori)
+13. [Adaptadors de prova](#adaptadors-de-prova)
+14. [Blu-ray de laboratori](#blu-ray-de-laboratori)
+15. [Revisió abans de redistribuir](#revisió-abans-de-redistribuir)
+16. [Resolució d’incidències](#resolució-dincidències)
+
 Per al paquet Arch, consulta [instal·lació, prova i retorn](BETA.md). La resta de la guia és per al laboratori.
 
 1. En un clon de prova, dins `alchemy/`, executa `cargo test --locked` i `cargo run --locked -- doctor`. Calen Rust, Cargo i FFmpeg/FFprobe del sistema. El diagnòstic ha de retornar `OK` per als codificadors i filtres necessaris.
 2. Si falta una capacitat, revisa el paquet de la distribució. No instal·lis aquest desenvolupament damunt de l’alfa. La descàrrega és pública i la prova, supervisada. Usa només fonts descartables i configuració sintètica.
 
-## Pilot supervisat · servei opcional per a una LAN de confiança
+## Pilot supervisat en una xarxa de confiança
 
 `bash alchemy/pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE` des del repositori amb el paquet extret de confiança, el JSON HandBrake, una carpeta nova i l’identificador complet de l’arbre compilat. No reutilitza cap perfil ni modifica el servei anterior. Necessita Python, systemd d’usuari, FFmpeg i libbluray. Instal·la al perfil XDG de l’usuari, sense privilegis. `systemctl --user daemon-reload` i `systemctl --user start 4xlabs-alchemy` inicien la prova manual. L’arrencada automàtica és opcional. A Configuració → Servei, la casella aplica immediatament `systemctl --user enable` o `disable` sobre `4xlabs-alchemy.service`. No reinicia el servei ni la cua. Per arrencar sense sessió cal `loginctl enable-linger` al compte de servei. En arrencar, el pilot espera els muntatges de `fstab` corresponents a les tres rutes desades abans d’obrir el port. Cal `findmnt` d’util-linux. El pilot no munta volums ni reprèn conversions interrompudes. Prova aïllada amb `ALCHEMY_BOOT_TEST=1 ALCHEMY_CLICKS=1 python3 alchemy/smoke.py BINARI CLIENT PRESETS` des de l’arrel del repositori.
 
@@ -55,11 +74,13 @@ Amb `ALCHEMY_CLICKS=1 ALCHEMY_MIXED=1`, el mateix recorregut inclou pel·lícula
 
 ## Interfície
 
+La guia il·lustrada del primer lot és a `docs/guides/alchemy-first-run.md` del projecte GitLab `rossell_j/4xlabs-alchemy`, branca `develop/alchemy`. Les captures no formen part del paquet Arch.
+
 E18 queda exclòs per D014: el producte Rust no inclou TUI ni Textual. `doctor`, `paths` i les eines d’importació són ordres de manteniment sense dependència gràfica. No modifiquen l’alfa.
 
-## Paquet de laboratori Arch Linux x86-64
+## Paquet de laboratori Arch Linux
 
-Executa `bash package.sh HEAD /ruta/buida` amb `base-devel`, `bubblewrap`, Python, npm, Node, FFmpeg i Rust. El paquet no està signat ni autoritzat per redistribuir. Extreu-lo amb `bsdtar -xf` en una carpeta buida, sense instal·lar-lo al sistema. Utilitza `usr/bin/4xlabs-alchemy doctor` i `usr/share/4xlabs-alchemy/public` com a client. `usr/share/4xlabs-alchemy/SOURCE_TREE` identifica l’arbre compilat. Les biblioteques i els còdecs del sistema no s’hi inclouen. La compilació remapeja la ruta Cargo i executa `makepkg` en un espai de noms sense xarxa amb arrel de treball `/build`. Rebutja el paquet si hi detecta la ruta personal, temporal o de Cargo. `.BUILDINFO` conserva l’inventari de paquets de compilació; per distribuir caldria construir en un entorn net. El marcador i el README van fora de `usr/share/doc` perquè Arch base pot excloure aquesta ruta amb `NoExtract`. El selector encara admet el marcador antic per al retorn.
+Executa `bash package.sh HEAD /ruta/buida` amb `base-devel`, `licenses`, `bubblewrap`, Python, npm, Node, FFmpeg i Rust. El resultat local de `package.sh` no està signat. No el confonguis amb el paquet signat de GitLab Releases. Extreu-lo amb `bsdtar -xf` en una carpeta buida, sense instal·lar-lo al sistema. Utilitza `usr/bin/4xlabs-alchemy doctor` i `usr/share/4xlabs-alchemy/public` com a client. `usr/share/4xlabs-alchemy/SOURCE_TREE` identifica l’arbre compilat. Les biblioteques i els còdecs del sistema no s’hi inclouen. La compilació remapeja la ruta Cargo i executa `makepkg` en un espai de noms sense xarxa amb arrel de treball `/build`. Rebutja el paquet si hi detecta la ruta personal, temporal o de Cargo. `.BUILDINFO` conserva l’inventari de paquets de compilació; per distribuir caldria construir en un entorn net. El marcador i el README van fora de `usr/share/doc` perquè Arch base pot excloure aquesta ruta amb `NoExtract`. El selector encara admet el marcador antic per al retorn.
 
 Per provar només paquets locals de confiança: `bash check-arch.sh /ruta/paquet.pkg.tar.zst HEAD`. Requereix Docker local, accés als miralls i l’arbre Git de la compilació. Crea un contenidor Arch efímer sense ports publicats, amb només el paquet muntat en lectura. Actualitza el contenidor, instal·la amb dependències, verifica fitxers, doctor, XDG i web com a usuari no privilegiat i desinstal·la. Exigeix signatures de confiança en una configuració temporal de pacman. Rebutja el paquet sense signar, la clau encara no acreditada i una còpia alterada. Instal·la la còpia signada amb una clau Ed25519 efímera local al contenidor. No prova systemd ni acredita una identitat de distribució.
 
@@ -83,6 +104,10 @@ IDs disponibles: `radarr`, `sonarr`, `qbittorrent`. Amb systemd, utilitza `LoadC
 
 Amb les capçaleres de libbluray, compila `cc -O2 reader.c -lbluray -o target/debug/alchemy-bd` al costat de l’executable Rust. El paquet ho fa automàticament. Prova `smoke.py` amb `ALCHEMY_DISC=/ruta/disc.iso` generada segons D6, sense activar el simulador. El lector treballa en un procés separat. Només s’accepten muntatges estables d’un angle i fluxos principals; no s’admeten DV multicapa ni imatges fixes. Les variants compatibles comparteixen línia temporal i capítols exactes. Una edició requereix selecció explícita. El remux efímer es comprova abans de convertir; no es recategoritza el disc. Les pistes de diàleg per subtítols de disc no estan validades.
 
-## Redistribució pendent
+## Revisió abans de redistribuir
 
-Després de `npm ci`, `npm run build` i de compilar Rust, `python3 notices.py ../Pipboy-Transfer /ruta/nova/THIRD-PARTY.txt` inventaria biblioteques Cargo del destí Linux i paquets npm instal·lats no marcats com a desenvolupament. El paquet de prova inclou primer el manifest del client Vite i després l’inventari ampli. Si Vite no troba un text, només s’accepta un suplement de `licenses/` per nom, versió i llicència exactes, amb SHA-256 comprovat; si falta, el paquet falla. Per actualitzar-lo, comparar `dist.integrity` d’npm amb el lock i obtenir el text del repositori al `gitHead` d’aquella versió. Cerca `REVIEW` i contrasta’l amb el contingut efectiu del JS i del binari: no és una llista exacta de codi enllaçat. Revisar també fonts externes, imatges, dependències natives i llicències de còdecs abans de distribuir. No hi ha autorització per publicar aquesta beta.
+Després de `npm ci`, `npm run build` i de compilar Rust, `python3 notices.py ../Pipboy-Transfer /ruta/nova/THIRD-PARTY.txt` inventaria biblioteques Cargo del destí Linux i paquets npm instal·lats no marcats com a desenvolupament. El paquet de prova inclou primer el manifest del client Vite i després l’inventari ampli. Si Vite no troba un text, només s’accepta un suplement de `licenses/` per nom, versió i llicència exactes, amb SHA-256 comprovat; si falta, el paquet falla. Per actualitzar-lo, comparar `dist.integrity` d’npm amb el lock i obtenir el text del repositori al `gitHead` d’aquella versió. Cerca `REVIEW` i contrasta’l amb el contingut efectiu del JS i del binari: no és una llista exacta de codi enllaçat. Revisar també fonts externes, imatges, dependències natives i llicències de còdecs abans de distribuir. La revisió Arch 2 té distribució pública autoritzada. No extrapolis aquesta autorització a altres compilacions.
+
+## Resolució d’incidències
+
+Si `doctor` falla, comprova els codificadors i filtres de la versió local de FFmpeg. Si el paquet no inclou els avisos, comprova el paquet `licenses` d’Arch i els suplements de Vite abans de repetir la compilació. Per al servei, consulta la guia del pilot del repositori (`docs/guides/alchemy-pilot.md`).

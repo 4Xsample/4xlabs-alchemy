@@ -1,10 +1,21 @@
 # Provar 4Xlabs Alchemy en segon pla a Linux
 
+**Contingut**
+
+1. [Activar l’arrencada](#activar-larrencada)
+2. [Comprovar fitxers i arrencada sense sessió](#comprovar-fitxers-i-arrencada-sense-sessió)
+3. [Posar nom als àudios](#posar-nom-als-àudios)
+4. [Triar el flux de treball](#triar-el-flux-de-treball)
+5. [Validar el lot](#validar-el-lot)
+6. [Diagnòstic d’un lot](#diagnòstic-dun-lot)
+7. [Resolució d’incidències](#resolució-dincidències)
+8. [Actualitzar una còpia privada del pilot](#actualitzar-una-còpia-privada-del-pilot)
+
 Per a l’operador del pilot, no per a una instal·lació de producció. La unitat d’usuari, les dades i els informes són independents de l’alfa de referència. No executis `prepare` sobre una instal·lació existent.
 
 ## Activar l’arrencada
 
-1. En un equip nou, segueix la [preparació amb paquet intern](../../alchemy/README.md). Al pilot instal·lat, obre la web al port `1313` del servidor, des d’una xarxa de confiança. La connexió HTTP no està xifrada ni exigeix autenticació.
+1. En un equip nou, segueix la [primera prova del paquet signat](alchemy-first-run.md). Al pilot instal·lat, obre la web al port `1313` del servidor, des d’una xarxa de confiança. La connexió HTTP no està xifrada ni exigeix autenticació.
 2. A **Edit System Config → Servei**, marca «Arrenca Alchemy automàticament en engegar l’equip». El canvi és immediat, independent del botó de desar. Desmarcar-la no atura el lot en curs.
 3. Comprova l’estat amb el mateix compte que executa la unitat:
 
@@ -31,6 +42,17 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 3. Processa una còpia descartable. Comprova que el fitxer final s’obre, que l’informe indica el destí real i que l’original no ha canviat. No s’han de reprendre automàticament lots interromputs.
 
 ## Posar nom als àudios
+
+![Pla de vuit episodis sintètics amb avisos de versió original sense confirmar, abans de validar les pistes](../screenshots/03-alchemy-review.png)
+
+Les captures de la beta corresponen a Chromium amb el paquet Arch de la revisió 2 i dades sintètiques. Per reproduir les vistes, executa des de l’arrel del repositori, amb el paquet instal·lat, Python, Chromium i ChromeDriver compatibles:
+
+```bash
+ALCHEMY_SERIES=1 python3 alchemy/smoke.py /usr/bin/4xlabs-alchemy \
+  /usr/share/4xlabs-alchemy/public /usr/share/4xlabs-alchemy/presets.json
+```
+
+La prova crea un entorn temporal i valida la selecció de Sèries i el pla de vuit episodis. No usa el compte del pilot ni desa captures automàticament.
 
 Abans d’iniciar la cua, desplega el vídeo amb **[+]**. Escolta cada pista seleccionada i escriu a **Nom MP4** el text que vols al reproductor, per exemple `VO` i `VO + comentaris`. Deixa el camp buit per no imposar cap nom. Reordenar les pistes mou també els noms. El navegador recorda la tria mentre coincideixi l’empremta del fitxer. El nom no canvia la llengua, l’ordre ni la pista predeterminada. Alguns reproductors només mostren la llengua o el número.
 

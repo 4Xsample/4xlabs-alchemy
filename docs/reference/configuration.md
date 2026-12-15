@@ -1,6 +1,17 @@
 # Referència de configuració
 
-## Alchemy · pilot Rust
+Contrastat el 2026-12-16 amb el codi de la beta 1 i la referència Python. Els apartats a partir de «Transmutator» corresponen només a Python.
+
+**Contingut**
+
+1. [Alchemy amb Rust](#alchemy-amb-rust)
+2. [Transmutator amb Python](#transmutator-amb-python)
+3. [Fitxers i categories](#fitxers-i-categories)
+4. [Vídeo, àudio i eines](#vídeo-àudio-i-eines)
+5. [Integracions opcionals](#integracions-opcionals)
+6. [Notes d’ús](#notes-dús)
+
+## Alchemy amb Rust
 
 Directori `4xlabs-alchemy` sota cada base XDG absoluta; alternatives `~/.config`, `~/.local/share`, `~/.local/state` i `~/.cache`. Consulta `4xlabs-alchemy paths` i la [guia del pilot](../guides/alchemy-pilot.md).
 
@@ -16,7 +27,9 @@ Directori `4xlabs-alchemy` sota cada base XDG absoluta; alternatives `~/.config`
 | `web-credentials/` | Credencials privades per servei i URL, fora del JSON general. Les credencials gestionades per systemd tenen preferència. |
 | Arrencada | Estat de `4xlabs-alchemy.service` a systemd d’usuari, no una clau de `config.json`. |
 
-## Transmutator · alfa Python
+## Transmutator amb Python
+
+A partir d’aquí es descriu la configuració de l’alfa. No copiïs el YAML a la configuració JSON d’Alchemy.
 
 El punt de partida és [`config.example.yaml`](../../config.example.yaml). La configuració de la instal·lació és `$XDG_CONFIG_HOME/transmutator/config.yaml` o `~/.config/transmutator/config.yaml` si la variable no conté una ruta absoluta. `TRANSMUTATOR_CONFIG` permet indicar un fitxer absolut alternatiu i té prioritat. L’aplicació no llegeix el `config.yaml` de l’arrel del repo; consulta la [guia de migració](../guides/install-and-run.md#migrar-una-configuració-existent).
 

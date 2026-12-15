@@ -40,3 +40,9 @@ Enllaços i especificacions consultats el **2026-12-01**. La consulta és docume
 - [FFmpeg: llicències](https://ffmpeg.org/legal.html): opcions LGPL/GPL i consideracions de redistribució i patents (D014).
 - [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html): `LoadCredentialEncrypted=` i credencials d’unitat (D015).
 - [rename(2)](https://man7.org/linux/man-pages/man2/rename.2.html): substitució atòmica a la mateixa ruta i restricció de sistema de fitxers (D016).
+
+## Verificació de la revisió Arch 2 · 2026-12-16
+
+- `gpg(1)` i [interfície de GnuPG](https://www.gnupg.org/documentation/manuals/gnupg/): signatura separada, clauer temporal i comprovació de la subclau i de la clau principal amb `VALIDSIG`.
+- [Manual de pacman](https://man.archlinux.org/man/pacman.8.en): instal·lació local amb `-U`, consulta amb `-Q` i retirada amb `-R`. El clauer del gestor de paquets és independent del personal.
+- GitLab Releases, projecte `rossell_j/4xlabs-alchemy`, etiqueta `v0.1.0-beta.1-arch.2`: versió, fitxers de distribució i revisió del codi font.

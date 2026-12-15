@@ -227,3 +227,10 @@
 - **Context:** una etiqueta de codi no facilita la instal·lació. La revisió dels crèdits ha identificat recursos de plantilla i la necessitat d’acompanyar el lector amb el text de la LGPL.
 - **Decisió:** publicar el paquet `0.1.0.beta1-2` a GitLab Releases amb la signatura, el certificat públic, les sumes, la guia i els crèdits. Conservar la revisió privada anterior sense moure l’etiqueta. No incloure còpies del clauer ni claus privades.
 - **Conseqüències:** distingir l’abast de la prova del de la descàrrega. El servei continua sent només per a xarxes de confiança. La [revisió de dependències](../alchemy/CREDITS.md) no és una certificació jurídica.
+
+## D030 — Canvi de ruta del projecte a GitLab
+
+- **Data:** 2026-12-16. **Estat:** adoptada; resol l’ajornament de D026.
+- **Context:** el nom de l’antic repositori identificava el motor, no el conjunt de l’aplicació. Crear un projecte nou hauria separat la beta de l’historial de Transmutator.
+- **Decisió:** canviar `rossell_j/transmutator` per `rossell_j/4xlabs-alchemy` dins del mateix projecte GitLab, sense canviar el propietari, reescriure commits ni moure etiquetes.
+- **Conseqüències:** els clons han d’apuntar a la ruta nova. La branca per treballar en Alchemy és `develop/alchemy`; `main` conserva l’alfa Python. El nom Transmutator continua vigent per al motor i per a les referències històriques.

@@ -1,28 +1,36 @@
 # 4Xlabs Alchemy — Media Processing Suite
 
-Per preparar pel·lícules, sèries i música per a la biblioteca sense alterar les descàrregues compartides, Alchemy separa els originals del treball temporal i publica la còpia processada al destí escollit.
+Alchemy prepara pel·lícules, sèries i música per a una biblioteca multimèdia sense haver de convertir i traslladar cada fitxer a mà. Pots treballar directament amb discos locals o preparar còpies de treball per continuar convertint si falla la xarxa.
 
-![Interfície de referència de Transmutator, anterior al canvi de marca del pilot](docs/screenshots/01-web-home.png)
+![Inici d’Alchemy amb les tres fases de Sèries activades i les altres categories desmarcades](docs/screenshots/02-alchemy-home.png)
 
-**Powered by Transmutator.** Revisa edicions i pistes abans de començar, tria límits de vídeo i àudio i consulta el resultat de cada fitxer. El pilot s’ha provat amb lots mixtos, Chromium i serveis aïllats. Falta validar l’ús continuat i la reproducció al dispositiu final.
+**Powered by Transmutator.** La beta permet revisar pistes i edicions, convertir per lots i comprovar el lliurament. S’ha provat el paquet en un entorn net d’Arch Linux x86-64 i el client amb Chromium. No s’ha acreditat l’equivalència completa amb HandBrake ni la reproducció directa en tots els dispositius.
 
 ## Estat del projecte
 
-- **Beta tancada 1** · `0.1.0-beta.1`. [Guia del paquet Arch x86-64](alchemy/BETA.md). Paquet signat a GitLab Releases. [Crèdits i llicències](alchemy/CREDITS.md). La [guia del pilot](docs/guides/alchemy-pilot.md) descriu l’arrencada automàtica i les proves.
-- **Pilot:** Rust, web React, FFmpeg i FFprobe del sistema, perfils JSON HandBrake. Integracions opcionals amb Radarr, Sonarr i qBittorrent. La LAN del pilot ha de ser de confiança: HTTP sense autenticació. No publicar a internet.
-- **Referència:** Transmutator `0.9.2` en Python a `main`, amb TUI pròpia. Punt històric `transmutator-final-alpha`. Les guies originals de Python no instal·len el pilot.
-- **Pas següent:** recollir incidències dels participants i validar reproducció directa i estabilitat en altres entorns. Vegeu [estat i criteris](docs/PROJECT_CONTEXT.md).
+- **Maduresa:** projecte mantingut. Beta tancada amb descàrrega pública per a proves supervisades.
+- **Versió interna:** `0.1.0-beta.1` · paquet Arch `0.1.0.beta1-2` · etiqueta `v0.1.0-beta.1-arch.2`.
+- **Funciona:** mode directe, tres cues amb còpies locals, verificació, informes i integracions opcionals amb Radarr, Sonarr i qBittorrent.
+- **En curs:** estabilitat en altres equips, validació audiovisual i recuperació. Un lot interromput no es reprèn sol.
+
+La branca de treball és `develop/alchemy`. `main` conserva l’alfa Python de Transmutator (`transmutator-final-alpha`); no és la branca de la beta.
 
 ## Instal·lació i execució ràpida
 
-Des de l’arrel d’un clon Linux de proves amb Rust i FFmpeg, comprova el motor abans de [preparar el paquet i el servei](alchemy/README.md):
+En un compte nou d’Arch Linux x86-64 amb systemd d’usuari, descarrega la revisió 2 de **GitLab → Releases** i [verifica el paquet i la signatura](alchemy/BETA.md#verificació-del-paquet-signat). No continuïs si la verificació falla. El servei escolta a totes les interfícies al port `1313`, sense autenticació ni TLS. Utilitza només una xarxa de confiança.
+
+Des de la carpeta de descàrrega, amb el port lliure i sense cap pilot preexistent:
 
 ```bash
-cargo test --locked --manifest-path alchemy/Cargo.toml
-cargo run --locked --manifest-path alchemy/Cargo.toml -- doctor
+sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst &&
+4xlabs-alchemy doctor &&
+4xlabs-alchemy-service init "$HOME/Alchemy-Beta" &&
+systemctl --user daemon-reload &&
+systemctl --user start 4xlabs-alchemy.service &&
+systemctl --user is-active 4xlabs-alchemy.service
 ```
 
-En un pilot ja instal·lat, `systemctl --user start 4xlabs-alchemy.service` obre el servei al port `1313`. No executis la preparació sobre una instal·lació existent. La [guia anterior](docs/guides/install-and-run.md) correspon a l’alfa Python.
+Si retorna `active`, obre `http://127.0.0.1:1313` i [prova un fitxer descartable](docs/guides/alchemy-first-run.md). `init` només es fa una vegada. Per actualitzar una instal·lació existent, consulta la [guia del paquet](alchemy/BETA.md#actualitzar-tornar-enrere-o-retirar).
 
 ## Documentació
 
@@ -30,8 +38,8 @@ En un pilot ja instal·lat, `systemctl --user start 4xlabs-alchemy.service` obre
 2. [Arquitectura](docs/architecture.md) — components, flux de dades i límits de confiança.
 3. [Registre de decisions](docs/decision-log.md) — les decisions que expliquen el disseny actual.
 4. [Fonts](docs/SOURCES.md) — especificacions i eines externes amb traçabilitat.
-5. [Instal·lació i arrencada local](docs/guides/install-and-run.md) — preparació, diagnòstic i arrencada web o TUI.
-6. [Processament d’un lot](docs/guides/process-media.md) — preparació, revisió del pla i comprovació del resultat.
+5. [Instal·lació de l’alfa Python](docs/guides/install-and-run.md) — preparació, diagnòstic i arrencada web o TUI.
+6. [Lot amb l’alfa Python](docs/guides/process-media.md) — preparació, revisió del pla i comprovació del resultat.
 7. [API local](docs/reference/api.md) — rutes, entrades, respostes i límits d’ús.
 8. [Configuració](docs/reference/configuration.md) — paràmetres, ubicació i integracions opcionals.
 9. [Orígens](docs/history/origins.md) — disseny i flux operatiu del pipeline de scripts v1.
@@ -40,6 +48,8 @@ En un pilot ja instal·lat, `systemctl --user start 4xlabs-alchemy.service` obre
 12. [Fites](docs/history/milestones.md) — evolució de la TUI a la web.
 13. [Notes de la versió 0.8.0](docs/history/release-notes-v0.8.0.md) — informe final, efectes CRT i progrés de conversió.
 14. [Pilot Alchemy](docs/guides/alchemy-pilot.md) — servei, volums i validació operativa.
+15. [Primera prova de la beta](docs/guides/alchemy-first-run.md) — paquet signat, prova directa i comprovació del resultat.
+16. [Validació de les fases A–E](docs/history/validation-plan.md) — què es va mesurar i què no demostra el banc de proves.
 
 ## Estructura del repositori
 
@@ -53,6 +63,6 @@ En un pilot ja instal·lat, `systemctl --user start 4xlabs-alchemy.service` obre
 └── tests/                # Proves automatitzades
 ```
 
-## Llicència
+## Llicència i crèdits
 
-Consulta la [llicència](LICENSE) i el [registre de canvis](CHANGELOG.md).
+Codi propi sota [llicència MIT](LICENSE). Consulta els [crèdits i les llicències de tercers](alchemy/CREDITS.md) i el [registre de canvis](CHANGELOG.md).
