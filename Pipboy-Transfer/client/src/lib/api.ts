@@ -336,6 +336,7 @@ export interface StartPipelineOptions {
   plan_id?: string;
   pipeline_selection?: Record<BackendCategory, PipelineSelection>;
   audio_plan?: Record<string, number[]>;
+  audio_labels?: Record<string, Record<number, string>>;
   excluded_ids?: string[];
   disc_editions?: Record<string, string>;
 }

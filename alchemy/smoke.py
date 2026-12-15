@@ -217,6 +217,11 @@ esac"""}.items():
                 filename = 'sample - PL00000 - Prova.mp4' if disc else 'sample.mp4'
                 delivered = d / 'plex_destination/radarr' / filename
                 assert delivered.is_file()
+                if not disc:
+                    audio = json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','a',
+                        '-show_entries','stream_tags','-of','json',delivered]))['streams']
+                    assert all(audio[1]['tags'][key] == 'VO + comentaris' for key in ('handler_name','name')), audio
+                    print('OK Chromium → MP4: VO + comentaris')
                 if disc:
                     info = json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format',
                                                       '-of','json',delivered], timeout=15))

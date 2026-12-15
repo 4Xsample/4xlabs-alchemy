@@ -30,6 +30,10 @@ Per a l’operador del pilot, no per a una instal·lació de producció. La unit
 2. En un reinici programat amb la cua en repòs, abans d’iniciar sessió al servidor, obre la web des d’un altre equip. A Configuració, navega per l’origen i comprova les categories. La pàgina d’estat no és suficient per acreditar accés a les dades.
 3. Processa una còpia descartable. Comprova que el fitxer final s’obre, que l’informe indica el destí real i que l’original no ha canviat. No s’han de reprendre automàticament lots interromputs.
 
+## Posar nom als àudios
+
+Abans d’iniciar la cua, desplega el vídeo amb **[+]**. Escolta cada pista seleccionada i escriu a **Nom MP4** el text que vols al reproductor, per exemple `VO` i `VO + comentaris`. Deixa el camp buit per no imposar cap nom. Reordenar les pistes mou també els noms. El navegador recorda la tria mentre coincideixi l’empremta del fitxer. El nom no canvia la llengua, l’ordre ni la pista predeterminada. Alguns reproductors només mostren la llengua o el número.
+
 ## Validar el lot
 
 1. Tria origen, temporals i destí. Comença en sèrie; per provar un lot mixt, desmarca «Un sol fitxer alhora» i tria límits separats. Desa els canvis abans del pla.

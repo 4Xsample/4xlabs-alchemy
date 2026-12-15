@@ -2,6 +2,8 @@
 
 ## Alchemy · pilot Rust
 
+`POST /api/pipeline/start` admet `audio_labels` opcional: `{"video-id":{"2":"VO + comentaris"}}`. La clau interior és l’índex d’àudio d’entrada `hb_index` seleccionat, no la posició de sortida. Màxim 100 caràcters sense controls. S’aplica a `name` i `handler_name` de la pista MP4 corresponent; un nom buit no imposa cap canvi.
+
 `GET /api/diagnostics/{report_id}` descarrega els segments conservats en ordre cronològic (`application/x-ndjson`, una línia JSON per esdeveniment); 404 si no hi ha registre. Usa `report_id` de l’informe, no `diagnostic_id` (correspon a `batch`). `diagnostic_available` indica disponibilitat en consultar l’informe.
 
 Als resums nous, `original_size` i `output_size` només sumen èxits amb totes dues mides conegudes. `size_delta` és sortida menys entrada en bytes: positiu indica creixement. `total_original_size` inclou també les entrades fallides conegudes; `total_output_size` suma les sortides reeixides. No calculis l’estalvi restant aquests dos totals.

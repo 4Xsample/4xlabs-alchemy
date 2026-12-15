@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- Nom MP4 editable per pista d’àudio seleccionada al pla. Es manté en reordenar les pistes.
+
 - Diagnòstic JSONL descarregable per lot, amb detall per fitxer, nivell i retenció configurables. El resum distingeix creixement i estalvi sense comptar errors com a espai recuperat.
 
 - Pilot Rust amb FFmpeg extern, perfils JSON HandBrake i revisió web d’àudios i edicions. Color HDR i VO mono segons D017.

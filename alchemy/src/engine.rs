@@ -69,6 +69,7 @@ pub fn video_job(
     p: &V,
     order: &[usize],
     mono: &[usize],
+    labels: &V,
 ) -> Result<()> {
     profiles::validate(p)?;
     let v = probe(src)?;
@@ -201,6 +202,11 @@ pub fn video_job(
         ""
     };
     for (pos, i) in order.iter().enumerate() {
+        if let Some(name) = labels[&i.to_string()].as_str() {
+            for key in ["title", "name", "handler_name"] {
+                cmd.args([format!("-metadata:s:a:{pos}"), format!("{key}={name}")]);
+            }
+        }
         let (layout, channels) = if mono.contains(i) {
             ensure!(tracks[*i - 1]["channels"] == 1);
             ("mono", "1")
@@ -322,6 +328,7 @@ fn profiles_smoke() -> Result<()> {
                 profiles::select(&doc, name)?,
                 &[2, 1],
                 &[1],
+                &V::Null,
             )?;
             crate::verify::verify(&input, &out, &[2, 1], &[1])?;
             let probe = probe(&out)?;

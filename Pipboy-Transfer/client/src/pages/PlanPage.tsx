@@ -37,6 +37,7 @@ export default function PlanPage() {
 
   // Per-item selected track hb_index array in output order
   const [selectedMap, setSelectedMap] = useState<Record<string, number[]>>({});
+  const [audioLabels, setAudioLabels] = useState<Record<string, Record<number, string>>>({});
   // Expanded [+] drawer state per item
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   // Optional skipped items
@@ -54,6 +55,7 @@ export default function PlanPage() {
     try {
       const data = await fetchExecutionPlan();
       setPlan(data);
+      const names: typeof audioLabels = {};
       const initialSelected: Record<string, number[]> = {};
       const skipped: Record<string,boolean> = {}, labels: Record<string,string> = {};
       for (const item of data.video_items) {
@@ -67,9 +69,15 @@ export default function PlanPage() {
             initialSelected[item.id] = saved.tracks;
             skipped[item.id] = saved.skip;
             labels[item.id] = saved.label;
+            for (const track of item.tracks) {
+              const name = saved.audioLabels?.[track.hb_index];
+              if (typeof name === 'string' && name.trim() && name.length <= 100)
+                (names[item.id] ??= {})[track.hb_index] = name;
+            }
           }
         } catch { setStorageError(true); }
       }
+      setAudioLabels(names);
       setEditions(labels);
       setSelectedMap(initialSelected);
       setExcludedIds(skipped);
@@ -90,14 +98,14 @@ export default function PlanPage() {
       for (const item of plan.video_items) {
         const tracks = selectedMap[item.id], skip = !!excludedIds[item.id], label = editions[item.id] || '';
         const key = 'tm:plan:' + item.id;
-        if (skip === !!item.disc && !label && JSON.stringify(tracks) === JSON.stringify(item.selected_tracks)) {
+        if (!Object.values(audioLabels[item.id] || {}).some(v=>v.trim()) && skip === !!item.disc && !label && JSON.stringify(tracks) === JSON.stringify(item.selected_tracks)) {
           localStorage.removeItem(key);
         } else {
-          localStorage.setItem(key, JSON.stringify({fingerprint:item.fingerprint, tracks, skip, label}));
+          localStorage.setItem(key, JSON.stringify({fingerprint:item.fingerprint, tracks, skip, label, audioLabels:audioLabels[item.id]}));
         }
       }
     } catch { setStorageError(true); }
-  }, [plan, loading, selectedMap, excludedIds, editions]);
+  }, [plan, loading, selectedMap, excludedIds, editions, audioLabels]);
 
   const discs = useMemo(() => {
     const groups = new Map<string, PlanVideoItem[]>();
@@ -223,6 +231,9 @@ export default function PlanPage() {
         overwrite_ids: overwrite ? plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => i.id) : [],
         pipeline_selection: plan.selection,
         audio_plan: selectedMap,
+        audio_labels: Object.fromEntries(Object.entries(selectedMap).map(([id, tracks]) => [id,
+          Object.fromEntries(tracks.filter(n => audioLabels[id]?.[n]?.trim()).map(n => [n, audioLabels[id][n].trim()]))
+        ])),
         excluded_ids: excludedList,
         disc_editions: Object.fromEntries(plan.video_items.filter(i=>i.disc && !excludedIds[i.id]).map(i=>[i.id, editions[i.id] || ''])),
       });
@@ -492,7 +503,7 @@ export default function PlanPage() {
                                     moveTrack(item.id, dragState.fromIdx, idx);
                                     setDragState(null);
                                   }}
-                                  className={`flex items-center gap-2 px-2.5 py-1.5 border text-xs cursor-grab active:cursor-grabbing transition-all ${
+                                  className={`flex flex-wrap items-center gap-2 px-2.5 py-1.5 border text-xs cursor-grab active:cursor-grabbing transition-all ${
                                     isDragging
                                       ? "opacity-40 border-dashed border-primary"
                                       : isDragOver
@@ -505,6 +516,17 @@ export default function PlanPage() {
                                     Sortida {idx + 1}
                                   </span>
                                   <TrackPlay track={track} compact/>
+                                  <label className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1 order-last sm:order-none">
+                                    Nom MP4
+                                    <input type="text" maxLength={100} aria-label={`Nom MP4 pista ${track.hb_index}`}
+                                      className="min-w-0 flex-1 border border-primary/50 px-2 py-1 bg-black normal-case"
+                                      placeholder="Ex. VO + comentaris" autoComplete="off"
+                                      value={audioLabels[item.id]?.[track.hb_index] ?? ''}
+                                      onChange={e => {
+                                        const value = e.currentTarget.value;
+                                        setAudioLabels(old => ({...old, [item.id]: {...old[item.id], [track.hb_index]: value}}));
+                                      }} />
+                                  </label>
                                   <span className="font-bold">
                                     {track.name}
                                     {track.is_vo && (

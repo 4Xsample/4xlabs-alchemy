@@ -163,6 +163,9 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         for n in (2,1):
             click(selector=f'button[aria-label^="Escolta pista {n} "]')
             wait(f'document.querySelectorAll("button[aria-pressed=true]").length===2 && [...document.querySelectorAll("audio")].some(a=>a.src.includes("track={n}") && !a.paused && a.currentTime>0)')
+        if not disc:
+            ref = wait('document.querySelectorAll("input[aria-label^=\\"Nom MP4 pista\\"]")[1]')
+            wd('/element/'+next(iter(ref.values()))+'/value', {'text':'VO + comentaris'})
         click('Initialize Operation')
         click('Pause')
         wait('document.body.innerText.toLowerCase().includes("resume")')

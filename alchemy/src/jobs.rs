@@ -372,7 +372,15 @@ fn process(q: &Shared, cfg: &V, scope: &Path, j: &V) -> Result<PathBuf> {
                 serde_json::from_value(j.get("mono_vo").cloned().unwrap_or(json!([])))?;
             let encode = |temp: &Path| {
                 if video {
-                    engine::video_job(q, &src, temp, &j["preset"], &order, &mono)
+                    engine::video_job(
+                        q,
+                        &src,
+                        temp,
+                        &j["preset"],
+                        &order,
+                        &mono,
+                        &j["audio_labels"],
+                    )
                 } else {
                     engine::music(q, &src, temp)
                 }
@@ -482,6 +490,25 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     && order.iter().all(|i| *i > 0 && *i <= n)
                     && order.iter().collect::<std::collections::HashSet<_>>().len() == order.len()
             );
+            let mut labels = json!({});
+            if let Some(raw) = body["audio_labels"].get(id) {
+                for (key, value) in raw.as_object().context("Noms de pista no vàlids")? {
+                    let index = key.parse::<u64>()?;
+                    ensure!(
+                        order.contains(&index) && index.to_string() == *key,
+                        "Pista no seleccionada"
+                    );
+                    let name = value.as_str().context("Nom de pista no vàlid")?.trim();
+                    ensure!(
+                        name.chars().count() <= 100 && !name.chars().any(char::is_control),
+                        "Nom de pista no vàlid"
+                    );
+                    if !name.is_empty() {
+                        labels[key] = json!(name);
+                    }
+                }
+            }
+            j["audio_labels"] = labels;
             j["override"] = json!(j["selected_tracks"] != json!(order));
             j["selected_tracks"] = json!(order);
         }
