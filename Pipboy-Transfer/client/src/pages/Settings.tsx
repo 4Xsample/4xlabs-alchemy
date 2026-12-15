@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "wouter";
 import { FolderPicker } from "@/components/FolderPicker";
 import { ArrowLeft, Save, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
@@ -73,6 +73,8 @@ export default function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<QBittorrentTestResult | null>(null);
+  const categoryRequest = useRef(0);
+  const [sources, setSources] = useState<Record<string, string>>({});
   const [availableCategories, setAvailableCategories] = useState<string[]>([]);
   const [testingRadarr, setTestingRadarr] = useState(false);
   const [radarrResult, setRadarrResult] = useState<ArrTestResult | null>(null);
@@ -90,6 +92,18 @@ export default function SettingsPage() {
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
         setSaved({radarr:!!config.radarr?.credential_configured,sonarr:!!config.sonarr?.credential_configured,qbittorrent:!!config.qbittorrent.credential_configured});
+        setSources(config.qbittorrent.categories);
+        if (config.qbittorrent.credential_configured || config.external_credentials) {
+          const request = ++categoryRequest.current;
+          testQBittorrent({}).then(result => {
+            if (cancelled || request !== categoryRequest.current) return;
+            setAvailableCategories(result.categories || []);
+            setTestResult(result);
+          }).catch(() => {
+            if (!cancelled && request === categoryRequest.current)
+              setTestResult({success:false,url:"",error:"No s’han pogut llegir les categories"});
+          });
+        }
         setForm({
           torrent_base: config.paths.torrent_base,
           tmp_staging: config.paths.tmp_staging,
@@ -125,6 +139,7 @@ export default function SettingsPage() {
   }, []);
 
   const updateField = (key: keyof typeof form, value: string | boolean) => {
+    if (["host", "port", "url", "username", "password", "api_key", "api_key_header"].includes(String(key))) { categoryRequest.current++; setAvailableCategories([]); }
     setSaveSuccess(false);
     if (key.startsWith("radarr_")) setRadarrResult(null);
     else if (key.startsWith("sonarr_")) setSonarrResult(null);
@@ -186,6 +201,7 @@ export default function SettingsPage() {
           password: form.password,
           api_key: form.api_key,
           api_key_header: form.api_key_header,
+          categories: sources,
           processed_category: form.processed_category,
           modify_torrent_category: form.modify_torrent_category,
         } as any,
@@ -212,6 +228,7 @@ export default function SettingsPage() {
   };
 
   const handleTest = async () => {
+    const request = ++categoryRequest.current;
     setTesting(true);
     try {
       const result = await testQBittorrent({
@@ -226,9 +243,11 @@ export default function SettingsPage() {
         processed_category: form.processed_category,
         modify_torrent_category: form.modify_torrent_category,
       });
+      if (request !== categoryRequest.current) return;
       setTestResult(result);
       setAvailableCategories(result.categories || []);
     } catch (e) {
+      if (request !== categoryRequest.current) return;
       setAvailableCategories([]);
       setTestResult({success:false,url:"",error:String(e)});
     } finally {
@@ -538,28 +557,27 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="processed-category" className="uppercase text-xs tracking-widest">Processed Category</Label>
-                  <Input id="processed-category" value={form.processed_category} onChange={(e) => updateField("processed_category", e.target.value)} disabled={loading || saving} className="bg-black/50 border-primary/50 text-primary font-mono" />
-                  {availableCategories.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {availableCategories.map((category) => (
-                        <button
-                          key={category}
-                          type="button"
-                          onClick={() => updateField("processed_category", category)}
-                          className={`border px-2 py-1 text-[10px] uppercase tracking-widest ${
-                            form.processed_category === category
-                              ? "border-primary bg-primary/20 text-primary"
-                              : "border-primary/30 text-primary/70 hover:bg-primary/10"
-                          }`}
-                        >
-                          {category}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {[...Object.keys(sources), "processed"].map(key => {
+                  const processed = key === "processed";
+                  const value = processed ? form.processed_category : sources[key];
+                  const id = processed ? "processed-category" : `source-category-${key}`;
+                  const missing = !availableCategories.includes(value);
+                  return <div key={id} className="grid gap-2 min-w-0">
+                    <Label htmlFor={id} className="uppercase text-xs tracking-widest">{processed ? "Destí · Processats" : `Origen · ${key}`}</Label>
+                    <select id={id} value={value} disabled={loading || saving || testing || !availableCategories.length}
+                      className="bg-black border border-primary/50 text-primary font-mono p-2 w-full"
+                      onChange={event => {
+                        const selected = event.target.value;
+                        if (processed) updateField("processed_category", selected);
+                        else { setSources(prev => ({...prev, [key]:selected})); setSaveSuccess(false); }
+                      }}>
+                      {missing && <option disabled value={value}>{value || "Tria una categoria"}</option>}
+                      {availableCategories.map(category => <option key={category} value={category}>{category}</option>)}
+                    </select>
+                    {!!availableCategories.length && missing && <small className="text-amber-400">Categoria no trobada. Tria el nom exacte i desa.</small>}
+                    {processed && !availableCategories.length && <small>Prem Test qBittorrent per carregar les categories.</small>}
+                  </div>;
+                })}
                 <div className="flex items-end justify-between border border-primary/20 bg-black/30 px-4 py-3">
                   <div>
                     <div className="uppercase text-xs tracking-widest text-primary/70">Auto-change Category</div>

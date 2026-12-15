@@ -58,6 +58,18 @@ def exercise(base, root, env, call, mixed=False, disc=False):
         session = '/session/'+wd('/session',{'capabilities':{'alwaysMatch':{'goog:chromeOptions':opts}}})['sessionId']
         wd('/url', {'url':base+'/settings'})
         wait('document.querySelector("#radarr-key:enabled")')
+        if os.environ.get('ALCHEMY_PACK') == '1':
+            wait('document.querySelector("select#processed-category:enabled")')
+            assert js('document.querySelectorAll("select[id^=source-category-]:enabled").length') == 3
+            for key, value in [('source-category-lidarr','radarr'), ('processed-category','processat')]:
+                js(f"""(() => {{const el=document.getElementById('{key}'); el.value='{value}'; el.dispatchEvent(new Event('change',{{bubbles:true}}));}})()""")
+            click('Save Configuration')
+            wait('document.body.innerText.toLowerCase().includes("configuració desada")')
+            wd('/refresh',{})
+            wait('document.querySelector("select#processed-category:enabled")?.value === "processat"')
+            assert js('document.getElementById("source-category-lidarr").value') == 'radarr'
+            print('OK Chromium: four qBittorrent selectors, live discovery, save and reload')
+            return
         if 'ALCHEMY_BOOT_SOCKET' in env:
             wait('document.querySelector("#autostart:enabled")')
             assert not js('document.querySelector("#autostart").checked')

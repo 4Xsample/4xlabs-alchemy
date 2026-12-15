@@ -9,6 +9,8 @@ from urllib.parse import urlparse, parse_qs
 def start(root, src):
     events = []
     category = ['radarr']
+    pack = (root / 'torrent_base/radarr/pack').is_dir()
+    names = ['pack/a.mkv', 'pack/b.mkv'] if pack else [src.name]
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             pass
@@ -35,10 +37,15 @@ def start(root, src):
                 return self.reply({'radarr': {}})
             assert self.headers['Cookie'] == 'SID=fixture'
             if url.path.endswith('/categories'):
-                return self.reply({'radarr': {}})
+                return self.reply({'radarr': {}, 'processat': {}})
+            if url.path.endswith('/files'):
+                assert parse_qs(url.query)['hash'] == ['a' * 40]
+                return self.reply([dict(name=n, size=src.stat().st_size, progress=1) for n in names] + [dict(name='cover.jpg',size=100,progress=1)])
             assert url.path.endswith('/torrents/info')
-            assert parse_qs(url.query)['category'] == category
-            return self.reply([{'hash': 'a' * 40, 'progress': 1.0, 'content_path': str(src), 'category': category[0]}])
+            if parse_qs(url.query)['category'] != category:
+                return self.reply([])
+            content = 'pack' if pack else src.name
+            return self.reply([{'hash': 'a' * 40, 'progress': 1.0, 'save_path':'/downloads/radarr', 'content_path': '/downloads/radarr/'+content, 'category': category[0]}])
 
         def do_POST(self):
             fields = parse_qs(self.rfile.read(int(self.headers['content-length'])).decode())
@@ -47,7 +54,7 @@ def start(root, src):
                 return self.reply(b'Ok.', True)
             assert self.path.endswith('/setCategory') and self.headers['Cookie'] == 'SID=fixture'
             assert fields == {'category': ['processat'], 'hashes': ['a' * 40]}
-            assert (root / 'plex_destination/radarr/sample.mp4').is_file()
+            assert all((root / 'plex_destination/radarr' / n).with_suffix('.mp4').is_file() for n in names)
             category[0] = 'processat'
             events.append('confirmed')
             self.reply(b'')

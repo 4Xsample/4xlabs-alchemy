@@ -642,7 +642,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .filter(|id| state.catalog[*id][field] == true)
             .count()
     };
-    state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":state.ordered.iter().filter(|id|state.catalog[*id]["import"]==true || state.catalog[*id]["disc"].is_object()).count(),"transform_done":0,"transform_total":count("convert"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":false,"successes":0,"failures":0,"actions":[]}});
+    state.status = json!({"pipeline":"running","phase":null,"files":files,"files_count":files.len(),"current_file":"","current_progress":0,"current_eta":"","last_error":"","started_at":now(),"finished_at":null,"selection":state.plan["selection"],"results":{"ok":0,"fail":0},"extract_done":0,"extract_total":state.ordered.iter().filter(|id|state.catalog[*id]["import"]==true || state.catalog[*id]["disc"].is_object()).count(),"transform_done":0,"transform_total":count("convert"),"load_done":0,"load_total":count("load"),"qbittorrent":{"enabled":cfg["qbittorrent"]["enabled"]==true,"pending":0,"successes":0,"failures":0,"actions":[]}});
     let batch = body["plan_id"].as_str().unwrap().to_owned();
     state.status["diagnostic_id"] = json!(batch);
     state.status["concurrency"] = cfg["concurrency"].clone();
@@ -686,8 +686,10 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                 json!({"input_bytes":original_size,"output_bytes":bytes,"seconds":before.elapsed().as_secs_f64(),"success":out.is_ok(),"error":out.as_ref().err().map(|e|format!("{e:#}"))}),
             );
             crate::diagnostics::finish();
-            let action = if out.is_ok() && checkpoint(&q).is_ok() {
-                delivery::confirm(&cfg, &j, &local)
+            let action = if let Ok(published) = &out
+                && checkpoint(&q).is_ok()
+            {
+                delivery::confirm(&cfg, &j, &local, published)
             } else {
                 Ok(false)
             };
@@ -700,13 +702,22 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                 );
                 let a = &mut s.status["qbittorrent"];
                 a["enabled"] = json!(true);
-                let count = if action.is_ok() {
+                let reason=action.as_ref().err().map(|e|{
+                    let msg=e.to_string();
+                    if ["Lot pendent:","Categoria inexistent:","Torrent no identificat", "Original absent", "Falta la còpia", "El resultat local", "Canvi no confirmat"].iter().any(|prefix|msg.starts_with(prefix)){msg}else{"Recategorització sense confirmar: revisa la font i la connexió amb qBittorrent".to_owned()}
+                });
+                let count = if reason
+                    .as_deref()
+                    .is_some_and(|v| v.starts_with("Lot pendent:"))
+                {
+                    "pending"
+                } else if action.is_ok() {
                     "successes"
                 } else {
                     "failures"
                 };
                 a[count] = json!(a[count].as_u64().unwrap_or_default() + 1);
-                a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":action.err().map(|_|"Recategorització sense confirmar")}));
+                a["actions"].as_array_mut().unwrap().push(json!({"success":action.is_ok(),"media_name":j["name"],"source_category":j["category"],"target_category":cfg["qbittorrent"]["processed_category"],"error":reason}));
             }
             let key = if out.is_ok() { "ok" } else { "fail" };
             s.status["results"][key] = json!(s.status["results"][key].as_u64().unwrap_or(0) + 1);

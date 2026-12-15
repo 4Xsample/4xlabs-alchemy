@@ -167,7 +167,7 @@ export default function ReportPage() {
                 <h3 className="text-lg uppercase tracking-widest glow-text mb-4">qBittorrent</h3>
                 <div className="text-sm font-mono space-y-3">
                   <div className="flex justify-between"><span>Integration</span><span>{report.qbittorrent.enabled ? "ACTIVE" : "OFF"}</span></div>
-                  <div className="flex justify-between"><span>Category changes</span><span>{report.qbittorrent.successes} OK / {report.qbittorrent.failures} ERR</span></div>
+                  <div className="flex justify-between"><span>Category changes</span><span>{report.qbittorrent.successes} OK / {report.qbittorrent.failures} ERR · {report.qbittorrent.actions.filter(a => a.error?.startsWith("Lot pendent:")).length} pendents durant el lot</span></div>
                   {report.qbittorrent.actions.length === 0 && (
                     <div className="text-primary/60 text-xs">No qBittorrent actions recorded for this run.</div>
                   )}
@@ -175,7 +175,7 @@ export default function ReportPage() {
                     <div key={`${action.media_name}-${index}`} className="border-t border-primary/10 pt-2 text-xs">
                       <div className="flex items-center justify-between gap-3">
                         <div className="truncate">{action.media_name}</div>
-                        <div className={action.success ? "text-primary" : "text-red-400"}>{action.success ? "OK" : "ERR"}</div>
+                        <div className={action.success ? "text-primary" : "text-red-400"}>{action.success ? "OK" : action.error?.startsWith("Lot pendent:") ? "PENDENT" : "ERR"}</div>
                       </div>
                       <div className="text-primary/60">{action.source_category} → {action.target_category}</div>
                       {action.torrent_name && <div className="text-primary/50 truncate">{action.torrent_name}</div>}

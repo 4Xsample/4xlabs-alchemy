@@ -8,7 +8,7 @@
 
 ## Estat actual
 
-- **Flux de treball (D023–D024):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització es prova amb un proveïdor simulat; queda validar amb el NAS real i torrents de carpeta. El lot interromput no es reprèn sol.
+- **Flux de treball (D023–D025):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització admet arrels diferents, lots i reenviaments anteriors amb original local. Prova reproduïble: `ALCHEMY_MOCK=1 ALCHEMY_PACK=1` amb `alchemy/smoke.py`. El lot interromput no es reprèn sol.
 
 - **Diagnòstic del pilot (D021):** informe amb mides comparables i registre per lot. Cal reproduir els incidents de mida amb les noves traces abans de modificar perfils o toleràncies. La prova sintètica de durada verifica el rebuig, no explica per si sola els casos reals.
 

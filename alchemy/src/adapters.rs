@@ -333,7 +333,34 @@ pub fn test(cfg: &V, id: &str, body: &V) -> Result<V> {
     )
 }
 // Do not match by display name or recategorize entire packs after only one file.
-pub fn confirm(cfg: &V, j: &V) -> Result<bool> {
+fn media_member(path: &std::path::Path) -> bool {
+    // Unknown files block the pack; artwork, text and subtitles do not.
+    !matches!(
+        path.extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .as_str(),
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "webp"
+            | "nfo"
+            | "txt"
+            | "srt"
+            | "ass"
+            | "sub"
+            | "idx"
+            | "vtt"
+            | "sfv"
+            | "md5"
+            | "url"
+    )
+}
+pub fn confirm(cfg: &V, j: &V, published: &std::path::Path) -> Result<bool> {
+    use crate::storage::{root, stamp, target};
+    use sha2::{Digest, Sha256};
+    use std::path::Path;
     let doc = providers::manifest()?;
     let Some((id, _)) = providers::binding(&doc, "delivery") else {
         return Ok(false);
@@ -354,20 +381,122 @@ pub fn confirm(cfg: &V, j: &V) -> Result<bool> {
         .context("Categoria")?;
     let dest = q["processed_category"].as_str().context("Destí")?;
     ensure!(!cat.is_empty() && !dest.is_empty() && cat != dest);
+    let categories = data(
+        i.http
+            .get(format!("{}/api/v2/torrents/categories", i.origin))
+            .header("Cookie", &sid),
+    )?;
+    ensure!(
+        categories.get(dest).is_some(),
+        "Categoria inexistent: comprova majúscules i minúscules"
+    );
+    let c = j["category"].as_str().unwrap();
+    let base = root(cfg, "torrent_base", c)?;
+    let library = root(cfg, "plex_destination", c)?;
+    let src = crate::jobs::path(j)?;
+    let rel = src.strip_prefix(&base)?;
+    let size = src.metadata()?.len();
     let list = i.torrents(&sid, cat)?;
-    let found: Vec<_> = list
-        .as_array()
-        .context("Torrents")?
-        .iter()
-        .filter(|x| {
-            x["content_path"] == j["path"]
-                && x["category"] == cat
-                && x["progress"].as_f64() == Some(1.)
-        })
-        .collect();
-    ensure!(found.len() == 1, "Torrent no identificat inequívocament");
-    let hash = found[0]["hash"].as_str().context("Hash")?;
-    ensure!(matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+    let mut found = Vec::new();
+    for row in list.as_array().context("Torrents")? {
+        if row["category"] != cat || row["progress"].as_f64() != Some(1.) {
+            continue;
+        }
+        let content = Path::new(row["content_path"].as_str().unwrap_or_default());
+        let Some(save) = row["save_path"].as_str() else {
+            continue;
+        };
+        let Ok(prefix) = content.strip_prefix(save) else {
+            continue;
+        };
+        if !rel.starts_with(prefix) {
+            continue;
+        }
+        let hash = row["hash"].as_str().context("Hash")?;
+        ensure!(matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        let files = data(
+            i.http
+                .get(format!("{}/api/v2/torrents/files", i.origin))
+                .header("Cookie", &sid)
+                .query(&[("hash", hash)]),
+        )?;
+        let members = files.as_array().context("Fitxers")?;
+        if members
+            .iter()
+            .filter(|m| {
+                m["name"].as_str() == rel.to_str()
+                    && m["size"] == size
+                    && m["progress"].as_f64() == Some(1.)
+            })
+            .count()
+            == 1
+        {
+            found.push((hash, files));
+        }
+    }
+    ensure!(
+        found.len() == 1,
+        "Torrent no identificat inequívocament per ruta i mida"
+    );
+    let (hash, files) = found.pop().unwrap();
+    let proofs = config::base("STATE")?.join("verified-members").join(hash);
+    let mut outputs = std::collections::HashSet::new();
+    let mut total = 0;
+    let mut delivered = Vec::new();
+    for m in files.as_array().unwrap() {
+        let name = Path::new(m["name"].as_str().context("Nom")?);
+        if !media_member(name) {
+            continue;
+        }
+        total += 1;
+        let input = target(&base, name)?;
+        let key = Sha256::digest(serde_json::to_vec(&json!([
+            i.origin, base, library, name, m["size"]
+        ]))?);
+        let proof = proofs.join(format!("{key:x}.json"));
+        if input == src {
+            let local = if j["direct"] == true {
+                None
+            } else {
+                Some(target(
+                    &root(cfg, "tmp_staging", c)?.join(".processed"),
+                    published.strip_prefix(&library)?,
+                )?)
+            };
+            let record = json!([
+                stamp(&src)?,
+                published.strip_prefix(&library)?,
+                stamp(published)?,
+                local,
+                local.as_deref().map(stamp).transpose()?
+            ]);
+            config::write(&proof, &serde_json::to_vec(&record)?, true)?;
+        }
+        if !proof.try_exists()?
+            || !input.is_file()
+            || m["progress"].as_f64() != Some(1.)
+            || m["size"] != input.metadata()?.len()
+        {
+            continue;
+        }
+        let record: V = serde_json::from_slice(&std::fs::read(proof)?)?;
+        let out = target(&library, Path::new(record[1].as_str().context("Destí")?))?;
+        if record[0] == stamp(&input)? && out.is_file() && record[2] == stamp(&out)? {
+            if let Some(local) = record[3].as_str().map(Path::new)
+                && stamp(local).ok().is_some_and(|v| record[4] == v)
+            {
+                delivered.push((local.to_owned(), out.clone()));
+            }
+            outputs.insert(out);
+        }
+    }
+    ensure!(
+        total > 0 && outputs.len() == total,
+        "Lot pendent: {}/{} fitxers verificats",
+        outputs.len(),
+        total
+    );
+    crate::jobs::path(j)?;
     request(
         i.http
             .post(format!("{}/api/v2/torrents/setCategory", i.origin))
@@ -382,6 +511,9 @@ pub fn confirm(cfg: &V, j: &V) -> Result<bool> {
             .any(|r| r["hash"] == hash && r["category"] == dest)),
         "Canvi no confirmat"
     );
+    for (local, out) in delivered {
+        crate::delivery::completed(cfg, &local, &out)?;
+    }
     Ok(true)
 }
 #[test]

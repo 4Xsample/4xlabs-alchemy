@@ -191,3 +191,10 @@
 - **Context:** copiar les entrades és essencial per treballar sense xarxa, però duplica E/S i espai si tot és local. El tipus de muntatge no revela la intenció de l’operador.
 - **Decisió:** `local_staging` explícit. Directe en instal·lacions noves; les configuracions anteriors amb temporals conserven les tres fases. En directe només se selecciona Convertir; el temporal de publicació es verifica al destí. Els discs necessiten remux privat. El canvi de categoria és opcional i posterior a la publicació verificada.
 - **Conseqüències:** la desconnexió en directe pot interrompre la conversió. No es canvien perfils, límits d’integritat ni polítiques de col·lisió. No s’esborren fitxers en canviar de mode.
+
+## D025 — Identitat del torrent i confirmació per lot
+
+- **Data:** 2026-12-15. **Estat:** adoptada; amplia D023 i D024.
+- **Context:** el client i el NAS poden veure arrels diferents. Una carpeta pot contenir més d’un vídeo i una conversió antiga pot no tenir comprovant.
+- **Decisió:** seleccionar les categories de l’API sense normalitzar majúscules. Identificar un únic torrent complet per categoria, ruta relativa i bytes originals. Sense comprovant cal correspondència única i còpia local de la mateixa mida. No fer servir la mida recodificada.
+- **Conseqüències:** `verified-members` a l’estat XDG conserva empremtes de font i destí per hash de torrent. S’exclouen imatges i auxiliars coneguts; un membre desconegut bloqueja el canvi. Només amb totes les sortides verificades es demana el canvi i es rellegeix el hash. L’informe separa lliurament, espera i error. No s’esborren torrents.

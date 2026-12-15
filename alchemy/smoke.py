@@ -111,6 +111,12 @@ esac"""}.items():
                 import real_services
                 providers, category = real_services.setup(d, src, stack)
             if os.environ.get('ALCHEMY_MOCK') == '1':
+                if os.environ.get('ALCHEMY_PACK') == '1':
+                    for folder in ('torrent_base/radarr/pack','tmp_staging/radarr/pack','tmp_staging/radarr/.processed/pack'):
+                        (d/folder).mkdir(parents=True)
+                    for name in ('a.mkv','b.mkv'):
+                        for folder in ('torrent_base','tmp_staging'):
+                            (d/folder/'radarr/pack'/name).write_bytes(src.read_bytes())
                 import mock_services
                 server, events, providers = mock_services.start(d, src)
             reference = os.environ.get('ALCHEMY_COMPARE')
@@ -175,6 +181,33 @@ esac"""}.items():
             except HTTPError as exc:
                 assert 'torrent_base' in json.load(exc)['detail']
             assert call('/api/config')['paths'] == paths
+            if os.environ.get('ALCHEMY_PACK') == '1':
+                def resend():
+                    sel={'radarr':dict(importar=False, convertir=False, enviar=True)}
+                    plan=call('/api/plan', {'pipeline_selection':sel})
+                    call('/api/pipeline/start', {'plan_id':plan['plan_id']})
+                    for _ in range(600):
+                        status=call('/api/status')
+                        if status['pipeline']!='running': break
+                        time.sleep(.05)
+                    assert status['pipeline']=='completed' and not status['results']['fail'],status
+                    return status['qbittorrent']
+                folder=d/'tmp_staging/radarr/.processed/pack'
+                (folder/'a.mp4').write_bytes(b'encoded A')
+                call('/api/config',{'qbittorrent':{'processed_category':'Processat'}},'PUT')
+                assert 'Categoria inexistent' in resend()['actions'][0]['error'] and not events
+                from browser_flow import exercise
+                exercise(base,d,env,call)
+                first=resend()
+                assert first['pending']==1 and not events,first
+                (folder/'b.mp4').write_bytes(b'encoded B')
+                final=resend()
+                assert final['successes']==1 and events==['confirmed'],final
+                assert not resend()['actions'] and events==['confirmed']
+                server.shutdown()
+                server.server_close()
+                print('OK pack: case mismatch, legacy send-only, mapped root, 1/2 pending, 2/2 confirmed')
+                return
             if os.environ.get('ALCHEMY_DIRECT_API') == '1':
                 assert server
                 Path(paths['tmp_staging']).rmdir()

@@ -8,6 +8,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Alchemy · alfa avançada en validació operativa
 
+- qBittorrent: selecció de categories del client, avisos al resum i canvi verificat també en reenviar conversions antigues i completar torrents de carpeta.
+
 - Flux directe per a noves instal·lacions i còpies locals opcionals per a NAS. Importació anticipada, conversió i lliurament independents amb comptadors i reenviament sense recodificar. Les configuracions amb temporals conserven el flux per lots.
 
 - El pilot admet carpetes locals i muntades sense llistes prèvies ni reinici per afegir un destí.
