@@ -11,11 +11,23 @@ unit=$config/systemd/user/$app.service
 release=$data/$app/pilot
 bin=$release/usr/bin/$app
 web=$release/usr/share/$app/public
+# The pacman service follows the installed binaries, not a stale private copy.
+installed=false
+if [[ $(basename "$0") == 4xlabs-alchemy-service ]]; then
+    installed=true
+    bin=/usr/bin/$app
+    web=/usr/share/$app/public
+fi
 case ${1:-} in
+  init)
+    [[ $installed == true && $# == 2 ]]
+    exec bash "$0" prepare / /usr/share/$app/presets.json "$2" "$(</usr/share/$app/SOURCE_TREE)"
+    ;;
   prepare)
     # Arguments: extracted verified package, preset file, NEW workspace, tree ID.
     src=$(realpath "$2")
     root=$(realpath -m "$4")
+    if [[ $installed == false ]]; then [[ $src != / ]]; fi
     [[ $5 =~ ^[0-9a-f]{40}$ && $(<"$src/usr/share/$app/SOURCE_TREE") == "$5" ]]
     [[ -f $3 && -x $src/usr/bin/$app && -x $src/usr/bin/alchemy-bd && -s $src/usr/share/$app/public/index.html ]]
     for p in "$config/$app" "$data/$app" "$state/$app" "$unit" "$root"; do
@@ -23,8 +35,13 @@ case ${1:-} in
     done
     "$src/usr/bin/$app" doctor
     mkdir -p "$release" "$config/$app" "$state/$app" "$(dirname "$unit")"
-    cp -R "$src/usr" "$release/"
-    install -m 700 "$0" "$release/pilot.sh"
+    launcher=$release/pilot.sh
+    if [[ $installed == true ]]; then
+      launcher=/usr/bin/4xlabs-alchemy-service
+    else
+      cp -R "$src/usr" "$release/"
+      install -m 700 "$0" "$launcher"
+    fi
     "$bin" import-presets "$3"
     mkdir -p "$root"/{Entrada,Treball,Lliurament}/{radarr,tv-sonarr,lidarr}
     touch "$root/.alchemy-test"
@@ -37,7 +54,7 @@ paths = dict(zip(('torrent_base','tmp_staging','plex_destination'),
 with open(sys.argv[2], 'x') as out:
     json.dump({'paths':paths, 'local_staging':False}, out, indent=2)
 PY
-    python3 - "$unit" "$release/pilot.sh" <<'PY'
+    python3 - "$unit" "$launcher" <<'PY'
 import sys
 from pathlib import Path
 script = sys.argv[2]
@@ -45,7 +62,7 @@ if any(c in script for c in '\n\r"\\$%'):
     raise SystemExit('Ruta no admesa per systemd')
 with Path(sys.argv[1]).open('x') as out:
     out.write(f"""[Unit]
-Description=4Xlabs Alchemy · Alfa supervisada
+Description=4Xlabs Alchemy · Media Processing Suite
 
 [Service]
 Type=exec
@@ -133,5 +150,5 @@ PY
       XDG_STATE_HOME="$state" ALCHEMY_BOOT_SOCKET="$socket" ALCHEMY_HOST_PATHS=1 \
       ALCHEMY_SUPERVISED_LAN=1 "$bin" web "$root" "$web" 1313
     ;;
-  *) printf 'pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE | run\n' >&2; exit 2;;
+  *) printf '4xlabs-alchemy-service init NEW_ROOT | pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE | run\n' >&2; exit 2;;
 esac

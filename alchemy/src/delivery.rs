@@ -120,8 +120,15 @@ pub fn confirm(cfg: &V, j: &V, local: &Path, published: &Path) -> Result<bool> {
     let mut origin: V = if saved {
         serde_json::from_slice(&std::fs::read(&file)?)?
     } else {
-        if done.try_exists()? && serde_json::from_slice::<V>(&std::fs::read(&done)?)? == marker {
-            return Ok(false);
+        if done.try_exists()? {
+            let previous: V = serde_json::from_slice(&std::fs::read(&done)?)?;
+            // Delivery already verified the content. Recreating the same copy changes
+            // its inode, not the completed category action for this local output.
+            if previous.as_array().is_some_and(|fields| fields.len() == 5)
+                && [0, 1, 3, 4].iter().all(|&n| previous[n] == marker[n])
+            {
+                return Ok(false);
+            }
         }
         recover(cfg, j, local)?
     };

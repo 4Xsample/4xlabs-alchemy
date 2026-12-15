@@ -6,9 +6,14 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
-### Alchemy · transició a beta tancada
+## [0.1.0-beta.1] — 2026-12-15
 
-- Llenguatge visual del pla: ambre per a revisió, vermell per a decisions i errors. Filtre de pendents i confirmació local sense bloquejar la cua. La preparació no és una publicació.
+### Alchemy · beta tancada 1
+
+- En recrear un lliurament idèntic, no es torna a demanar una recategorització ja confirmada.
+- Paquet Arch x86-64 amb perfils JSON mínims, inicialització del servei d’usuari i guia de prova i reversió. El servei instal·lat per pacman executa els binaris del sistema.
+
+- Llenguatge visual del pla: ambre per a revisió, vermell per a decisions i errors. Filtre de pendents i confirmació local sense bloquejar la cua. Distribució privada del paquet.
 
 - Sèries: afegir o treure una pista en bloc, replicar la selecció ordenada, revisar excepcions i desfer l’última aplicació.
 

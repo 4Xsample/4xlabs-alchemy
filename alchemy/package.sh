@@ -16,7 +16,8 @@ mkdir -p "$HOME"
 (cd Pipboy-Transfer && npm ci --no-audit --no-fund && npm run check && npm run build)
 (
     cd alchemy
-    cargo test --locked
+    # Several integration tests launch external encoders and process groups.
+    cargo test --locked -- --test-threads=1
     export RUSTFLAGS="--remap-path-prefix=$CARGO_HOME=/cargo"
     cargo build --locked --release
 )
@@ -25,7 +26,7 @@ mkdir -p pkg
 cc -O2 -Wall -Wextra alchemy/reader.c -lbluray -o pkg/alchemy-bd
 cp "$target/release/4xlabs-alchemy" pkg/
 cp -r Pipboy-Transfer/dist/public pkg/
-cp LICENSE alchemy/README.md pkg/
+cp LICENSE alchemy/{README.md,BETA.md,presets.json,pilot.sh} pkg/
 python3 alchemy/notices.py Pipboy-Transfer pkg/THIRD-PARTY.txt
 rm pkg/public/client-licenses.json
 printf '%s\n' "$rev" > pkg/SOURCE_TREE

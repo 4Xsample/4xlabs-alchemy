@@ -58,12 +58,18 @@ install -d -o 1000 -g 1000 -m 700 /lab
 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs env -i PATH=/usr/bin HOME=/lab XDG_STATE_HOME=/lab/state bash -seu <<'USER'
 cd "$HOME"
 test "$(id -u)" = 1000
-4xlabs-alchemy --version
+4xlabs-alchemy --version | grep -Fx '4xlabs-alchemy 0.1.0-beta.1'
+4xlabs-alchemy-service init "$HOME/Beta 1"
+unit="$HOME/.config/systemd/user/4xlabs-alchemy.service"
+grep -F '/usr/bin/4xlabs-alchemy-service' "$unit"
+test ! -d "$HOME/.local/share/4xlabs-alchemy/pilot/usr"
+if 4xlabs-alchemy-service init "$HOME/Second"; then exit 1; fi
+test "$(sha256sum </usr/share/4xlabs-alchemy/presets.json)" = "$(sha256sum <"$HOME/.local/share/4xlabs-alchemy/presets.json")"
 4xlabs-alchemy doctor
 4xlabs-alchemy paths | grep -Fx 'STATE: /lab/state/4xlabs-alchemy'
-touch .alchemy-test
+cd "$HOME/Beta 1"
 client=/usr/share/4xlabs-alchemy/public
-4xlabs-alchemy web "$HOME" "$client" 0 >address &
+4xlabs-alchemy web "$PWD" "$client" 0 >address &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for i in {1..100}; do test -s address && break; sleep .1; done
@@ -76,6 +82,8 @@ USER
 pacman -R --noconfirm "$app"
 if pacman -Q "$app" 2>/dev/null; then exit 1; fi
 for path in /usr/bin/{4xlabs-alchemy,alchemy-bd} /usr/share/{,licenses/,doc/}4xlabs-alchemy; do test ! -e "$path"; done
-test -f /lab/.alchemy-test
+test -f '/lab/Beta 1/.alchemy-test'
+test -f /lab/.config/4xlabs-alchemy/config.json
+test ! -e /usr/bin/4xlabs-alchemy-service
 printf 'OK Arch: install, doctor, user web, remove; tree %s\n' "$1"
 ARCH

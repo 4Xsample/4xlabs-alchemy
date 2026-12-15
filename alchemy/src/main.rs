@@ -84,10 +84,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         Some("--version") => {
-            println!(
-                "4xlabs-alchemy {} (experimental)",
-                env!("CARGO_PKG_VERSION")
-            );
+            println!("4xlabs-alchemy {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         _ => bail!("Ús: 4xlabs-alchemy doctor | --version"),

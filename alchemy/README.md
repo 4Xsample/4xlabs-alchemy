@@ -1,7 +1,9 @@
-# Alchemy · Rust experimental
+# Alchemy · beta tancada 1
+
+Per al paquet Arch, consulta [instal·lació, prova i retorn](BETA.md). La resta de la guia és per al laboratori.
 
 1. En un clon de prova, dins `alchemy/`, executa `cargo test --locked` i `cargo run --locked -- doctor`. Calen Rust, Cargo i FFmpeg/FFprobe del sistema. El diagnòstic ha de retornar `OK` per als codificadors i filtres necessaris.
-2. Si falta una capacitat, revisa el paquet de la distribució. No instal·lis aquest desenvolupament damunt de l’alfa. No és una beta publicada. Usa només fonts descartables i configuració sintètica.
+2. Si falta una capacitat, revisa el paquet de la distribució. No instal·lis aquest desenvolupament damunt de l’alfa. La beta és privada i supervisada. Usa només fonts descartables i configuració sintètica.
 
 ## Pilot supervisat · servei opcional per a una LAN de confiança
 

@@ -206,3 +206,10 @@
 - **Decisió:** preservar l’alfa Python amb l’etiqueta anotada `transmutator-final-alpha`, integrar la branca Rust a `develop/alchemy` sense squash i preparar la beta en el mateix projecte. No crear un repositori desconnectat dels [orígens](history/origins.md). Alchemy identifica l’aplicació i Transmutator el motor. Ajornar el canvi de ruta de GitLab fins a verificar redireccions, remots i dependències.
 - **Darrer canvi funcional:** verd normal, ambre per a atenció i vermell per a la decisió concreta o un error. No fer que tots els avisos informatius siguin alarmes. Mantenir indicacions textuals i permetre confirmar sense canviar pistes.
 - **Conseqüències:** congelació funcional, excepte correccions i estabilització. Validar l’empaquetament, la migració, el retorn i els casos oberts de D i E abans de promoure a `main`. No modificar el servei de l’operador ni distribuir paquets com a part de la integració.
+
+## D027 — Beta tancada 1 per a Arch Linux x86-64
+
+- **Data:** 2026-12-15. **Estat:** adoptada per a proves supervisades.
+- **Context:** una còpia del pilot depèn de perfils locals i el seu servei executa binaris privats. Una actualització per pacman no modificaria aquella còpia.
+- **Decisió:** `0.1.0-beta.1` (`0.1.0.beta1-1` a Arch) incorpora dos perfils mínims JSON 72, no pas dades d’usuari. `4xlabs-alchemy-service init` prepara un compte nou i fa servir `/usr/bin`. Es manté el pilot independent. FFmpeg i libbluray són dependències del sistema.
+- **Límits:** lliurament privat, SHA-256 per canal de confiança i sense signatura pública de distribució. L’etiqueta identifica codi font, no publica binaris. S’apliquen les condicions pendents d’E25 abans de substituir l’alfa a `main`. No es migren automàticament l’historial ni les credencials. Vegeu [guia de la beta](../alchemy/BETA.md).
