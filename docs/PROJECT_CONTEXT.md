@@ -7,7 +7,7 @@ GitLab, projecte `rossell_j/4xlabs-alchemy`. Crea una branca curta des de `origi
 ## Estat verificat · 2026-12-16
 
 - **Distribució:** beta tancada amb descàrrega pública (D029). L’etiqueta `v0.1.0-beta.1-arch.2` apunta a `3a9eb05`. El paquet Arch `0.1.0.beta1-2` conté l’aplicació `0.1.0-beta.1`. La [guia de verificació](../alchemy/BETA.md) explica com autenticar el binari. La signatura autentica el paquet, no la guia externa. Publicació i activació d’un pilot són operacions diferents.
-- **Interfície:** la capçalera del paquet publicat encara diu «Alchemy · Alfa». El pla i `4xlabs-alchemy --version` identifiquen la beta. Corregir el rètol en el pròxim paquet, sense substituir els bytes signats.
+- **Interfície:** la capçalera del paquet publicat encara diu «Alchemy · Alfa». El pla i `4xlabs-alchemy --version` identifiquen la beta. El client de `develop/alchemy` i les captures ja indiquen «Alchemy · Beta». El canvi s’inclourà en una revisió posterior; el paquet signat no s’ha substituït.
 - **Validació:** instal·lació i retirada en Arch net, diagnòstic, prova web i revisió de vuit episodis sintètics. Vegeu [primera prova](guides/alchemy-first-run.md), [crèdits](../alchemy/CREDITS.md) i [criteris originals](history/validation-plan.md). La descàrrega pública no acredita paritat audiovisual ni substitueix els criteris de pas a `main`.
 
 - **Flux de treball (D023–D025):** directe o tres cues amb còpies locals. La prova d’indisponibilitat retira les carpetes d’origen i destí, completa tres conversions locals i reenvia sense recodificar. La recategorització admet arrels diferents, lots i reenviaments anteriors amb original local. Prova reproduïble: `ALCHEMY_MOCK=1 ALCHEMY_PACK=1` amb `alchemy/smoke.py`. El lot interromput no es reprèn sol.

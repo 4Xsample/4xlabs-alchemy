@@ -139,7 +139,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <SignatureMark />
             </div>
             <div className="flex flex-col items-end">
-              <div className="text-xs text-primary/70 uppercase tracking-widest">Alchemy · Alfa</div>
+              <div className="text-xs text-primary/70 uppercase tracking-widest">Alchemy · Beta</div>
               <div className="text-xl font-display">{time}</div>
             </div>
           </div>
