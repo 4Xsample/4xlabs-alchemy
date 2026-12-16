@@ -1,7 +1,7 @@
 # Only used inside package.sh on an isolated Git tree.
 pkgname=4xlabs-alchemy
 pkgver=0.1.0.beta1
-pkgrel=2
+pkgrel=3
 pkgdesc="4Xlabs Alchemy · processament multimèdia, beta tancada 1"
 arch=('x86_64')
 license=('MIT')

@@ -45,4 +45,4 @@ Enllaços i especificacions consultats el **2026-12-01**. La consulta és docume
 
 - `gpg(1)` i [interfície de GnuPG](https://www.gnupg.org/documentation/manuals/gnupg/): signatura separada, clauer temporal i comprovació de la subclau i de la clau principal amb `VALIDSIG`.
 - [Manual de pacman](https://man.archlinux.org/man/pacman.8.en): instal·lació local amb `-U`, consulta amb `-Q` i retirada amb `-R`. El clauer del gestor de paquets és independent del personal.
-- GitLab Releases, projecte `rossell_j/4xlabs-alchemy`, etiqueta `v0.1.0-beta.1-arch.2`: versió, fitxers de distribució i revisió del codi font.
+- GitLab Releases, projecte `rossell_j/4xlabs-alchemy`, etiqueta `v0.1.0-beta.1-arch.3`: versió, fitxers de distribució i revisió del codi font.

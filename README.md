@@ -9,7 +9,7 @@ Alchemy prepara pel·lícules, sèries i música per a una biblioteca multimèdi
 ## Estat del projecte
 
 - **Maduresa:** projecte mantingut. Beta tancada amb descàrrega pública per a proves supervisades.
-- **Versió interna:** `0.1.0-beta.1` · paquet Arch `0.1.0.beta1-2` · etiqueta `v0.1.0-beta.1-arch.2`.
+- **Versió interna:** `0.1.0-beta.1` · paquet Arch `0.1.0.beta1-3` · etiqueta `v0.1.0-beta.1-arch.3`.
 - **Funciona:** mode directe, tres cues amb còpies locals, verificació, informes i integracions opcionals amb Radarr, Sonarr i qBittorrent.
 - **En curs:** estabilitat en altres equips, validació audiovisual i recuperació. Un lot interromput no es reprèn sol.
 
@@ -17,12 +17,12 @@ La branca predeterminada de GitLab i de treball és `develop/alchemy`. `main` co
 
 ## Instal·lació i execució ràpida
 
-En un compte nou d’Arch Linux x86-64 amb systemd d’usuari, descarrega la revisió 2 de **GitLab → Releases** i [verifica el paquet i la signatura](alchemy/BETA.md#verificació-del-paquet-signat). No continuïs si la verificació falla. El servei escolta a totes les interfícies al port `1313`, sense autenticació ni TLS. Utilitza només una xarxa de confiança.
+En un compte nou d’Arch Linux x86-64 amb systemd d’usuari, descarrega la revisió 3 de **GitLab → Releases** i [verifica el paquet i la signatura](alchemy/BETA.md#verificació-del-paquet-signat). No continuïs si la verificació falla. El servei escolta a totes les interfícies al port `1313`, sense autenticació ni TLS. Utilitza només una xarxa de confiança.
 
 Des de la carpeta de descàrrega, amb el port lliure i sense cap pilot preexistent:
 
 ```bash
-sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst &&
+sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-3-x86_64.pkg.tar.zst &&
 4xlabs-alchemy doctor &&
 4xlabs-alchemy-service init "$HOME/Alchemy-Beta" &&
 systemctl --user daemon-reload &&
