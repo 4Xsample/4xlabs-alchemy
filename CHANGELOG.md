@@ -6,6 +6,10 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+## [0.1.0-beta.1-arch.3] — 2026-12-16
+
+- Paquet Arch `0.1.0.beta1-3`. Sense canvis al motor ni als perfils.
+
 - Corregit el rètol de la capçalera a «Alchemy · Beta» i renovades les captures. GitLab mostra `develop/alchemy` per defecte, sense modificar l’alfa de `main`.
 
 - Guia de primera conversió, captures reals de la beta, contracte de la cua i distinció entre el paquet públic i el pilot.

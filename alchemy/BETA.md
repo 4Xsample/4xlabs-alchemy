@@ -15,8 +15,8 @@ Desa tots els fitxers en una carpeta buida. Des d’aquesta carpeta, amb Bash i 
 ```bash
 (
   set -euo pipefail
-  pkg=4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
-  printf '%s  %s\n' 0f9592673c4e91743b38f7082026f8fcff8c29b1efbf108fc8c047ce6d0c1c6a "$pkg" | sha256sum --strict -c -
+  pkg=4xlabs-alchemy-0.1.0.beta1-3-x86_64.pkg.tar.zst
+  awk -v p="$pkg" 'NF==2 && $2==p {print $1 "  " p; n++} END {if(n!=1)exit 1}' SHA256SUMS | sha256sum --strict -c -
   GNUPGHOME=$(mktemp -d)
   export GNUPGHOME
   trap 'rm -rf -- "$GNUPGHOME"' EXIT
@@ -27,10 +27,10 @@ Desa tots els fitxers en una carpeta buida. Des d’aquesta carpeta, amb Bash i 
 )
 ```
 
-Resultat esperat per a la revisió 2, sense els missatges del clauer temporal:
+Resultat esperat per a la revisió 3, sense els missatges del clauer temporal:
 
 ```text
-4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst: OK
+4xlabs-alchemy-0.1.0.beta1-3-x86_64.pkg.tar.zst: OK
 Signatura de 4Xlabs verificada
 ```
 
@@ -41,7 +41,7 @@ Si falla la suma, la signatura o la comprovació de les empremtes, no instal·li
 Per instal·lar, conserva la signatura al costat del paquet. No desactivis la política de signatures de pacman. Des de la carpeta de la descàrrega, en un sistema actualitzat:
 
 ```bash
-sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-2-x86_64.pkg.tar.zst
+sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-3-x86_64.pkg.tar.zst
 4xlabs-alchemy --version
 4xlabs-alchemy doctor
 4xlabs-alchemy-service init "$HOME/Alchemy-Beta"

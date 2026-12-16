@@ -4,7 +4,7 @@ Objectiu: convertir un vídeo de prova sense serveis externs i comprovar que l�
 
 ## Comprovar la instal·lació
 
-1. A GitLab, obre **4Xlabs Alchemy → Releases → `v0.1.0-beta.1-arch.2`**. Segueix la [guia de verificació i instal·lació](../../alchemy/BETA.md). Si ja tens un pilot privat, no hi executis `init`: segueix el [procediment d’actualització](alchemy-pilot.md#actualitzar-una-còpia-privada-del-pilot).
+1. A GitLab, obre **4Xlabs Alchemy → Releases → `v0.1.0-beta.1-arch.3`**. Segueix la [guia de verificació i instal·lació](../../alchemy/BETA.md). Si ja tens un pilot privat, no hi executis `init`: segueix el [procediment d’actualització](alchemy-pilot.md#actualitzar-una-còpia-privada-del-pilot).
 2. Comprova la versió i les eines amb el compte del servei:
 
    ```bash
@@ -12,7 +12,7 @@ Objectiu: convertir un vídeo de prova sense serveis externs i comprovar que l�
    4xlabs-alchemy doctor
    ```
 
-   Sortida del paquet Arch `0.1.0.beta1-2`:
+   Sortida del paquet Arch `0.1.0.beta1-3`:
 
    ```text
    4xlabs-alchemy 0.1.0-beta.1
@@ -47,7 +47,7 @@ Objectiu: convertir un vídeo de prova sense serveis externs i comprovar que l�
    find Lliurament/radarr -type f -name '*.mp4' -print
    ```
 
-   Sortida obtinguda en mode directe amb el paquet de la revisió 2:
+   Sortida obtinguda en mode directe amb el paquet de la revisió 3:
 
    ```text
    Entrada/radarr/prova.mkv: OK
