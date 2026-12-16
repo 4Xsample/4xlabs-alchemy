@@ -292,7 +292,7 @@ export default function PlanPage() {
                 <label><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} /> Sobreescriu l’original</label>
                 {plan.video_items.filter(i => i.replacement_target && !excludedIds[i.id]).map(i => <div className="break-all" key={i.id}>{i.path} → {i.replacement_target}</div>)}
               </div>}
-              La paritat amb HandBrake encara no està validada.
+              {" "}La paritat amb HandBrake encara no està validada.
             </div>}
             {/* Header */}
             <div className="text-center border-b border-dashed border-primary/40 pb-4 mb-5">

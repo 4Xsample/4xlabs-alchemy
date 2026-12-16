@@ -13,7 +13,7 @@ Alchemy prepara pel·lícules, sèries i música per a una biblioteca multimèdi
 - **Funciona:** mode directe, tres cues amb còpies locals, verificació, informes i integracions opcionals amb Radarr, Sonarr i qBittorrent.
 - **En curs:** estabilitat en altres equips, validació audiovisual i recuperació. Un lot interromput no es reprèn sol.
 
-La branca de treball és `develop/alchemy`. `main` conserva l’alfa Python de Transmutator (`transmutator-final-alpha`); no és la branca de la beta.
+La branca predeterminada de GitLab i de treball és `develop/alchemy`. `main` conserva l’alfa Python de Transmutator (`transmutator-final-alpha`); no és la branca de la beta.
 
 ## Instal·lació i execució ràpida
 

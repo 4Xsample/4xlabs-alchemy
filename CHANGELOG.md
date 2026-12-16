@@ -6,6 +6,8 @@ El format es basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Sense publicar]
 
+- Corregit el rètol de la capçalera a «Alchemy · Beta» i renovades les captures. GitLab mostra `develop/alchemy` per defecte, sense modificar l’alfa de `main`.
+
 - Guia de primera conversió, captures reals de la beta, contracte de la cua i distinció entre el paquet públic i el pilot.
 
 - Recuperat el context històric de la selecció de fases i el pas de la TUI al control web a les [fites de desenvolupament](docs/history/milestones.md).

@@ -234,3 +234,10 @@
 - **Context:** el nom de l’antic repositori identificava el motor, no el conjunt de l’aplicació. Crear un projecte nou hauria separat la beta de l’historial de Transmutator.
 - **Decisió:** canviar `rossell_j/transmutator` per `rossell_j/4xlabs-alchemy` dins del mateix projecte GitLab, sense canviar el propietari, reescriure commits ni moure etiquetes.
 - **Conseqüències:** els clons han d’apuntar a la ruta nova. La branca per treballar en Alchemy és `develop/alchemy`; `main` conserva l’alfa Python. El nom Transmutator continua vigent per al motor i per a les referències històriques.
+
+## D031 — Portada pública d’Alchemy
+
+- **Data:** 2026-12-16. **Estat:** adoptada. Complementa D030.
+- **Context:** després del canvi de ruta, GitLab encara obria el README i la captura de l’alfa Python.
+- **Decisió:** fer de `develop/alchemy` la branca predeterminada de GitLab, en lloc de substituir el contingut de `main`.
+- **Conseqüències:** la portada i els clons nous obren Alchemy. Es conserven `main` i `transmutator-final-alpha`. Les captures reflecteixen el client de la branca, que pot incorporar correccions posteriors a la darrera versió signada.
