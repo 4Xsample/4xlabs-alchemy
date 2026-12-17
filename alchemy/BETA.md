@@ -99,6 +99,19 @@ systemctl --user start 4xlabs-alchemy
 
 Si `4xlabs-alchemy doctor` informa que falta algun còdec (com `libx264` o `libmp3lame`), cal disposar de `libavcodec-freeworld` o del `ffmpeg` d’RPM Fusion a la imatge abans de continuar.
 
+### Execució amb Docker (Alpine Linux 3.25)
+
+La imatge OCI s’executa sense privilegis (`--user UID:GID`, `1000:1000` per defecte), munta `/config` (configuració XDG i presets importats a la primera arrencada) i `/data` (`Entrada`, `Treball` i `Lliurament`), i admet qualsevol altre punt de muntatge com `/media` (`ALCHEMY_HOST_PATHS=1`). La imatge està verificada en Docker local; resta pendent validar-la en un NAS o servidor real.
+
+```bash
+mkdir -p ./config ./data
+docker run -d --name 4xlabs-alchemy --user "$(id -u):$(id -g)" \
+  -p 1313:1313 -v "$PWD/config:/config" -v "$PWD/data:/data" \
+  4xlabs-alchemy:0.1.0-beta.1
+```
+
+El port publicat al host i `ALCHEMY_PORT` (per defecte `1313`) han de coincidir perquè la validació de la capçalera `Host` accepti les peticions. Consulta [alchemy/docker-compose.example.yml](docker-compose.example.yml) per a un exemple complet amb Docker Compose.
+
 La inicialització només és per al primer ús. Requereix una carpeta nova i directoris XDG d’Alchemy encara inexistents. Usa el mateix entorn XDG a la sessió i a systemd. Obre `http://127.0.0.1:1313`. **El servei escolta a totes les interfícies, sense contrasenya ni TLS.** Només en una xarxa de confiança: qualsevol client amb accés pot controlar la cua i accedir a les rutes del compte. No l’exposis a Internet.
 
 ## Primera prova

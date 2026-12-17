@@ -1,0 +1,19 @@
+# Exemple de desplegament per a 4Xlabs Alchemy · Media Processing Suite.
+# El servei escolta sense autenticació ni TLS: utilitza només una xarxa de confiança.
+services:
+  alchemy:
+    image: 4xlabs-alchemy:0.1.0-beta.1
+    # Execució estàndard sense privilegis. Ajusta UID:GID perquè coincideixi amb el propietari dels volums.
+    user: "1000:1000"
+    restart: unless-stopped
+    # El port publicat i ALCHEMY_PORT han de coincidir perquè la validació de Host ho accepti.
+    ports:
+      - "1313:1313"
+    environment:
+      TZ: Europe/Madrid
+      ALCHEMY_PORT: "1313"
+    volumes:
+      - ./config:/config
+      - ./data:/data
+      # Rutes addicionals opcionals (visibles des de la web amb ALCHEMY_HOST_PATHS=1):
+      # - /mnt/media:/media
