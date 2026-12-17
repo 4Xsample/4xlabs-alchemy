@@ -36,7 +36,9 @@ Signatura de 4Xlabs verificada
 
 Si falla la suma, la signatura o la comprovació de les empremtes, no instal·lis el paquet. El clauer temporal no canvia la confiança de pacman. Si pacman no reconeix el signant, demana a l’administrador que validi la clau abans de continuar.
 
-### Instal·lació amb pacman
+### Instal·lació amb pacman (Arch Linux i CachyOS)
+
+CachyOS x86-64 utilitza el mateix paquet `.pkg.tar.zst` i el mateix procediment que Arch Linux.
 
 Per instal·lar, conserva la signatura al costat del paquet. No desactivis la política de signatures de pacman. Des de la carpeta de la descàrrega, en un sistema actualitzat:
 
@@ -48,6 +50,54 @@ sudo pacman -U ./4xlabs-alchemy-0.1.0.beta1-3-x86_64.pkg.tar.zst
 systemctl --user daemon-reload
 systemctl --user start 4xlabs-alchemy
 ```
+
+### Instal·lació a Kubuntu 26.04 LTS (.deb)
+
+El paquet `.deb` està provat en contenidor net `ubuntu:26.04` x86-64; cal validació en un equip real de Kubuntu abans de considerar-lo verificat fora de laboratori.
+
+```bash
+sudo apt update
+sudo apt install ./4xlabs-alchemy_0.1.0~beta1-3+ubuntu26.04_amd64.deb
+4xlabs-alchemy --version
+4xlabs-alchemy doctor
+4xlabs-alchemy-service init "$HOME/Alchemy-Beta"
+systemctl --user daemon-reload
+systemctl --user start 4xlabs-alchemy
+```
+
+### Instal·lació a Nobara 43 / 44 (.rpm)
+
+El paquet `4xlabs-alchemy-0.1.0~beta1-3.x86_64.rpm` serveix tant per a Nobara 43 com per a Nobara 44. Està provat en contenidors nets `fedora:43` i `fedora:44` x86-64; cal validació en un equip real de Nobara.
+
+```bash
+sudo dnf install ./4xlabs-alchemy-0.1.0~beta1-3.x86_64.rpm
+4xlabs-alchemy --version
+4xlabs-alchemy doctor
+4xlabs-alchemy-service init "$HOME/Alchemy-Beta"
+systemctl --user daemon-reload
+systemctl --user start 4xlabs-alchemy
+```
+
+### Instal·lació a Bazzite 44 / 45 (rpm-ostree)
+
+Bazzite utilitza el mateix paquet `4xlabs-alchemy-0.1.0~beta1-3.x86_64.rpm` mitjançant capa `rpm-ostree` sobre la imatge base (provat en contenidors nets `fedora:44` i `fedora:45` amb `ffmpeg-free` i `libavcodec-freeworld`; pendent de prova en un equip real de Bazzite). Instal·la el paquet, reinicia per activar la capa i comprova `doctor` abans d’inicialitzar:
+
+```bash
+rpm-ostree install ./4xlabs-alchemy-0.1.0~beta1-3.x86_64.rpm
+systemctl reboot
+```
+
+Després de reiniciar:
+
+```bash
+4xlabs-alchemy --version
+4xlabs-alchemy doctor
+4xlabs-alchemy-service init "$HOME/Alchemy-Beta"
+systemctl --user daemon-reload
+systemctl --user start 4xlabs-alchemy
+```
+
+Si `4xlabs-alchemy doctor` informa que falta algun còdec (com `libx264` o `libmp3lame`), cal disposar de `libavcodec-freeworld` o del `ffmpeg` d’RPM Fusion a la imatge abans de continuar.
 
 La inicialització només és per al primer ús. Requereix una carpeta nova i directoris XDG d’Alchemy encara inexistents. Usa el mateix entorn XDG a la sessió i a systemd. Obre `http://127.0.0.1:1313`. **El servei escolta a totes les interfícies, sense contrasenya ni TLS.** Només en una xarxa de confiança: qualsevol client amb accés pot controlar la cua i accedir a les rutes del compte. No l’exposis a Internet.
 
@@ -62,14 +112,21 @@ Per veure un exemple de revisió de vuit episodis, consulta `docs/guides/alchemy
 
 ## Actualitzar, tornar enrere o retirar
 
-Espera que el lot acabi i atura el servei. Conserva el paquet anterior i una còpia privada dels directoris que mostra `4xlabs-alchemy paths`. No barregis els perfils de prova amb els de Transmutator. Per actualitzar o retornar a una versió compatible instal·la el paquet corresponent amb `sudo pacman -U`, restaura el perfil corresponent si ha canviat i torna a iniciar el servei sense repetir `init`. No hi ha represa automàtica de lots interromputs.
+Espera que el lot acabi i atura el servei. Conserva el paquet anterior i una còpia privada dels directoris que mostra `4xlabs-alchemy paths`. No barregis els perfils de prova amb els de Transmutator. Per actualitzar o retornar a una versió compatible instal·la el paquet corresponent (`pacman -U`, `apt install`, `dnf install` o `rpm-ostree install`), restaura el perfil corresponent si ha canviat i torna a iniciar el servei sense repetir `init`. No hi ha represa automàtica de lots interromputs.
 
 ```bash
 systemctl --user disable --now 4xlabs-alchemy
+# Arch Linux i CachyOS:
 sudo pacman -R 4xlabs-alchemy
+# Kubuntu 26.04:
+sudo apt remove 4xlabs-alchemy
+# Nobara 43 / 44:
+sudo dnf remove 4xlabs-alchemy
+# Bazzite 44 / 45:
+rpm-ostree uninstall 4xlabs-alchemy && systemctl reboot
 ```
 
-Pacman conserva els fitxers de l’usuari, inclosa la unitat generada. Si retires la beta definitivament, arxiva la unitat des de `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/4xlabs-alchemy.service` i executa `systemctl --user daemon-reload`. No esborris les carpetes d’entrada, treball o lliurament.
+Els gestors de paquets conserven els fitxers de l’usuari, inclosa la unitat generada. Si retires la beta definitivament, arxiva la unitat des de `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/4xlabs-alchemy.service` i executa `systemctl --user daemon-reload`. No esborris les carpetes d’entrada, treball o lliurament.
 
 ## Resolució d’incidències
 
