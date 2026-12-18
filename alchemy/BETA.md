@@ -107,7 +107,7 @@ La imatge OCI s’executa sense privilegis (`--user UID:GID`, `1000:1000` per de
 mkdir -p ./config ./data
 docker run -d --name 4xlabs-alchemy --user "$(id -u):$(id -g)" \
   -p 1313:1313 -v "$PWD/config:/config" -v "$PWD/data:/data" \
-  4xlabs-alchemy:0.1.0-beta.1
+  reg.git.4xsample.cat/rossell_j/4xlabs-alchemy:0.1.0-beta.1
 ```
 
 El port publicat al host i `ALCHEMY_PORT` (per defecte `1313`) han de coincidir perquè la validació de la capçalera `Host` accepti les peticions. Consulta [alchemy/docker-compose.example.yml](docker-compose.example.yml) per a un exemple complet amb Docker Compose.
