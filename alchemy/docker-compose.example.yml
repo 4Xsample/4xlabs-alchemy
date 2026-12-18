@@ -2,7 +2,7 @@
 # El servei escolta sense autenticació ni TLS: utilitza només una xarxa de confiança.
 services:
   alchemy:
-    image: 4xlabs-alchemy:0.1.0-beta.1
+    image: reg.git.4xsample.cat/rossell_j/4xlabs-alchemy:0.1.0-beta.1
     # Execució estàndard sense privilegis. Ajusta UID:GID perquè coincideixi amb el propietari dels volums.
     user: "1000:1000"
     restart: unless-stopped
