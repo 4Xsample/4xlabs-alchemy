@@ -241,3 +241,10 @@
 - **Context:** després del canvi de ruta, GitLab encara obria el README i la captura de l’alfa Python.
 - **Decisió:** fer de `develop/alchemy` la branca predeterminada de GitLab, en lloc de substituir el contingut de `main`.
 - **Conseqüències:** la portada i els clons nous obren Alchemy. Es conserven `main` i `transmutator-final-alpha`. Les captures reflecteixen el client de la branca, que pot incorporar correccions posteriors a la darrera versió signada.
+
+## D032 — Imatge Docker sobre Alpine i abast de D014
+
+- **Data:** 2026-12-18. **Estat:** adoptada a la branca de desenvolupament per a la beta.
+- **Context i opcions:** per distribuir Alchemy en contenidor s’ha avaluat Debian/Ubuntu slim, `scratch` i Alpine Linux multi-stage. Debian/Ubuntu arrosseguen dependències d’escriptori pesants amb `ffmpeg`; `scratch` obligaria a mantenir un binari estàtic de `ffmpeg`. Alpine 3.25 inclou `ffmpeg` complet (amb `libx264`, `aac`, `libmp3lame`, filtres i protocol `bluray`), `libbluray 1.5.0` nativa i no requereix `systemd` ni Python en execució.
+- **Decisió:** imatge multi-stage sobre Alpine Linux 3.25 amb execució estàndard sense privilegis (`--user UID:GID`, `1000:1000` per defecte), volums `/config` i `/data`, `ALCHEMY_HOST_PATHS=1` per a muntatges addicionals i `ALCHEMY_SUPERVISED_LAN=1`. Per a la imatge OCI publicada s’aclareix l’abast de D014: les capes d’execució distribueixen els paquets oficials `ffmpeg` i `libbluray` d’Alpine Linux per permetre un contenidor autònom.
+- **Conseqüències:** cal conservar els avisos i llicències corresponents a `/usr/share/licenses/4xlabs-alchemy/`, mantenir la concordança entre el port publicat i `ALCHEMY_PORT` per la comprovació de `Host`, i recordar que el servei continua adreçat només a xarxes de confiança.
