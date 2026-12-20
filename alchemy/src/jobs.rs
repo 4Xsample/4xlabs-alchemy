@@ -244,7 +244,9 @@ pub fn plan(cfg: &V, selection: &V, scope: &Path) -> Result<(V, V)> {
                         errors.push(format!("{name}: {error}"));
                         continue;
                     }
-                    let vo = crate::adapters::original(cfg, c, &name, &mut services);
+                    let (vo, editorial_title) =
+                        crate::adapters::original(cfg, c, &name, &mut services);
+                    job["editorial_title"] = json!(editorial_title);
                     let mut info = audio::plan(&media, &cfg["audio_priority"], vo.as_deref());
                     if disc["hdr10_base"] == true {
                         info["warnings"].as_array_mut().unwrap().push(json!("Dolby Vision de doble capa: s’utilitza només la base HDR10 verificada per convertir a SDR."));
@@ -475,6 +477,7 @@ impl Work {
                         &order,
                         &mono,
                         &j["audio_labels"],
+                        j["editorial_title"].as_str(),
                     )
                 } else {
                     engine::music(q, &src, temp)

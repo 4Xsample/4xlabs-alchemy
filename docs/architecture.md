@@ -19,7 +19,7 @@ El [planificador](../alchemy/src/jobs.rs) solapa una importació, una o més con
 
 El [llançador](../alchemy/pilot.sh) prepara les carpetes durant la inicialització. A cada arrencada espera els muntatges declarats que corresponen a les rutes actives abans de servir la web. Un procés auxiliar del mateix usuari consulta systemd i rep els canvis d’arrencada per un sòcol Unix. El servei continua disponible sense navegador. La LAN del pilot no proporciona autenticació ni TLS. Vegeu [operació i diagnòstic](guides/alchemy-pilot.md).
 
-El [mòdul de metadades](guides/metadata-review.md) comparteix la lògica d’inspecció entre la CLI i l’API de revisió, fora de la cua de Transmutator. L’API no publica canvis; la CLI pot preparar una còpia verificada sense substituir l’original.
+El [mòdul de metadades](guides/metadata-review.md) comparteix la lògica d’inspecció entre la CLI i l’API de revisió, fora de la cua de Transmutator. L’API només publica canvis aprovats des del mateix PC i amb la cua de conversió en repòs. La CLI comparteix el motor d’aplicació i també pot preparar còpies de prova sense substituir originals.
 
 ## Alfa de referència · Python
 

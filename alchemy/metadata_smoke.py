@@ -54,7 +54,10 @@ def browser(base, root, env):
             until("JSON.parse(document.querySelector('textarea').value).decisions[0].decision==='castellano'")
             inspect("document.querySelector('input[type=number]').value=0; [...document.querySelectorAll('button')].find(b=>b.textContent==='Escolta 10 s').click()")
             until("document.querySelector('audio')?.readyState>=2")
-            print('Chromium: auditoria, conflicte, decisió, exportació i reproducció OK')
+            inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='Accepta el títol').click()")
+            inspect("window.confirm=()=>true; [...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Aplica aprovats')).click()")
+            until("document.body.innerText.includes('Verificat · Original:')")
+            print('Chromium: auditoria, conflicte, decisió, exportació, reproducció i aplicació OK')
         finally:
             if path:
                 with urlopen(Request(f'http://127.0.0.1:{port}'+path,method='DELETE'),timeout=5): pass
@@ -68,6 +71,7 @@ def main():
         library=w/'Library'; library.mkdir(); (w/'.alchemy-test').touch()
         original=library/'Mostra.mkv'
         run('ffmpeg','-v','error','-f','lavfi','-i','color=s=128x72:r=10','-f','lavfi','-i','sine=f=430','-t','2','-c:v','libx264','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:0','title=Castellano DD+',str(original))
+        (library/"movie.nfo").write_text("<movie><title>Mostra local</title><year>2025</year></movie>\nhttps://www.themoviedb.org/movie/123")
         previous=hashlib.sha256(original.read_bytes()).digest()
         row=json.loads(run(binary,'metadata','audit',library,'--assume-castellano'))
         assert row['audio'][0]['status']=='language_conflict' and row['video'][0]['height']==72
@@ -81,6 +85,15 @@ def main():
             track=json.loads(run(binary,'metadata','audit',target))['audio'][0]
             assert (track['code'],track['label'])==('spa','Castellano')
             assert sp.run([binary,'metadata','prepare',source,target,'1','spa','Castellano'],capture_output=True).returncode!=0
+        chapters=w/'chapters.txt'
+        chapters.write_text(';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Capítol de prova\n')
+        chapter_input=w/'Capitols.mp4'
+        run('ffmpeg','-v','error','-i',str(original),'-i',str(chapters),'-c','copy','-map','0','-map_chapters','1',str(chapter_input))
+        chapter_output=w/'Capitols-revisat.mp4'
+        assert json.loads(run(binary,'metadata','prepare',chapter_input,chapter_output,'1','spa','Castellano'))['verified']
+        for path in (chapter_input,chapter_output):
+            info=json.loads(run('ffprobe','-v','error','-show_streams','-show_chapters','-of','json',path))
+            assert len(info['streams'])==3 and info['streams'][2]['codec_type']=='data' and len(info['chapters'])==1
         assert hashlib.sha256(original.read_bytes()).digest()==previous
         (library/'Alias.mkv').symlink_to(original)
         env={'PATH':'/usr/bin:/bin','HOME':str(w/'home'),'XDG_STATE_HOME':str(w/'state')}
@@ -103,7 +116,35 @@ def main():
                     try: get('/api/metadata/inspect',root=library,file=invalid)
                     except HTTPError as e: assert e.code==409
                     else: raise AssertionError(f'Accepted invalid path: {invalid}')
+                payload={'confirm':True,'root':str(library),'file':original.name,'stamp':row['stamp'],
+                         'decisions':[{'stream_index':1,'observed_code':'eng','decision':'castellano'}]}
+                def apply(body):
+                    headers={'Content-Type':'application/json','Origin':host}
+                    with urlopen(Request(host+'/api/metadata/apply',json.dumps(body).encode(),headers),timeout=10) as response:
+                        return json.load(response)
+                for invalid in ({**payload,'confirm':False},{**payload,'stamp':'stale'}):
+                    try: apply(invalid)
+                    except HTTPError as e: assert e.code==409
+                    else: raise AssertionError('Apply accepted an unconfirmed or stale plan')
+                for headers in ({'Content-Type':'application/json'}, {'Content-Type':'application/json','Origin':'https://example.invalid'}):
+                    try:
+                        with urlopen(Request(host+'/api/metadata/apply',json.dumps(payload).encode(),headers),timeout=10): pass
+                    except HTTPError as e: assert e.code==403
+                    else: raise AssertionError('Apply accepted a request without the proper origin')
+                assert hashlib.sha256(original.read_bytes()).digest()==previous
                 browser(host,library,env)
+                backups=list(library.glob('.alchemy-metadata-*/Mostra.mkv'))
+                assert len(backups)==1 and hashlib.sha256(backups[0].read_bytes()).digest()==previous
+                after=json.loads(get('/api/metadata/inspect',root=library,file=original.name))
+                assert (after['audio'][0]['code'],after['audio'][0]['label'],after['title'])==('spa','Castellano','Mostra local (2025)')
+                assert apply({**payload,'stamp':after['stamp'],'decisions':[{**payload['decisions'][0],'observed_code':'spa'}]})['status']=='unchanged'
+                assert len(list(library.glob('.alchemy-metadata-*/Mostra.mkv')))==1
+                plan=w/'plan.json'
+                plan.write_text(json.dumps({'schema':1,'root':str(library),'decisions':[{'file':original.name,'stamp':after['stamp'],'stream_index':1,'observed_code':'spa','decision':'latino'}]}))
+                assert sp.run([binary,'metadata','apply',plan],env=env,capture_output=True).returncode!=0
+                assert json.loads(run(binary,'metadata','apply',plan,'--confirm',env=env))['status']=='verified'
+                assert json.loads(get('/api/metadata/inspect',root=library,file=original.name))['audio'][0]['label']=='Latino'
+                print('Confirmed/stale write guards, backup, no-op second pass and CLI plan: OK')
                 print('CLI audit, MKV/MP4/M4V candidates, no-overwrite, original unchanged, web route, inventory, inspection, WAV and path guards: OK')
             finally:
                 server.terminate()

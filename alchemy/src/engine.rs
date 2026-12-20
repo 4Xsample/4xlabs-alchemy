@@ -70,6 +70,7 @@ pub fn video_job(
     order: &[usize],
     mono: &[usize],
     labels: &V,
+    editorial_title: Option<&str>,
 ) -> Result<()> {
     profiles::validate(p)?;
     let v = probe(src)?;
@@ -177,6 +178,9 @@ pub fn video_job(
         "-level:v",
         p["VideoLevel"].as_str().unwrap(),
     ]);
+    if let Some(title) = editorial_title {
+        cmd.args(["-metadata", &format!("title={title}")]);
+    }
     if is_hdr {
         // Match the dedicated HDR branch, including container/VUI signalling.
         cmd.args([
@@ -202,7 +206,11 @@ pub fn video_job(
         ""
     };
     for (pos, i) in order.iter().enumerate() {
-        if let Some(name) = labels[&i.to_string()].as_str() {
+        let normalized = crate::metadata::track(tracks[*i - 1], *i, false);
+        if let Some(name) = labels[&i.to_string()]
+            .as_str()
+            .or_else(|| normalized["proposed_label"].as_str())
+        {
             for key in ["title", "name", "handler_name"] {
                 cmd.args([format!("-metadata:s:a:{pos}"), format!("{key}={name}")]);
             }
@@ -329,9 +337,11 @@ fn profiles_smoke() -> Result<()> {
                 &[2, 1],
                 &[1],
                 &V::Null,
+                Some("Mostra de conversió"),
             )?;
             crate::verify::verify(&input, &out, &[2, 1], &[1])?;
             let probe = probe(&out)?;
+            assert_eq!(probe["format"]["tags"]["title"], "Mostra de conversió");
             assert_eq!(
                 tracks(&probe, "audio")
                     .map(|x| x["tags"]["language"].as_str().unwrap())

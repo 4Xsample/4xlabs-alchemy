@@ -148,7 +148,7 @@ PY
     cd "$root"
     env -i HOME="$HOME" PATH=/usr/bin XDG_CONFIG_HOME="$config" XDG_DATA_HOME="$data" \
       XDG_STATE_HOME="$state" ALCHEMY_BOOT_SOCKET="$socket" ALCHEMY_HOST_PATHS=1 \
-      ALCHEMY_SUPERVISED_LAN=1 "$bin" web "$root" "$web" 1313
+      ALCHEMY_METADATA_ROOTS="${ALCHEMY_METADATA_ROOTS:-}" ALCHEMY_SUPERVISED_LAN=1 "$bin" web "$root" "$web" 1313
     ;;
   *) printf '4xlabs-alchemy-service init NEW_ROOT | pilot.sh prepare EXTRACT PRESETS NEW_ROOT SOURCE_TREE | run\n' >&2; exit 2;;
 esac

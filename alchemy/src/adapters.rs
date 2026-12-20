@@ -232,7 +232,7 @@ impl Instance {
                 .query(&[("category", cat)]),
         )
     }
-    fn parse(&self, spec: &V, title: &str) -> Result<Option<String>> {
+    fn parse(&self, spec: &V, title: &str) -> Result<(Option<String>, Option<String>)> {
         let item = spec["item"].as_str().context("Tipus de contingut")?;
         let include = if item == "movie" {
             "includeMovie"
@@ -242,14 +242,24 @@ impl Instance {
         for page in 1..=50 {
             let q = data(self.arr("queue").query(&[
                 (include, "true"),
+                (
+                    if item == "series" {
+                        "includeEpisode"
+                    } else {
+                        "includeMovie"
+                    },
+                    "true",
+                ),
                 ("page", &page.to_string()),
                 ("pageSize", "100"),
             ]))?;
             let rows = q["records"].as_array().context("Cua no vàlida")?;
             for row in rows {
                 if row["title"] == title {
-                    if let Some(code) = language(&row[item]) {
-                        return Ok(Some(code));
+                    let item_title = editorial_title(item, &row[item], &row["episode"]);
+                    let code = language(&row[item]);
+                    if item_title.is_some() || code.is_some() {
+                        return Ok((code, item_title));
                     }
                 }
             }
@@ -258,8 +268,30 @@ impl Instance {
             }
         }
         let p = data(self.arr("parse").query(&[("title", title)]))?;
-        Ok(language(&p[item]))
+        // Preserve the established VO fallback but do not assign an editorial title from a fuzzy parse.
+        Ok((language(&p[item]), None))
     }
+}
+fn editorial_title(item: &str, v: &V, e: &V) -> Option<String> {
+    let title = v["title"].as_str()?.trim();
+    let value = if item == "movie" {
+        format!(
+            "{title} ({})",
+            v["year"].as_u64().filter(|y| (1888..=2200).contains(y))?
+        )
+    } else {
+        let ep = e["title"].as_str()?.trim();
+        if ep.is_empty() || title.is_empty() {
+            return None;
+        }
+        format!(
+            "{title} — S{:02}E{:02} — {ep}",
+            e["seasonNumber"].as_u64()?,
+            e["episodeNumber"].as_u64()?
+        )
+    };
+    (!title.is_empty() && value.len() <= 400 && !value.chars().any(char::is_control))
+        .then_some(value)
 }
 fn language(v: &V) -> Option<String> {
     let name = v["originalLanguage"]["name"].as_str()?.to_ascii_lowercase();
@@ -280,11 +312,20 @@ fn language(v: &V) -> Option<String> {
     };
     Some(lang.to_owned())
 }
-pub fn original(cfg: &V, cat: &str, title: &str, services: &mut V) -> Option<String> {
-    let doc = providers::manifest().ok()?;
-    let (id, spec) = providers::binding(&doc, cat)?;
+pub fn original(
+    cfg: &V,
+    cat: &str,
+    title: &str,
+    services: &mut V,
+) -> (Option<String>, Option<String>) {
+    let Ok(doc) = providers::manifest() else {
+        return (None, None);
+    };
+    let Some((id, spec)) = providers::binding(&doc, cat) else {
+        return (None, None);
+    };
     if cfg[id]["enabled"] != true {
-        return None;
+        return (None, None);
     }
     services[id]["enabled"] = json!(true);
     crate::diagnostics::log(4, "integration.original", json!({"service":id}));
@@ -295,7 +336,7 @@ pub fn original(cfg: &V, cat: &str, title: &str, services: &mut V) -> Option<Str
         }
         Err(_) => {
             services[id]["error"] = json!("Metadades externes no disponibles");
-            None
+            (None, None)
         }
     }
 }

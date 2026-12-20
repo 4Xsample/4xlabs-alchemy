@@ -48,7 +48,7 @@ fn language_name(code: &str) -> Option<&'static str> {
     })
 }
 
-fn track(s: &V, number: usize, assume_castellano: bool) -> V {
+pub(crate) fn track(s: &V, number: usize, assume_castellano: bool) -> V {
     let code = s["tags"]["language"]
         .as_str()
         .unwrap_or("und")
@@ -125,9 +125,33 @@ fn track(s: &V, number: usize, assume_castellano: bool) -> V {
         "status":status,"codec":s["codec_name"],"channels":s["channels"],"commentary":commentary})
 }
 
+pub fn canonical_code(code: &str) -> Option<&str> {
+    Some(match code {
+        "ca" => "cat",
+        "en" => "eng",
+        "fr" | "fre" => "fra",
+        "de" | "ger" => "deu",
+        "eu" | "baq" => "eus",
+        "fi" => "fin",
+        "id" => "ind",
+        "ko" => "kor",
+        "ja" => "jpn",
+        "it" => "ita",
+        "pt" => "por",
+        "es" | "es-es" | "es-419" | "es-mx" | "spa-419" => "spa",
+        v if v.len() == 3 && v.bytes().all(|b| b.is_ascii_lowercase()) => v,
+        _ => return None,
+    })
+}
+
 pub fn inspect(path: &Path, assume_castellano: bool) -> Result<V> {
     ensure!(media(path), "Format no disponible per a l’auditoria");
+    let stamp = crate::storage::stamp(path)?;
     let m = probe(path)?;
+    ensure!(
+        crate::storage::stamp(path)? == stamp,
+        "El fitxer ha canviat durant l’auditoria"
+    );
     let video = tracks(&m, "video")
         .filter(|s| s["disposition"]["attached_pic"].as_i64() != Some(1))
         .map(|s| json!({"width":s["width"],"height":s["height"],"codec":s["codec_name"]}))
@@ -136,16 +160,55 @@ pub fn inspect(path: &Path, assume_castellano: bool) -> Result<V> {
         .enumerate()
         .map(|(i, s)| track(s, i + 1, assume_castellano))
         .collect::<Vec<_>>();
-    Ok(json!({"path":path,"title":m["format"]["tags"]["title"],"video":video,"audio":audio}))
+    let catalog = crate::metadata_catalog::inspect(path);
+    let nominal = video.first().and_then(|v| {
+        let (w, h) = (v["width"].as_u64()?, v["height"].as_u64()?);
+        Some(if w >= 3000 || h >= 1600 {
+            2160
+        } else if w >= 1600 || h >= 900 {
+            1080
+        } else if w >= 1150 || h >= 650 {
+            720
+        } else {
+            return None;
+        })
+    });
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let advertised = stem
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .find_map(|s| match s {
+            "720p" => Some(720),
+            "1080p" => Some(1080),
+            "2160p" => Some(2160),
+            _ => None,
+        });
+    let resolution_review = nominal
+        .zip(advertised)
+        .is_some_and(|(real, listed)| real != listed);
+    Ok(
+        json!({"stamp":stamp,"path":path,"title":m["format"]["tags"]["title"],"video":video,"audio":audio,"catalog":catalog,"resolution_review":resolution_review}),
+    )
 }
 
 pub fn cli(mut args: impl Iterator<Item = String>) -> Result<()> {
     let Some(action) = args.next() else {
         println!(
-            "Ús: 4xlabs-alchemy metadata audit <fitxer-o-carpeta> [--assume-castellano]\n     4xlabs-alchemy metadata prepare <original> <còpia> <pista> <codi> <etiqueta>"
+            "Ús: 4xlabs-alchemy metadata audit <fitxer-o-carpeta> [--assume-castellano]\n     4xlabs-alchemy metadata prepare <original> <còpia> <pista> <codi> <etiqueta>\n     4xlabs-alchemy metadata apply <pla.json> --confirm"
         );
         return Ok(());
     };
+    if action == "apply" {
+        let plan = args.next().context("Falta el pla JSON")?;
+        ensure!(
+            args.next().as_deref() == Some("--confirm") && args.next().is_none(),
+            "Cal confirmar: metadata apply <pla.json> --confirm"
+        );
+        return crate::metadata_apply::apply_plan(Path::new(&plan));
+    }
     if action == "prepare" {
         let values: Vec<_> = args.collect();
         ensure!(

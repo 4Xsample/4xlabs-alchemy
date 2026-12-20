@@ -20,7 +20,7 @@ GitLab, projecte `rossell_j/4xlabs-alchemy`. Crea una branca curta des de `origi
 
 ## Mòdul de metadades · branca de treball
 
-La [revisió de metadades](guides/metadata-review.md) té auditoria independent, pantalla d’escolta i exportació, i preparació de còpies per CLI. L’aplicació de lots i la normalització automàtica durant la conversió queden fora d’aquest increment.
+La [revisió de metadades](guides/metadata-review.md) té auditoria independent, lectura de NFO, escolta, exportació i aplicació de lots aprovats amb còpia de retorn. Transmutator comparteix la política de noms de pistes i només escriu títols editorials amb identificació inequívoca d’Arr. La generació de torrents no forma part del mòdul.
 
 ## Següent increment i criteri de sortida
 

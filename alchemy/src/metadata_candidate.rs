@@ -5,7 +5,13 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value as V, json};
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
+
+pub struct Edit {
+    pub number: usize,
+    pub code: String,
+    pub label: String,
+}
 
 fn remux_tool(src: &Path) -> std::process::Command {
     let mut cmd = tool("ffmpeg");
@@ -26,7 +32,11 @@ fn fingerprints(path: &Path) -> Result<Vec<u8>> {
     capture(
         remux_tool(path).args([
             "-map",
-            "0",
+            "0:v?",
+            "-map",
+            "0:a?",
+            "-map",
+            "0:s?",
             "-c",
             "copy",
             "-f",
@@ -38,6 +48,54 @@ fn fingerprints(path: &Path) -> Result<Vec<u8>> {
         600,
         false,
     )
+}
+
+fn chapter_packets(path: &Path) -> Result<Vec<u8>> {
+    capture(
+        tool("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file",
+                "-select_streams",
+                "d",
+                "-show_packets",
+                "-show_data_hash",
+                "sha256",
+                "-show_entries",
+                "packet=stream_index,data_hash",
+                "-of",
+                "json",
+                "-i",
+            ])
+            .arg(path),
+        120,
+        false,
+    )
+}
+
+fn chapter_signature(m: &V) -> Result<Vec<(i64, i64, V)>> {
+    m["chapters"]
+        .as_array()
+        .context("Falten capítols")?
+        .iter()
+        .map(|c| {
+            let millis = |key| -> Result<i64> {
+                Ok((c[key]
+                    .as_str()
+                    .context("Temps de capítol invàlid")?
+                    .parse::<f64>()?
+                    * 1000.)
+                    .round() as i64)
+            };
+            Ok((
+                millis("start_time")?,
+                millis("end_time")?,
+                c["tags"].clone(),
+            ))
+        })
+        .collect()
 }
 
 fn inventory(probed: &V) -> Result<&Vec<V>> {
@@ -79,6 +137,26 @@ pub(super) fn prepare(
     code: &str,
     name: &str,
 ) -> Result<V> {
+    prepare_many(
+        src,
+        destination,
+        &[Edit {
+            number: track_no,
+            code: code.into(),
+            label: name.into(),
+        }],
+        None,
+        true,
+    )
+}
+
+pub fn prepare_many(
+    src: &Path,
+    destination: &Path,
+    edits: &[Edit],
+    title: Option<&str>,
+    standalone: bool,
+) -> Result<V> {
     let extension = src
         .extension()
         .and_then(|e| e.to_str())
@@ -97,26 +175,58 @@ pub(super) fn prepare(
         "Conserva l’extensió de l’original"
     );
     ensure!(!destination.try_exists()?, "La sortida ja existeix");
-    ensure!(
-        code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase()),
-        "Cal un codi d’idioma de tres lletres"
-    );
-    ensure!(
-        !name.is_empty() && name.len() <= 100 && !name.chars().any(char::is_control),
-        "Nom de pista no vàlid"
-    );
+    for Edit {
+        code, label: name, ..
+    } in edits
+    {
+        ensure!(
+            code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase()),
+            "Cal un codi d’idioma de tres lletres"
+        );
+        ensure!(
+            !name.is_empty() && name.len() <= 100 && !name.chars().any(char::is_control),
+            "Nom de pista no vàlid"
+        );
+    }
+    if let Some(title) = title {
+        ensure!(
+            !title.is_empty() && title.len() <= 400 && !title.chars().any(char::is_control),
+            "Títol no vàlid"
+        );
+    }
     let before_stamp = stamp(src)?;
     let before = probe(src)?;
-    let target = tracks(&before, "audio")
-        .nth(track_no.checked_sub(1).context("Pista comença a 1")?)
-        .context("Pista inexistent")?;
+    let mut targets = BTreeMap::new();
+    for edit in edits {
+        let t = tracks(&before, "audio")
+            .nth(edit.number.checked_sub(1).context("Pista comença a 1")?)
+            .context("Pista inexistent")?;
+        ensure!(
+            targets
+                .insert(t["index"].as_u64().context("Falta índex")?, edit)
+                .is_none(),
+            "Pista repetida"
+        );
+    }
     let all = inventory(&before)?;
+    let auxiliary: Vec<_> = all
+        .iter()
+        .filter(|s| {
+            !matches!(
+                s["codec_type"].as_str(),
+                Some("audio" | "video" | "subtitle")
+            )
+        })
+        .collect();
     ensure!(
-        all.iter().all(|s| matches!(
-            s["codec_type"].as_str(),
-            Some("audio" | "video" | "subtitle")
-        )) && (!mp4 || before["chapters"].as_array().is_some_and(Vec::is_empty)),
-        "Contenidor amb pistes auxiliars o capítols MP4: no s’ha preparat cap còpia"
+        auxiliary.is_empty()
+            || (mp4
+                && auxiliary.len() == 1
+                && auxiliary[0]["codec_type"] == "data"
+                && auxiliary[0]["codec_tag_string"] == "text"
+                && auxiliary[0]["index"].as_u64() == Some((all.len() - 1) as u64)
+                && before["chapters"].as_array().is_some_and(|c| !c.is_empty())),
+        "Pista auxiliar no reconeguda; no es pot garantir la conservació"
     );
     let parent = destination
         .parent()
@@ -141,14 +251,20 @@ pub(super) fn prepare(
         "-c",
         "copy",
     ]);
-    for (i, s) in all.iter().enumerate() {
-        let selected = s["index"] == target["index"];
+    if !auxiliary.is_empty() {
+        ff.args(["-map", &format!("-0:{}", all.len() - 1)]);
+    }
+    if let Some(title) = title {
+        ff.args(["-metadata", &format!("title={title}")]);
+    }
+    for (i, s) in all.iter().filter(|s| s["codec_type"] != "data").enumerate() {
+        let selected = s["index"].as_u64().and_then(|i| targets.get(&i));
         let tag = &s["tags"];
         let key = format!("-metadata:s:{i}");
         if mp4 {
             for k in ["title", "handler_name"] {
-                let value = if selected {
-                    Some(name)
+                let value = if let Some(edit) = selected {
+                    Some(edit.label.as_str())
                 } else if k == "title" {
                     tag["title"].as_str().or(tag["name"].as_str())
                 } else {
@@ -158,11 +274,11 @@ pub(super) fn prepare(
                     ff.args([&key, &format!("{k}={value}")]);
                 }
             }
-        } else if selected {
-            ff.args([&key, &format!("title={name}")]);
+        } else if let Some(edit) = selected {
+            ff.args([&key, &format!("title={}", edit.label)]);
         }
-        if selected {
-            ff.args([&key, &format!("language={code}")]);
+        if let Some(edit) = selected {
+            ff.args([&key, &format!("language={}", edit.code)]);
         }
     }
     capture(ff.arg(&part), 600, false)?;
@@ -175,13 +291,15 @@ pub(super) fn prepare(
             "Han canviat les propietats de la pista {}",
             a["index"]
         );
-        if a["index"] == target["index"] {
+        if let Some(edit) = a["index"].as_u64().and_then(|i| targets.get(&i)) {
+            let (code, name) = (&edit.code, &edit.label);
             ensure!(
-                b["tags"]["language"] == code
+                b["tags"]["language"] == code.as_str()
                     && (if mp4 {
-                        b["tags"]["handler_name"] == name && b["tags"]["name"] == name
+                        b["tags"]["handler_name"] == name.as_str()
+                            && b["tags"]["name"] == name.as_str()
                     } else {
-                        b["tags"]["title"] == name
+                        b["tags"]["title"] == name.as_str()
                     }),
                 "No s’ha escrit el codi o el nom esperat"
             );
@@ -195,12 +313,25 @@ pub(super) fn prepare(
         }
     }
     ensure!(
-        before["chapters"] == after["chapters"],
+        chapter_signature(&before)? == chapter_signature(&after)?,
         "Han canviat els capítols"
     );
-    for k in ["title", "comment", "description", "copyright"] {
+    if !auxiliary.is_empty() {
         ensure!(
-            before["format"]["tags"][k] == after["format"]["tags"][k],
+            chapter_packets(src)? == chapter_packets(&part)?,
+            "Ha canviat la pista de capítols"
+        );
+    }
+    for k in ["title", "comment", "description", "copyright"] {
+        let expected = if k == "title" {
+            title
+                .map(|v| json!(v))
+                .unwrap_or_else(|| before["format"]["tags"][k].clone())
+        } else {
+            before["format"]["tags"][k].clone()
+        };
+        ensure!(
+            expected == after["format"]["tags"][k],
             "Ha canviat una etiqueta del contenidor"
         );
     }
@@ -214,9 +345,12 @@ pub(super) fn prepare(
     );
     fs::File::open(&part)?.sync_all()?;
     // An atomic no-clobber operation on the destination filesystem. No fallback to overwrite.
-    fs::hard_link(&part, destination)
-        .context("No s’ha pogut publicar la còpia sense sobreescriure")?;
-    Ok(
-        json!({"candidate":destination,"source":src,"track":track_no,"code":code,"label":name,"verified":true}),
-    )
+    if standalone {
+        fs::hard_link(&part, destination)
+            .context("No s’ha pogut publicar la còpia sense sobreescriure")?;
+    } else {
+        // Destination is in a private, uniquely created staging directory.
+        fs::rename(&part, destination)?;
+    }
+    Ok(json!({"candidate":destination,"source":src,"verified":true}))
 }

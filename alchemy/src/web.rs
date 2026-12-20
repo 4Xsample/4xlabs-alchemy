@@ -83,19 +83,39 @@ fn boot(action: &str) -> Result<V> {
     socket.take(1024).read_to_end(&mut response)?;
     Ok(serde_json::from_slice(&response)?)
 }
+fn metadata_root(app: &App, path: &str) -> Result<PathBuf> {
+    let base = jobs::checked(&app.scope, "plex_destination", path)?;
+    if jobs::host_paths() {
+        let cfg = config::load()?;
+        let roots = match std::env::var_os("ALCHEMY_METADATA_ROOTS").filter(|v| !v.is_empty()) {
+            Some(roots) => std::env::split_paths(&roots).collect::<Vec<_>>(),
+            None => cfg["paths"]["plex_destination"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from)
+                .into_iter()
+                .collect(),
+        };
+        ensure!(
+            roots
+                .into_iter()
+                .filter(|p| p.is_absolute())
+                .filter_map(|p| p.canonicalize().ok())
+                .any(|p| p.parent().is_some() && base.starts_with(p)),
+            "Tria una arrel de metadades autoritzada o una subcarpeta"
+        );
+    }
+    Ok(base)
+}
 fn metadata_api(app: &App, url: &str, query: &HashMap<String, String>) -> Result<Response> {
-    use std::{path::Path, sync::OnceLock};
+    use std::sync::OnceLock;
     // Bound FFmpeg, FFprobe and filesystem work even with multiple browser tabs.
     static LIMIT: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
     let _permit = LIMIT
         .get_or_init(|| tokio::sync::Semaphore::new(4))
         .try_acquire()
         .context("Hi ha massa inspeccions actives; torna-ho a provar")?;
-    let base = jobs::checked(
-        &app.scope,
-        "plex_destination",
-        query.get("root").context("Falta l’arrel")?,
-    )?;
+    let base = metadata_root(app, query.get("root").context("Falta l’arrel")?)?;
     if url == "/api/metadata/files" {
         let mut paths = Vec::new();
         for p in crate::metadata::inventory(&base) {
@@ -113,19 +133,8 @@ fn metadata_api(app: &App, url: &str, query: &HashMap<String, String>) -> Result
         }
         return Ok(Json(json!({"files":paths})).into_response());
     }
-    let rel = Path::new(query.get("file").context("Falta un fitxer")?);
-    ensure!(
-        !rel.as_os_str().is_empty()
-            && rel
-                .components()
-                .all(|c| matches!(c, std::path::Component::Normal(_))),
-        "Ruta relativa no vàlida"
-    );
-    let path = base.join(rel);
-    ensure!(
-        path.canonicalize()? == path && path.is_file() && crate::metadata::media(&path),
-        "Fitxer no disponible per a l’auditoria"
-    );
+    let path =
+        crate::metadata_apply::resolve(&base, query.get("file").context("Falta un fitxer")?)?;
     match url {
         "/api/metadata/inspect" => Ok(Json(crate::metadata::inspect(
             &path,
@@ -154,6 +163,30 @@ fn api(
 ) -> Result<Response> {
     if method == "GET" && url.starts_with("/api/metadata/") {
         return metadata_api(&app, url, &query);
+    }
+    if method == "POST" && url == "/api/metadata/apply" {
+        ensure!(body["confirm"] == true, "Cal una confirmació explícita");
+        let _l = app
+            .guard
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("Hi ha una altra operació en curs"))?;
+        ensure!(
+            !app.q.lock().unwrap().active(),
+            "Espera que acabi el lot d’Alchemy"
+        );
+        let base = metadata_root(&app, body["root"].as_str().context("Falta l’arrel")?)?;
+        ensure!(
+            base.parent().is_some(),
+            "No es pot escriure amb l’arrel del sistema"
+        );
+        return Ok(Json(crate::metadata_apply::apply(
+            &base,
+            body["file"].as_str().context("Falta fitxer")?,
+            body["stamp"].as_str().context("Falta empremta")?,
+            body["decisions"].as_array().context("Falten decisions")?,
+            body["title"].as_str(),
+        )?)
+        .into_response());
     }
     let q = &app.q;
     let dir = config::base("STATE")?.join("reports");
@@ -382,6 +415,8 @@ fn api(
 }
 async fn route(
     State(app): State<App>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    headers: axum::http::HeaderMap,
     method: axum::http::Method,
     uri: axum::http::Uri,
     Query(query): Query<HashMap<String, String>>,
@@ -390,6 +425,18 @@ async fn route(
     let Ok(body) = serde_json::from_slice(if bytes.is_empty() { b"{}" } else { &bytes }) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    let local = peer.ip().is_loopback()
+        && headers
+            .get("host")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<axum::http::uri::Authority>().ok())
+            .is_some_and(|h| h.host() == "127.0.0.1");
+    if uri.path() == "/api/metadata/capabilities" && method == axum::http::Method::GET {
+        return Json(json!({"apply":local})).into_response();
+    }
+    if uri.path() == "/api/metadata/apply" && !local {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     match tokio::task::spawn_blocking(move || api(app, method.as_str(), uri.path(), query, body))
         .await
     {
@@ -443,6 +490,10 @@ pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
         ))
         .with_state(state);
     println!("http://{}", listener.local_addr()?);
-    axum::serve(listener, router).await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
