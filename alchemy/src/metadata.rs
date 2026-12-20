@@ -190,7 +190,7 @@ pub fn inspect(path: &Path, assume_castellano: bool) -> Result<V> {
         .zip(advertised)
         .is_some_and(|(real, listed)| real != listed);
     Ok(
-        json!({"stamp":stamp,"path":path,"title":m["format"]["tags"]["title"],"video":video,"audio":audio,"catalog":catalog,"resolution_review":resolution_review}),
+        json!({"stamp":stamp,"path":path,"duration":crate::probe::duration(&m).ok(),"title":m["format"]["tags"]["title"],"video":video,"audio":audio,"catalog":catalog,"resolution_review":resolution_review}),
     )
 }
 

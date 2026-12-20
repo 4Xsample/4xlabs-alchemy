@@ -1,5 +1,5 @@
 use crate::probe::{capture, tool, tracks};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value as V, json};
 use std::path::Path;
 pub fn plan(v: &V, priority: &V, metadata: Option<&str>) -> V {
@@ -173,6 +173,101 @@ pub fn dialogue(src: &Path, start: f64) -> Result<V> {
         .collect();
     Ok(json!({"times":times}))
 }
+fn srt_time(line: &str) -> Option<f64> {
+    let (begin, _) = line.split_once(" --> ")?;
+    let mut parts = begin.trim().split([':', ',', '.']);
+    let h = parts.next()?.parse::<u32>().ok()?;
+    let m = parts.next()?.parse::<u32>().ok()?;
+    let s = parts.next()?.parse::<u32>().ok()?;
+    let ms = parts.next()?;
+    if m >= 60 || s >= 60 || ms.len() != 3 || parts.next().is_some() {
+        return None;
+    }
+    Some(h as f64 * 3600. + m as f64 * 60. + s as f64 + ms.parse::<u32>().ok()? as f64 / 1000.)
+}
+
+pub fn metadata_dialogue(src: &Path, start: f64) -> Result<V> {
+    use std::{fs, io::Read};
+    ensure!((0.0..=86400.).contains(&start));
+    let parent = src.parent().context("Falta carpeta")?;
+    let stem = src
+        .file_stem()
+        .and_then(|v| v.to_str())
+        .context("Falta nom de fitxer")?;
+    let mut times = Vec::new();
+    // Only sibling SRTs with this exact stem or a language suffix. No symlinks.
+    let mut scanned = 0;
+    for entry in fs::read_dir(parent)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path
+            .extension()
+            .and_then(|v| v.to_str())
+            .is_none_or(|v| !v.eq_ignore_ascii_case("srt"))
+        {
+            continue;
+        }
+        let Some(name) = path.file_stem().and_then(|v| v.to_str()) else {
+            continue;
+        };
+        let tail = name.strip_prefix(stem);
+        if !matches!(tail, Some(""))
+            && !tail.is_some_and(|s| {
+                s.starts_with('.')
+                    && s.len() <= 40
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+            })
+        {
+            continue;
+        }
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let file = fs::File::open(&path)?;
+        if file.metadata()?.len() > 2 * 1024 * 1024 {
+            continue;
+        }
+        let mut data = Vec::new();
+        file.take(2 * 1024 * 1024).read_to_end(&mut data)?;
+        times.extend(
+            String::from_utf8_lossy(&data)
+                .lines()
+                .filter_map(srt_time)
+                .filter(|t| *t > start + 2. && *t <= start + 180.)
+                .take(100),
+        );
+        scanned += 1;
+        if scanned >= 12 {
+            break;
+        }
+    }
+    if times.is_empty() {
+        return dialogue(src, start);
+    }
+    times.sort_by(f64::total_cmp);
+    times.dedup();
+    times.truncate(100);
+    Ok(json!({"times":times}))
+}
+
+#[test]
+fn external_dialogue_marks() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path().join("Mostra.mkv");
+    std::fs::write(
+        dir.path().join("Altres.es.srt"),
+        "1\n00:00:03,000 --> 00:00:04,000\nFora\n",
+    )?;
+    std::fs::write(
+        dir.path().join("Mostra.ca.srt"),
+        "1\n00:00:12,500 --> 00:00:14,000\nHola\n2\n00:02:32,000 --> 00:02:33,000\nAdéu\n",
+    )?;
+    assert_eq!(metadata_dialogue(&p, 0.)?["times"], json!([12.5, 152.]));
+    assert!(srt_time("00:72:00,000 --> 00:01:00,000").is_none());
+    Ok(())
+}
+
 #[test]
 fn mono_vo_only() {
     let mut v = json!({"streams":[{"codec_type":"audio","channels":1,"tags":{"language":"cat"}},{"codec_type":"audio","channels":1,"tags":{"language":"jpn"}},{"codec_type":"audio","channels":2,"tags":{"language":"jpn","title":"commentary"}}]});

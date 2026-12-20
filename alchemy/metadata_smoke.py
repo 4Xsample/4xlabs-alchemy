@@ -52,7 +52,11 @@ def browser(base, root, env):
             inspect("const el=[...document.querySelectorAll('article select')][0];el.value='castellano';el.dispatchEvent(new Event('change',{bubbles:true}));")
             inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='Exporta decisions').click()")
             until("JSON.parse(document.querySelector('textarea').value).decisions[0].decision==='castellano'")
-            inspect("document.querySelector('input[type=number]').value=0; [...document.querySelectorAll('button')].find(b=>b.textContent==='Escolta 10 s').click()")
+            inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='+30 s').click()")
+            inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='−30 s').click()")
+            inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='Següent subtítol').click()")
+            until("document.querySelector('input[aria-label=\"Inici en segons\"]').value==='3'")
+            inspect("document.querySelector('button[aria-label^=\"Escolta pista 1\"]').click()")
             until("document.querySelector('audio')?.readyState>=2")
             inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='Accepta el títol').click()")
             inspect("window.confirm=()=>true; [...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Aplica aprovats')).click()")
@@ -71,8 +75,9 @@ def main():
         lan=os.environ.get('ALCHEMY_TEST_METADATA_LAN')=='1'
         library=w/('Lliurament' if lan else 'Library'); library.mkdir(); (w/'.alchemy-test').touch()
         original=library/'Mostra.mkv'
-        run('ffmpeg','-v','error','-f','lavfi','-i','color=s=128x72:r=10','-f','lavfi','-i','sine=f=430','-t','2','-c:v','libx264','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:0','title=Castellano DD+',str(original))
+        run('ffmpeg','-v','error','-f','lavfi','-i','color=s=128x72:r=10','-f','lavfi','-i','sine=f=430','-t','6','-c:v','libx264','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:0','title=Castellano DD+',str(original))
         (library/"movie.nfo").write_text("<movie><title>Mostra local</title><year>2025</year></movie>\nhttps://www.themoviedb.org/movie/123")
+        original.with_suffix(".ca.srt").write_text("1\n00:00:03,000 --> 00:00:05,000\nProva\n")
         previous=hashlib.sha256(original.read_bytes()).digest()
         row=json.loads(run(binary,'metadata','audit',library,'--assume-castellano'))
         assert row['audio'][0]['status']=='language_conflict' and row['video'][0]['height']==72

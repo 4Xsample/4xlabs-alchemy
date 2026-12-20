@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { AuditionPanel } from "@/components/AudioInspector";
 import Layout from "@/components/Layout";
 import { FolderPicker } from "@/components/FolderPicker";
 import { Button } from "@/components/ui/button";
 
 type Track = { number: number; index: number; label: string | null; code: string; coded_label: string | null; proposed_label: string | null; status: string; codec: string; channels: number };
-type Entry = { file: string; stamp?: string; catalog?: {proposed_title?: string | null; tmdb_movie?: string | null; tmdb_series?: string | null; tvdb_episode?: string | null} | null; resolution_review?: boolean; title?: string | null; video?: {width:number; height:number; codec:string}[]; audio?: Track[]; error?: string };
+type Entry = { file: string; duration?: number; stamp?: string; catalog?: {proposed_title?: string | null; tmdb_movie?: string | null; tmdb_series?: string | null; tvdb_episode?: string | null} | null; resolution_review?: boolean; title?: string | null; video?: {width:number; height:number; codec:string}[]; audio?: Track[]; error?: string };
 type Decision = { file: string; stream_index: number; observed_code: string; stamp: string; decision: string };
 const PAGE = 30;
 const statuses: Record<string, string> = {
@@ -30,7 +31,7 @@ export default function MetadataPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("review");
   const [page, setPage] = useState(0);
-  const [playing, setPlaying] = useState<{key:string; url:string}>();
+
   const [decisions, setDecisions] = useState<Record<string,Decision>>({});
   const [showExport, setShowExport] = useState(false);
   const [canApply,setCanApply] = useState<boolean | null>(null);
@@ -64,7 +65,7 @@ export default function MetadataPage() {
     if (count && !window.confirm("Una nova passada esborrarà les decisions d’aquesta pantalla. Continua?")) return;
     const controller = new AbortController(); abort.current = controller;
     const signal = controller.signal;
-    setRunning(true); setEntries([]); setDecisions({}); setOutcomes({}); setTitles({}); setShowExport(false); setPlaying(undefined); setPage(0); setScannedRoot(root); setTotal(0); setError("");
+    setRunning(true); setEntries([]); setDecisions({}); setOutcomes({}); setTitles({}); setShowExport(false); setPage(0); setScannedRoot(root); setTotal(0); setError("");
     try {
       const {files} = await request<{files:string[]}>("files", {root}, signal);
       setTotal(files.length);
@@ -114,14 +115,12 @@ export default function MetadataPage() {
         {row.resolution_review && <p>La resolució del nom i la del vídeo poden diferir; es mostra la del fitxer.</p>}
         {row.catalog?.proposed_title && <p>Proposta del NFO: {row.catalog.proposed_title}{canApply && row.catalog.proposed_title!==row.title && <Button variant="outline" disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onClick={()=>setTitles(prev=>({...prev,[row.file]:row.catalog?.proposed_title ?? ""}))}>Accepta el títol</Button>}</p>}
         {canApply && <label>Títol intern aprovat <input className="border bg-background p-1" value={titles[row.file] ?? ""} placeholder={row.title ?? "Sense canvi"} maxLength={200} disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onChange={e=>setTitles(prev=>({...prev,[row.file]:e.target.value}))}/></label>}
+        {!!row.audio?.length && <AuditionPanel id={row.file} api="/api/metadata" params={{root:scannedRoot,file:row.file}} duration={row.duration} tracks={row.audio.map(t=>({hb_index:t.number,name:t.label || t.code,detail:`${t.code} · ${t.codec}`}))}/>}
         {row.audio?.filter(t=>filter==="all" || (filter==="review" ? needsReview(t) : ["possible_latino","language_conflict"].includes(t.status))).map(t=>{
           const key=`${row.file}:${t.index}`;
           return <div key={t.index} className="space-y-2 border-t border-primary/20 pt-2">
             <p>Pista {t.number} · <code>{t.code}</code> · {t.codec} · {t.channels} canals</p>
             <p>{t.label || "Sense etiqueta"} → {t.proposed_label || "Pendent de revisió"} · {statuses[t.status] ?? t.status}</p>
-            <label className="mr-2">Posició en segons <input id={`start-${key}`} type="number" min="0" max="86400" defaultValue="120" className="w-24 border bg-background p-1"/></label>
-            <Button variant="outline" onClick={()=>{const s=document.getElementById(`start-${key}`) as HTMLInputElement; if(!s.reportValidity())return; setPlaying({key,url:`/api/metadata/audition?${new URLSearchParams({root:scannedRoot,file:row.file,track:String(t.number),start:s.value || "0"})}`});}}>Escolta 10 s</Button>
-            {playing?.key===key && <audio key={playing.url} controls autoPlay src={playing.url} onError={()=>setError("No s’ha pogut reproduir el fragment. Prova una altra posició.")}/>}
             <label className="ml-2">Decisió <select className="border bg-background p-2" value={decisions[key]?.decision || ""} disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onChange={e=>record(row,t,e.target.value)}>
               <option value="">Sense decisió</option>{t.proposed_label && <option value="proposal">{t.proposed_label} (proposta)</option>}{t.coded_label && <option value="code">{t.coded_label} (codi)</option>}
               <option value="castellano">Castellano</option><option value="latino">Latino</option><option value="uncertain">No ho tinc clar</option>

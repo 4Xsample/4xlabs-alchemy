@@ -136,6 +136,10 @@ fn metadata_api(app: &App, url: &str, query: &HashMap<String, String>) -> Result
     let path =
         crate::metadata_apply::resolve(&base, query.get("file").context("Falta un fitxer")?)?;
     match url {
+        "/api/metadata/dialogue" => {
+            let start = query.get("start").context("Falta la posició")?.parse()?;
+            Ok(Json(audio::metadata_dialogue(&path, start)?).into_response())
+        }
         "/api/metadata/inspect" => Ok(Json(crate::metadata::inspect(
             &path,
             query.get("assume").is_some_and(|s| s == "1"),
