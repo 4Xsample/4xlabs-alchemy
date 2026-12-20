@@ -18,6 +18,10 @@ GitLab, projecte `rossell_j/4xlabs-alchemy`. Crea una branca curta des de `origi
 - **D:** [validació](../bench/D.md) oberta. Preservar el color HDR de la referència, no confondre UHD amb HDR i mantenir la VO mono quan és l’única disponible. La revisió perceptiva i la reproducció directa de peces completes encara compten.
 - **E:** pilot d’usuari independent, web en xarxa de confiança, tres rutes, selecció de pistes i edicions, credencials per URL, controls de cua, concurrència i informes. L’arrencada automàtica és opcional. [Evidència i condicions d’E25](../bench/E.md). No s’ha migrat l’historial de l’alfa. La distribució del binari està autoritzada; exposar el servei a Internet, no.
 
+## Mòdul de metadades · branca de treball
+
+La [revisió de metadades](guides/metadata-review.md) té auditoria independent, pantalla d’escolta i exportació, i preparació de còpies per CLI. L’aplicació de lots i la normalització automàtica durant la conversió queden fora d’aquest increment.
+
 ## Següent increment i criteri de sortida
 
 1. Repetir la primera prova en un segon entorn Arch amb un compte nou. Registrar versió, resultat de `doctor`, mode de treball i comprovació de la sortida. Acceptació: l’original conserva la suma, la sortida es reprodueix amb les pistes previstes i l’informe correspon al lot.

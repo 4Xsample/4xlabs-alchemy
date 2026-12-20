@@ -140,6 +140,7 @@ export default function Home() {
           </div>
 
           <div className="flex flex-col items-end gap-4">
+            <Link href="/metadata" className="text-primary underline underline-offset-4">Metadades</Link>
             <Link href="/settings">
               <button className="text-xs uppercase tracking-[0.2em] text-primary/60 hover:text-primary transition-all">
                 [ EDIT SYSTEM CONFIG ]

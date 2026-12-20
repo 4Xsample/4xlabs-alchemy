@@ -83,6 +83,68 @@ fn boot(action: &str) -> Result<V> {
     socket.take(1024).read_to_end(&mut response)?;
     Ok(serde_json::from_slice(&response)?)
 }
+fn metadata_api(app: &App, url: &str, query: &HashMap<String, String>) -> Result<Response> {
+    use std::{path::Path, sync::OnceLock};
+    // Bound FFmpeg, FFprobe and filesystem work even with multiple browser tabs.
+    static LIMIT: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
+    let _permit = LIMIT
+        .get_or_init(|| tokio::sync::Semaphore::new(4))
+        .try_acquire()
+        .context("Hi ha massa inspeccions actives; torna-ho a provar")?;
+    let base = jobs::checked(
+        &app.scope,
+        "plex_destination",
+        query.get("root").context("Falta l’arrel")?,
+    )?;
+    if url == "/api/metadata/files" {
+        let mut paths = Vec::new();
+        for p in crate::metadata::inventory(&base) {
+            let p = p?;
+            ensure!(
+                paths.len() < 30_000,
+                "Més de 30.000 fitxers; tria una subcarpeta o usa la CLI"
+            );
+            paths.push(
+                p.strip_prefix(&base)?
+                    .to_str()
+                    .context("Nom de fitxer no UTF-8")?
+                    .to_owned(),
+            );
+        }
+        return Ok(Json(json!({"files":paths})).into_response());
+    }
+    let rel = Path::new(query.get("file").context("Falta un fitxer")?);
+    ensure!(
+        !rel.as_os_str().is_empty()
+            && rel
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_))),
+        "Ruta relativa no vàlida"
+    );
+    let path = base.join(rel);
+    ensure!(
+        path.canonicalize()? == path && path.is_file() && crate::metadata::media(&path),
+        "Fitxer no disponible per a l’auditoria"
+    );
+    match url {
+        "/api/metadata/inspect" => Ok(Json(crate::metadata::inspect(
+            &path,
+            query.get("assume").is_some_and(|s| s == "1"),
+        )?)
+        .into_response()),
+        "/api/metadata/audition" => {
+            let track = query.get("track").context("Falta la pista")?.parse()?;
+            let start = query.get("start").context("Falta la posició")?.parse()?;
+            Ok((
+                [("content-type", "audio/wav")],
+                audio::audition(&path, track, start)?,
+            )
+                .into_response())
+        }
+        _ => Ok(StatusCode::NOT_FOUND.into_response()),
+    }
+}
+
 fn api(
     app: App,
     method: &str,
@@ -90,6 +152,9 @@ fn api(
     query: HashMap<String, String>,
     body: V,
 ) -> Result<Response> {
+    if method == "GET" && url.starts_with("/api/metadata/") {
+        return metadata_api(&app, url, &query);
+    }
     let q = &app.q;
     let dir = config::base("STATE")?.join("reports");
     let cfg = config::load()?;

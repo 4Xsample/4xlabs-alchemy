@@ -6,6 +6,8 @@ mod diagnostics;
 mod disc;
 mod engine;
 mod jobs;
+mod metadata;
+mod metadata_candidate;
 mod probe;
 mod profiles;
 mod providers;
@@ -55,6 +57,7 @@ fn doctor() -> Result<()> {
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("doctor") => doctor(),
+        Some("metadata") => metadata::cli(std::env::args().skip(2)),
         Some("web") => {
             let mut a = std::env::args().skip(2);
             let root = a
@@ -87,7 +90,7 @@ fn main() -> Result<()> {
             println!("4xlabs-alchemy {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => bail!("Ús: 4xlabs-alchemy doctor | --version"),
+        _ => bail!("Ús: 4xlabs-alchemy doctor | metadata | --version"),
     }
 }
 

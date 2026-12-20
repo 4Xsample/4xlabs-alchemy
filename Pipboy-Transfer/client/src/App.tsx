@@ -9,6 +9,7 @@ import CategorySelect from "@/pages/CategorySelect";
 import SettingsPage from "@/pages/Settings";
 import PlanPage from "@/pages/PlanPage";
 import ProcessPage from "@/pages/ProcessPage";
+import MetadataPage from "@/pages/MetadataPage";
 import ReportPage from "@/pages/ReportPage";
 
 function Router() {
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/plan" component={PlanPage} />
       <Route path="/category/:id" component={CategorySelect} />
       <Route path="/process/:category/:action" component={ProcessPage} />
+      <Route path="/metadata" component={MetadataPage} />
       <Route path="/report" component={ReportPage} />
       <Route component={NotFound} />
     </Switch>
