@@ -68,7 +68,8 @@ def main():
     binary, client = [Path(p).resolve() for p in sys.argv[1:]]
     with tempfile.TemporaryDirectory() as work:
         w=Path(work)
-        library=w/'Library'; library.mkdir(); (w/'.alchemy-test').touch()
+        lan=os.environ.get('ALCHEMY_TEST_METADATA_LAN')=='1'
+        library=w/('Lliurament' if lan else 'Library'); library.mkdir(); (w/'.alchemy-test').touch()
         original=library/'Mostra.mkv'
         run('ffmpeg','-v','error','-f','lavfi','-i','color=s=128x72:r=10','-f','lavfi','-i','sine=f=430','-t','2','-c:v','libx264','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:0','title=Castellano DD+',str(original))
         (library/"movie.nfo").write_text("<movie><title>Mostra local</title><year>2025</year></movie>\nhttps://www.themoviedb.org/movie/123")
@@ -97,17 +98,25 @@ def main():
         assert hashlib.sha256(original.read_bytes()).digest()==previous
         (library/'Alias.mkv').symlink_to(original)
         env={'PATH':'/usr/bin:/bin','HOME':str(w/'home'),'XDG_STATE_HOME':str(w/'state')}
+        if lan: env.update(ALCHEMY_SUPERVISED_LAN='1',ALCHEMY_METADATA_LAN_WRITE='1')
         with sp.Popen([binary,'web',w,client,'0'],env=env,stdout=sp.PIPE,stderr=sp.STDOUT,text=True) as server:
             try:
                 assert server.stdout is not None
                 line=server.stdout.readline().strip()
                 import re
-                match=re.search(r'http://127\.0\.0\.1:\d+',line)
+                match=re.search(r'http://(?:127\.0\.0\.1|0\.0\.0\.0):\d+',line)
                 assert match, line
-                host=match[0]
+                host=match[0].replace('0.0.0.0','127.0.0.2') if lan else match[0]
                 def get(route, **kw):
                     with urlopen(host+route+'?'+urlencode(kw),timeout=10) as response:
                         return response.read()
+                assert json.loads(get('/api/metadata/capabilities'))=={'apply':True,'lan_write':lan}
+                if lan:
+                    authority=host.split('://')[1]
+                    port=authority.rsplit(':',1)[1]
+                    req=Request(host+'/api/metadata/capabilities',headers={'Host':f'device.example:{port}'})
+                    with urlopen(req, timeout=5) as response:
+                        assert json.load(response)=={'apply':False,'lan_write':True}
                 assert b'<html' in get('/metadata').lower()
                 assert json.loads(get('/api/metadata/files',root=library))['files']==['Mostra.mkv']
                 assert json.loads(get('/api/metadata/inspect',root=library,file=original.name))['audio']==row['audio']

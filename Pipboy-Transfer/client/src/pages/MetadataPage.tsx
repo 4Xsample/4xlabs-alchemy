@@ -33,11 +33,12 @@ export default function MetadataPage() {
   const [playing, setPlaying] = useState<{key:string; url:string}>();
   const [decisions, setDecisions] = useState<Record<string,Decision>>({});
   const [showExport, setShowExport] = useState(false);
-  const [canApply,setCanApply] = useState(false);
+  const [canApply,setCanApply] = useState<boolean | null>(null);
+  const [capabilityError,setCapabilityError] = useState(false);
   const [applying,setApplying] = useState(false);
   const [outcomes,setOutcomes] = useState<Record<string,string>>({});
   const [titles,setTitles] = useState<Record<string,string>>({});
-  useEffect(()=>{const c=new AbortController(); void request<{apply:boolean}>("capabilities",{},c.signal).then(r=>setCanApply(r.apply)).catch(()=>{});return ()=>c.abort();},[]);
+  useEffect(()=>{const c=new AbortController(); void request<{apply:boolean}>("capabilities",{},c.signal).then(r=>setCanApply(r.apply)).catch(()=>{if(!c.signal.aborted)setCapabilityError(true);});return ()=>c.abort();},[]);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   const visible = entries.filter(row => filter === "all" || row.error || (filter === "review" && (row.resolution_review || (row.catalog?.proposed_title && row.catalog.proposed_title!==row.title))) || row.audio?.some(t => filter === "review" ? needsReview(t) : ["possible_latino","language_conflict"].includes(t.status)));
@@ -101,7 +102,7 @@ export default function MetadataPage() {
       <output aria-live="polite">{entries.length} de {total} inspeccionats · {visible.length} visibles · {count} decisions</output>
       <select aria-label="Filtra resultats" className="border bg-background p-2" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}><option value="review">Amb avisos o canvis</option><option value="conflicts">Conflictes i doblatges</option><option value="all">Tots</option></select>
       <Button variant="outline" disabled={!count && !Object.values(titles).some(t=>t.trim())} onClick={()=>setShowExport(!showExport)}>Exporta decisions</Button>
-      {canApply ? <Button disabled={running || applying || !batches.length} onClick={apply}>{applying?"Aplicant…":`Aplica aprovats (${batches.length})`}</Button> : <span>Per aplicar a la biblioteca, obre Alchemy a 127.0.0.1 des del mateix PC.</span>}
+      {canApply ? <Button disabled={running || applying || !batches.length} onClick={apply}>{applying?"Aplicant…":`Aplica aprovats (${batches.length})`}</Button> : canApply===false ? <span>Aquesta adreça només permet revisar. Obre Alchemy amb la IP del servei o utilitza 127.0.0.1 al PC.</span> : capabilityError ? <span role="alert">No s’ha pogut connectar a Alchemy per comprovar el permís d’escriptura.</span> : null}
     </div>
     {error && <p role="alert" className="text-red-400">{error}</p>}
     {showExport && <div><p>Copia el text per conservar les decisions fora d’aquesta pantalla.</p><textarea aria-label="Decisions en JSON" readOnly className="w-full border bg-background p-2 font-mono" rows={8} onFocus={e=>e.target.select()} value={JSON.stringify({schema:1,root:scannedRoot,decisions:Object.values(decisions),titles:entries.flatMap(row=>titles[row.file]?.trim()?[{file:row.file,stamp:row.stamp,title:titles[row.file].trim()}]:[])},null,2)}/></div>}
