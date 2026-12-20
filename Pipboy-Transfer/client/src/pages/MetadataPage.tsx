@@ -34,19 +34,16 @@ export default function MetadataPage() {
 
   const [decisions, setDecisions] = useState<Record<string,Decision>>({});
   const [showExport, setShowExport] = useState(false);
-  const [canApply,setCanApply] = useState<boolean | null>(null);
-  const [capabilityError,setCapabilityError] = useState(false);
   const [applying,setApplying] = useState(false);
   const [outcomes,setOutcomes] = useState<Record<string,string>>({});
   const [titles,setTitles] = useState<Record<string,string>>({});
-  useEffect(()=>{const c=new AbortController(); void request<{apply:boolean}>("capabilities",{},c.signal).then(r=>setCanApply(r.apply)).catch(()=>{if(!c.signal.aborted)setCapabilityError(true);});return ()=>c.abort();},[]);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   const visible = entries.filter(row => filter === "all" || row.error || (filter === "review" && (row.resolution_review || (row.catalog?.proposed_title && row.catalog.proposed_title!==row.title))) || row.audio?.some(t => filter === "review" ? needsReview(t) : ["possible_latino","language_conflict"].includes(t.status)));
   const count = Object.keys(decisions).length;
   const batches = entries.filter(row=>row.stamp&&!outcomes[row.file]?.startsWith("Verificat")&&(titles[row.file]?.trim() || Object.values(decisions).some(d=>d.file===row.file && d.decision!=="uncertain")));
   async function apply() {
-    if (!canApply || applying || !batches.length || !window.confirm(`Aplica canvis a ${batches.length} fitxers? No es recodificarà. La còpia de seguretat temporal només es netejarà després de verificar cada fitxer.`)) return;
+    if (applying || !batches.length || !window.confirm(`Aplica canvis a ${batches.length} fitxers? No es recodificarà. La còpia de seguretat temporal només es netejarà després de verificar cada fitxer.`)) return;
     setApplying(true);
     try {
       for (const row of batches) {
@@ -103,7 +100,7 @@ export default function MetadataPage() {
       <output aria-live="polite">{entries.length} de {total} inspeccionats · {visible.length} visibles · {count} decisions</output>
       <select aria-label="Filtra resultats" className="border bg-background p-2" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}><option value="review">Amb avisos o canvis</option><option value="conflicts">Conflictes i doblatges</option><option value="all">Tots</option></select>
       <Button variant="outline" disabled={!count && !Object.values(titles).some(t=>t.trim())} onClick={()=>setShowExport(!showExport)}>Exporta decisions</Button>
-      {canApply ? <Button disabled={running || applying || !batches.length} onClick={apply}>{applying?"Aplicant…":`Aplica aprovats (${batches.length})`}</Button> : canApply===false ? <span>Aquesta adreça només permet revisar. Obre Alchemy amb la IP del servei o utilitza 127.0.0.1 al PC.</span> : capabilityError ? <span role="alert">No s’ha pogut connectar a Alchemy per comprovar el permís d’escriptura.</span> : null}
+      <Button disabled={running || applying || !batches.length} onClick={apply}>{applying?"Aplicant…":`Aplica aprovats (${batches.length})`}</Button>
     </div>
     {error && <p role="alert" className="text-red-400">{error}</p>}
     {showExport && <div><p>Copia el text per conservar les decisions fora d’aquesta pantalla.</p><textarea aria-label="Decisions en JSON" readOnly className="w-full border bg-background p-2 font-mono" rows={8} onFocus={e=>e.target.select()} value={JSON.stringify({schema:1,root:scannedRoot,decisions:Object.values(decisions),titles:entries.flatMap(row=>titles[row.file]?.trim()?[{file:row.file,stamp:row.stamp,title:titles[row.file].trim()}]:[])},null,2)}/></div>}
@@ -113,8 +110,8 @@ export default function MetadataPage() {
       {row.error ? <p className="text-red-400">{row.error}</p> : <>
         <p>{row.title || "Sense títol intern"} · {row.video?.map(v=>`${v.width}×${v.height} ${v.codec}`).join(" · ") || "Sense vídeo"}</p>
         {row.resolution_review && <p>La resolució del nom i la del vídeo poden diferir; es mostra la del fitxer.</p>}
-        {row.catalog?.proposed_title && <p>Proposta del NFO: {row.catalog.proposed_title}{canApply && row.catalog.proposed_title!==row.title && <Button variant="outline" disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onClick={()=>setTitles(prev=>({...prev,[row.file]:row.catalog?.proposed_title ?? ""}))}>Accepta el títol</Button>}</p>}
-        {canApply && <label>Títol intern aprovat <input className="border bg-background p-1" value={titles[row.file] ?? ""} placeholder={row.title ?? "Sense canvi"} maxLength={200} disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onChange={e=>setTitles(prev=>({...prev,[row.file]:e.target.value}))}/></label>}
+        {row.catalog?.proposed_title && <p>Proposta del NFO: {row.catalog.proposed_title}{row.catalog.proposed_title!==row.title && <Button variant="outline" disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onClick={()=>setTitles(prev=>({...prev,[row.file]:row.catalog?.proposed_title ?? ""}))}>Accepta el títol</Button>}</p>}
+        {<label>Títol intern aprovat <input className="border bg-background p-1" value={titles[row.file] ?? ""} placeholder={row.title ?? "Sense canvi"} maxLength={200} disabled={applying || outcomes[row.file]?.startsWith("Verificat")} onChange={e=>setTitles(prev=>({...prev,[row.file]:e.target.value}))}/></label>}
         {!!row.audio?.length && <AuditionPanel id={row.file} api="/api/metadata" params={{root:scannedRoot,file:row.file}} duration={row.duration} tracks={row.audio.map(t=>({hb_index:t.number,name:t.label || t.code,detail:`${t.code} · ${t.codec}`}))}/>}
         {row.audio?.filter(t=>filter==="all" || (filter==="review" ? needsReview(t) : ["possible_latino","language_conflict"].includes(t.status))).map(t=>{
           const key=`${row.file}:${t.index}`;

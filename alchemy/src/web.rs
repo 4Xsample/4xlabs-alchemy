@@ -417,32 +417,8 @@ fn api(
     };
     Ok(Json(result).into_response())
 }
-fn metadata_write(loopback_peer: bool, host: &str, lan_write: bool) -> bool {
-    let Ok(authority) = host.parse::<axum::http::uri::Authority>() else {
-        return false;
-    };
-    let name = authority.host();
-    (loopback_peer && name == "127.0.0.1")
-        || (lan_write
-            && name
-                .parse::<std::net::Ipv4Addr>()
-                .is_ok_and(|ip| !ip.is_unspecified() && !ip.is_broadcast() && !ip.is_multicast()))
-}
-
-#[test]
-fn metadata_write_scope() {
-    assert!(metadata_write(true, "127.0.0.1:1313", false));
-    assert!(!metadata_write(false, "127.0.0.1:1313", false));
-    assert!(!metadata_write(false, "192.168.10.2:1313", false));
-    assert!(metadata_write(false, "192.168.10.2:1313", true));
-    assert!(!metadata_write(false, "device.example:1313", true));
-    assert!(!metadata_write(false, "0.0.0.0:1313", true));
-}
-
 async fn route(
     State(app): State<App>,
-    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
-    headers: axum::http::HeaderMap,
     method: axum::http::Method,
     uri: axum::http::Uri,
     Query(query): Query<HashMap<String, String>>,
@@ -451,19 +427,8 @@ async fn route(
     let Ok(body) = serde_json::from_slice(if bytes.is_empty() { b"{}" } else { &bytes }) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let lan_write = lan()
-        && std::env::var_os("ALCHEMY_METADATA_LAN_WRITE").as_deref()
-            == Some(std::ffi::OsStr::new("1"));
-    let host = headers
-        .get("host")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    let can_write = metadata_write(peer.ip().is_loopback(), host, lan_write);
     if uri.path() == "/api/metadata/capabilities" && method == axum::http::Method::GET {
-        return Json(json!({"apply":can_write,"lan_write":lan_write})).into_response();
-    }
-    if uri.path() == "/api/metadata/apply" && !can_write {
-        return StatusCode::FORBIDDEN.into_response();
+        return Json(json!({"apply":true})).into_response();
     }
     match tokio::task::spawn_blocking(move || api(app, method.as_str(), uri.path(), query, body))
         .await
@@ -518,10 +483,6 @@ pub async fn serve(scope: PathBuf, client: PathBuf, port: u16) -> Result<()> {
         ))
         .with_state(state);
     println!("http://{}", listener.local_addr()?);
-    axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .await?;
+    axum::serve(listener, router).await?;
     Ok(())
 }

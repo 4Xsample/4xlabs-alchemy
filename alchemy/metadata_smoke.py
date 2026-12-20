@@ -103,7 +103,7 @@ def main():
         assert hashlib.sha256(original.read_bytes()).digest()==previous
         (library/'Alias.mkv').symlink_to(original)
         env={'PATH':'/usr/bin:/bin','HOME':str(w/'home'),'XDG_STATE_HOME':str(w/'state')}
-        if lan: env.update(ALCHEMY_SUPERVISED_LAN='1',ALCHEMY_METADATA_LAN_WRITE='1')
+        if lan: env.update(ALCHEMY_SUPERVISED_LAN='1')
         with sp.Popen([binary,'web',w,client,'0'],env=env,stdout=sp.PIPE,stderr=sp.STDOUT,text=True) as server:
             try:
                 assert server.stdout is not None
@@ -111,17 +111,17 @@ def main():
                 import re
                 match=re.search(r'http://(?:127\.0\.0\.1|0\.0\.0\.0):\d+',line)
                 assert match, line
-                host=match[0].replace('0.0.0.0','127.0.0.2') if lan else match[0]
+                host=match[0].replace('0.0.0.0','localhost') if lan else match[0]
                 def get(route, **kw):
                     with urlopen(host+route+'?'+urlencode(kw),timeout=10) as response:
                         return response.read()
-                assert json.loads(get('/api/metadata/capabilities'))=={'apply':True,'lan_write':lan}
+                assert json.loads(get('/api/metadata/capabilities'))=={'apply':True}
                 if lan:
                     authority=host.split('://')[1]
                     port=authority.rsplit(':',1)[1]
                     req=Request(host+'/api/metadata/capabilities',headers={'Host':f'device.example:{port}'})
                     with urlopen(req, timeout=5) as response:
-                        assert json.load(response)=={'apply':False,'lan_write':True}
+                        assert json.load(response)=={'apply':True}
                 assert b'<html' in get('/metadata').lower()
                 assert json.loads(get('/api/metadata/files',root=library))['files']==['Mostra.mkv']
                 assert json.loads(get('/api/metadata/inspect',root=library,file=original.name))['audio']==row['audio']
@@ -136,6 +136,14 @@ def main():
                     headers={'Content-Type':'application/json','Origin':host}
                     with urlopen(Request(host+'/api/metadata/apply',json.dumps(body).encode(),headers),timeout=10) as response:
                         return json.load(response)
+                if lan:
+                    authority=f'device.example:{port}'
+                    headers={'Content-Type':'application/json','Host':authority,'Origin':f'http://{authority}'}
+                    try:
+                        with urlopen(Request(host+'/api/metadata/apply',json.dumps({**payload,'confirm':False}).encode(),headers),timeout=10): pass
+                    except HTTPError as e:
+                        assert e.code==409 and 'confirmació' in json.load(e)['detail']
+                    else: raise AssertionError('Expected explicit confirmation')
                 for invalid in ({**payload,'confirm':False},{**payload,'stamp':'stale'}):
                     try: apply(invalid)
                     except HTTPError as e: assert e.code==409
