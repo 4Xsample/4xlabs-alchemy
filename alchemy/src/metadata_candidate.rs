@@ -137,6 +137,10 @@ pub(super) fn prepare(
     code: &str,
     name: &str,
 ) -> Result<V> {
+    let _budget_lock = crate::staging_budget::lock()?;
+    let cfg = crate::config::load()?;
+    let budget = crate::staging_budget::Budget::from_config(&cfg)?;
+    let _lease = budget.acquire(crate::staging_budget::bound(src.metadata()?.len())?, None)?;
     prepare_many(
         src,
         destination,
@@ -235,6 +239,7 @@ pub fn prepare_many(
     let tmp = tempfile::Builder::new()
         .prefix(".alchemy-metadata-")
         .tempdir_in(parent)?;
+    crate::staging_budget::track(tmp.path())?;
     let part = tmp.path().join(if mp4 {
         "candidate.mp4"
     } else {
@@ -281,6 +286,10 @@ pub fn prepare_many(
             ff.args([&key, &format!("language={}", edit.code)]);
         }
     }
+    crate::staging_budget::limit_file(
+        &mut ff,
+        Some(crate::staging_budget::bound(src.metadata()?.len())?),
+    );
     capture(ff.arg(&part), 600, false)?;
     let after = probe(&part)?;
     let output = inventory(&after)?;

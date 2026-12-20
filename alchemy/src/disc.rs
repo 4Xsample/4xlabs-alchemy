@@ -169,7 +169,7 @@ pub fn audition(p: &Path, d: &V, n: usize, start: f64) -> Result<Vec<u8>> {
     ensure!(wav.len() > 100 && wav.starts_with(b"RIFF"));
     Ok(wav)
 }
-pub fn remux(q: &Shared, p: &Path, d: &V, out: &Path) -> Result<()> {
+pub fn remux(q: &Shared, p: &Path, d: &V, out: &Path, ceiling: u64) -> Result<()> {
     let mut cmd = tool("ffmpeg");
     input(&mut cmd, p, d).args([
         "-n",
@@ -189,6 +189,7 @@ pub fn remux(q: &Shared, p: &Path, d: &V, out: &Path) -> Result<()> {
         ]);
     }
     let secs = d["duration"].as_f64().context("temps")?;
+    crate::staging_budget::limit_file(&mut cmd, Some(ceiling));
     queue::execute(q, cmd.args(["-c", "copy"]).arg(out), secs)?;
     let v = probe(out)?;
     check_base(d, video(&v)?)?;

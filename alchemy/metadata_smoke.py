@@ -56,7 +56,7 @@ def browser(base, root, env):
             until("document.querySelector('audio')?.readyState>=2")
             inspect("[...document.querySelectorAll('button')].find(b=>b.textContent==='Accepta el títol').click()")
             inspect("window.confirm=()=>true; [...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Aplica aprovats')).click()")
-            until("document.body.innerText.includes('Verificat · Original:')")
+            until("document.body.innerText.includes('Verificat · Temporal netejat')")
             print('Chromium: auditoria, conflicte, decisió, exportació, reproducció i aplicació OK')
         finally:
             if path:
@@ -134,17 +134,17 @@ def main():
                 assert hashlib.sha256(original.read_bytes()).digest()==previous
                 browser(host,library,env)
                 backups=list(library.glob('.alchemy-metadata-*/Mostra.mkv'))
-                assert len(backups)==1 and hashlib.sha256(backups[0].read_bytes()).digest()==previous
+                assert not backups
                 after=json.loads(get('/api/metadata/inspect',root=library,file=original.name))
                 assert (after['audio'][0]['code'],after['audio'][0]['label'],after['title'])==('spa','Castellano','Mostra local (2025)')
                 assert apply({**payload,'stamp':after['stamp'],'decisions':[{**payload['decisions'][0],'observed_code':'spa'}]})['status']=='unchanged'
-                assert len(list(library.glob('.alchemy-metadata-*/Mostra.mkv')))==1
+                assert not list(library.glob('.alchemy-metadata-*'))
                 plan=w/'plan.json'
                 plan.write_text(json.dumps({'schema':1,'root':str(library),'decisions':[{'file':original.name,'stamp':after['stamp'],'stream_index':1,'observed_code':'spa','decision':'latino'}]}))
                 assert sp.run([binary,'metadata','apply',plan],env=env,capture_output=True).returncode!=0
                 assert json.loads(run(binary,'metadata','apply',plan,'--confirm',env=env))['status']=='verified'
                 assert json.loads(get('/api/metadata/inspect',root=library,file=original.name))['audio'][0]['label']=='Latino'
-                print('Confirmed/stale write guards, backup, no-op second pass and CLI plan: OK')
+                print('Confirmed/stale write guards, scratch cleanup, no-op second pass and CLI plan: OK')
                 print('CLI audit, MKV/MP4/M4V candidates, no-overwrite, original unchanged, web route, inventory, inspection, WAV and path guards: OK')
             finally:
                 server.terminate()

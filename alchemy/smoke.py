@@ -199,14 +199,42 @@ esac"""}.items():
                 from browser_flow import exercise
                 exercise(base,d,env,call)
                 first=resend()
-                assert first['pending']==1 and not events,first
+                assert first['pending']==1 and not events and not (folder/'a.mp4').exists(),first
                 (folder/'b.mp4').write_bytes(b'encoded B')
                 final=resend()
                 assert final['successes']==1 and events==['confirmed'],final
-                assert not resend()['actions'] and events==['confirmed']
+                assert not list(folder.glob('*.mp4')) and events==['confirmed']
                 server.shutdown()
                 server.server_close()
                 print('OK pack: case mismatch, legacy send-only, mapped root, 1/2 pending, 2/2 confirmed')
+                return
+            if os.environ.get('ALCHEMY_RETENTION') == '1':
+                staging=Path(paths['tmp_staging'])
+                item=staging/'existing-sparse.bin'
+                with item.open('wb') as f: f.truncate(1<<30)
+                call('/api/config', {'staging_limit_gib':1}, 'PUT')
+                assert call('/api/config')['staging_limit_gib']==1
+                sel={'radarr':dict(importar=True, convertir=True, enviar=True)}
+                def launch():
+                    plan=call('/api/plan', {'pipeline_selection':sel})
+                    call('/api/pipeline/start', {'plan_id':plan['plan_id']})
+                    for _ in range(600):
+                        status=call('/api/status')
+                        if status['pipeline'] not in ('running','paused','stopping'): return status
+                        time.sleep(.05)
+                    raise AssertionError('Pipeline timeout')
+                blocked=launch()
+                assert blocked['pipeline']=='error' and 'Pressupost temporal' in blocked['last_error'],blocked
+                assert item.stat().st_size==1<<30 and not list(staging.rglob('*.mkv'))
+                item.unlink()
+                done=launch()
+                assert done['pipeline']=='completed' and done['load_done']==1 and not done['last_error'],done
+                assert not list(staging.rglob('*.mkv')) and not list(staging.rglob('*.mp4')),list(staging.rglob('*'))
+                assert list((d/'plex_destination').rglob('*.mp4')) and hashlib.sha256(src.read_bytes()).digest()==digest
+                if server:
+                    server.shutdown()
+                    server.server_close()
+                print('OK retention: hard size admission, delivery verified, temporaries removed, original untouched')
                 return
             if os.environ.get('ALCHEMY_DIRECT_API') == '1':
                 assert server
@@ -261,7 +289,7 @@ esac"""}.items():
                 launch_batch()
                 done = until(lambda s: s['pipeline'] == 'completed')
                 assert done['load_done'] == 3 and done['transform_done'] == 0
-                assert all(p.stat().st_mtime_ns == stamp for p, stamp in cached.items())
+                assert all(not p.exists() for p in cached) and not list((d/'tmp_staging').rglob('*.mkv'))
                 assert events.count('confirmed') == 1, events
                 server.shutdown()
                 server.server_close()
@@ -481,28 +509,19 @@ esac"""}.items():
                 from compare_sdr import compare
                 compare(src, out, presets, reference, env, mono_vo=bool(server))
             assert out.name in folders('report',out.parent)['files']
-            original = out.read_bytes()
             processed = d / 'tmp_staging/radarr/.processed' / out.name
-            assert processed.read_bytes() == original and not (d / 'output_base').exists()
-            stamp = processed.stat().st_mtime_ns
-            out.unlink()
-            sel["radarr"].update(importar=False, convertir=False)
-            plan = call("/api/plan", {"pipeline_selection": sel})
-            call("/api/pipeline/start", {"plan_id": plan["plan_id"], "pipeline_selection": plan["selection"]})
-            wait()
-            assert out.read_bytes() == original and processed.stat().st_mtime_ns == stamp
+            assert not processed.exists() and not (d / 'output_base').exists()
             if real:
-                assert category() == 'processat' and not call('/api/status')['qbittorrent']['actions']
-                print('OK real ARR and qBittorrent: delivery confirmed, retry without new action')
+                assert category() == 'processat'
+                print('OK real ARR and qBittorrent: delivery confirmed, staging removed')
                 real_services.check_episode(episode, d, call, wait)
-            assert len(call("/api/report/history")["reports"]) == (3 if real else 2)
+            assert len(call("/api/report/history")["reports"]) == (2 if real else 1)
             if server:
                 assert events == ['parse', 'confirmed'], events
-                assert not call('/api/status')['qbittorrent']['actions']
                 server.shutdown()
                 server.server_close()
                 print('OK: second provider, VO, credentials, post-delivery category exactly once')
-            print("OK: loopback, config, origin, plan, WAV, pause/resume, conversion, delivery, retry, history")
+            print("OK: loopback, config, origin, plan, WAV, pause/resume, conversion, delivery, cleanup, history")
         finally:
             service.terminate()
             service.wait(timeout=5)

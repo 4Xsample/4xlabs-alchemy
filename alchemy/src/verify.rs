@@ -117,6 +117,7 @@ pub fn publish(
     let temp = tempfile::Builder::new()
         .prefix(".alchemy-")
         .tempdir_in(parent)?;
+    crate::staging_budget::track(temp.path())?;
     let part = temp.path().join("output");
     convert(&part)?;
     crate::diagnostics::log(
@@ -151,7 +152,7 @@ fn bad_output_is_not_published() -> Result<()> {
     assert!(publish(&q, &src, &dest, &[], &[], |p| Ok(fs::write(p, b"invalid")?)).is_err());
     assert!(src.exists() && !dest.exists());
     publish(&q, &src, &dest, &[], &[], |p| {
-        crate::engine::music(&q, &src, p)
+        crate::engine::music(&q, &src, p, None)
     })?;
     assert!(src.exists() && dest.exists());
     Ok(())

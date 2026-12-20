@@ -148,7 +148,7 @@
 ## D018 — Tres rutes, un únic destí
 
 - **Decisió:** origen, temporals i destí. La còpia processada i verificada forma part del treball temporal. Enviar publica aquesta còpia directament al destí, local o muntat en xarxa. No hi ha una quarta ruta configurable.
-- **Motiu:** separar conversió i lliurament permet reintentar només l’enviament sense recodificar ni confondre l’original amb el resultat. Els temporals no es purguen automàticament. La substitució continua subjecta a D016.
+- **Motiu:** separar conversió i lliurament permet reintentar només l’enviament sense recodificar ni confondre l’original amb el resultat. La regla de retenció inicial queda substituïda per la decisió de pressupost temporal. La substitució continua subjecta a D016.
 
 ## D019 — Paral·lelisme per tipus de fitxer
 
@@ -248,3 +248,9 @@
 - **Context i opcions:** per distribuir Alchemy en contenidor s’ha avaluat Debian/Ubuntu slim, `scratch` i Alpine Linux multi-stage. Debian/Ubuntu arrosseguen dependències d’escriptori pesants amb `ffmpeg`; `scratch` obligaria a mantenir un binari estàtic de `ffmpeg`. Alpine 3.25 inclou `ffmpeg` complet (amb `libx264`, `aac`, `libmp3lame`, filtres i protocol `bluray`), `libbluray 1.5.0` nativa i no requereix `systemd` ni Python en execució.
 - **Decisió:** imatge multi-stage sobre Alpine Linux 3.25 amb execució estàndard sense privilegis (`--user UID:GID`, `1000:1000` per defecte), volums `/config` i `/data`, `ALCHEMY_HOST_PATHS=1` per a muntatges addicionals i `ALCHEMY_SUPERVISED_LAN=1`. Per a la imatge OCI publicada s’aclareix l’abast de D014: les capes d’execució distribueixen els paquets oficials `ffmpeg` i `libbluray` d’Alpine Linux per permetre un contenidor autònom.
 - **Conseqüències:** cal conservar els avisos i llicències corresponents a `/usr/share/licenses/4xlabs-alchemy/`, mantenir la concordança entre el port publicat i `ALCHEMY_PORT` per la comprovació de `Host`, i recordar que el servei continua adreçat només a xarxes de confiança.
+
+## D033 — Pressupost de temporals i neteja després de publicar
+
+- **Decisió:** permetre un límit en GiB, amb 200 per defecte. Comptar el treball existent abans d’admetre una nova operació; aplicar un sostre efectiu a les escriptures multimèdia i fer esperar l’entrada si la cua activa encara pot alliberar espai.
+- **Retenció:** només retirar les còpies que ha gestionat Alchemy amb el destí verificat. No tocar fonts de descàrrega, fitxers finals, originals de conversions no lliurades ni fitxers antics sense prova de lliurament. Una recategorització pendent de més membres del mateix torrent no bloqueja la neteja si el comprovant de lliurament d’aquell membre ja s’ha desat.
+- **Metadades:** reservar espai per a la còpia de retorn i la sortida temporal; retirar la còpia de retorn només amb la substitució verificada. Mantenir les còpies de recuperació en cas de fallada i no fer cap purga retroactiva.

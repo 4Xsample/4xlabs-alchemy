@@ -44,7 +44,7 @@ export default function MetadataPage() {
   const count = Object.keys(decisions).length;
   const batches = entries.filter(row=>row.stamp&&!outcomes[row.file]?.startsWith("Verificat")&&(titles[row.file]?.trim() || Object.values(decisions).some(d=>d.file===row.file && d.decision!=="uncertain")));
   async function apply() {
-    if (!canApply || applying || !batches.length || !window.confirm(`Aplica canvis a ${batches.length} fitxers? Es conservarà una còpia original per fitxer i no es recodificarà.`)) return;
+    if (!canApply || applying || !batches.length || !window.confirm(`Aplica canvis a ${batches.length} fitxers? No es recodificarà. La còpia de seguretat temporal només es netejarà després de verificar cada fitxer.`)) return;
     setApplying(true);
     try {
       for (const row of batches) {
@@ -53,7 +53,7 @@ export default function MetadataPage() {
           const res=await fetch("/api/metadata/apply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:true,root:scannedRoot,file:row.file,stamp:row.stamp,title:titles[row.file]?.trim() || null,decisions:approved})});
           const data=await res.json();
           if (!res.ok) throw new Error(data.detail ?? res.statusText);
-          setOutcomes(o=>({...o,[row.file]:data.status==="verified"?`Verificat · Original: ${data.backup}`:"Verificat · Ja era correcte"}));
+          setOutcomes(o=>({...o,[row.file]:data.status==="verified"?(data.cleanup_error?`Verificat · Neteja pendent: ${data.cleanup_error}`:"Verificat · Temporal netejat"):"Verificat · Ja era correcte"}));
         } catch(e) {setOutcomes(o=>({...o,[row.file]:`No aplicat: ${String(e)}`}));}
       }
     } finally {setApplying(false);}

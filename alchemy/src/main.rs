@@ -17,6 +17,8 @@ mod queue;
 mod replace;
 mod reports;
 mod secrets;
+mod staging_budget;
+mod staging_cleanup;
 mod storage;
 mod verify;
 mod web;

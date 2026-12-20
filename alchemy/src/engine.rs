@@ -71,6 +71,7 @@ pub fn video_job(
     mono: &[usize],
     labels: &V,
     editorial_title: Option<&str>,
+    output_ceiling: Option<u64>,
 ) -> Result<()> {
     profiles::validate(p)?;
     let v = probe(src)?;
@@ -240,9 +241,10 @@ pub fn video_job(
         "mp4",
     ])
     .arg(out);
+    crate::staging_budget::limit_file(&mut cmd, output_ceiling);
     execute(q, &mut cmd, secs)
 }
-pub fn music(q: &Shared, src: &Path, out: &Path) -> Result<()> {
+pub fn music(q: &Shared, src: &Path, out: &Path, output_ceiling: Option<u64>) -> Result<()> {
     let secs = duration(&probe(src)?)?;
     let mut c = tool("ffmpeg");
     c.args([
@@ -273,6 +275,7 @@ pub fn music(q: &Shared, src: &Path, out: &Path) -> Result<()> {
         "mp3",
     ])
     .arg(out);
+    crate::staging_budget::limit_file(&mut c, output_ceiling);
     execute(q, &mut c, secs)
 }
 #[cfg(test)]
@@ -338,6 +341,7 @@ fn profiles_smoke() -> Result<()> {
                 &[1],
                 &V::Null,
                 Some("Mostra de conversió"),
+                None,
             )?;
             crate::verify::verify(&input, &out, &[2, 1], &[1])?;
             let probe = probe(&out)?;
@@ -354,7 +358,7 @@ fn profiles_smoke() -> Result<()> {
         }
         if transfer == "bt709" {
             let out = dir.path().join("music.mp3");
-            music(&q, &input, &out)?;
+            music(&q, &input, &out, None)?;
             assert_eq!(
                 tracks(&probe(&out)?, "audio").next().unwrap()["codec_name"],
                 "mp3"

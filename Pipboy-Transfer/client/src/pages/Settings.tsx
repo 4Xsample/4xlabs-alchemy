@@ -42,6 +42,7 @@ export default function SettingsPage() {
   useEffect(() => { void updateBoot(); }, []);
   const [diagnostics, setDiagnostics] = useState({level:"DEBUG",days:14});
   const [staging, setStaging] = useState(true);
+  const [stagingLimit,setStagingLimit] = useState("200");
   const [limits, setLimits] = useState({video:1, audio:1, serial:true});
   const [profiles, setProfiles] = useState<{preset_movies: string; preset_series: string}>();
   const [saved, setSaved] = useState({radarr:false,sonarr:false,qbittorrent:false});
@@ -88,6 +89,7 @@ export default function SettingsPage() {
         if (cancelled) return;
         if (config.diagnostics) setDiagnostics(config.diagnostics);
         if (config.concurrency) setLimits(config.concurrency);
+        setStagingLimit(String(config.staging_limit_gib ?? 200));
         setStaging(config.local_staging !== false);
         setProfiles(config.video);
         setExternal(config.external_credentials === true);
@@ -186,6 +188,7 @@ export default function SettingsPage() {
         diagnostics,
         local_staging: staging,
         concurrency: limits,
+        staging_limit_gib: Number(stagingLimit),
         ...(profiles && { video: profiles }),
         paths: {
           torrent_base: form.torrent_base,
@@ -321,8 +324,11 @@ export default function SettingsPage() {
                   Servidor / NAS · Treballa amb còpies locals
                 </label>
                 <p className="text-xs">{staging
-                  ? "Importa tot el lot mentre converteix i envia els resultats verificats. Reserva espai local per a entrades i sortides. Si falla el destí, repeteix només Enviar."
+                  ? "Importa a mesura que hi ha espai mentre converteix i envia els resultats verificats. Si falla el destí, repeteix només Enviar."
                   : "Directe · Llegeix l’origen i publica al destí després de verificar. No crea una còpia local de l’entrada."}</p>
+                <Label htmlFor="staging-limit" className="uppercase text-xs tracking-widest">Límit de temporals (GiB)</Label>
+                <Input id="staging-limit" type="number" min="1" max="16384" step="1" required value={stagingLimit} disabled={loading || saving} onChange={e=>{setStagingLimit(e.target.value);setSaveSuccess(false);}} />
+                <p className="text-xs opacity-70">Compta el treball existent i reserva espai abans de començar. Només neteja fitxers amb lliurament confirmat.</p>
               </fieldset>
               {staging && <div className="grid gap-2">
                 <Label htmlFor="temp" className="uppercase text-xs tracking-widest">Temporals · Treball i còpies processades</Label>

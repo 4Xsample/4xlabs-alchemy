@@ -91,6 +91,10 @@ fn stream(
         if n == 0 {
             break;
         }
+        ensure!(
+            done.saturating_add(n as u64) <= total,
+            "La font ha crescut durant la transferència"
+        );
         dest.write_all(&buf[..n])?;
         hash.update(&buf[..n]);
         done += n as u64;
@@ -131,6 +135,9 @@ pub fn transfer(q: Option<&crate::queue::Shared>, src: &Path, dest: &Path) -> Re
     let dir = dest.parent().context("Falta carpeta")?;
     mkdir(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    if q.is_some() {
+        crate::staging_budget::track(tmp.path())?;
+    }
     let digest = stream(q, src, &mut tmp, "Còpia")?;
     tmp.as_file().sync_all()?;
     let matching = digest == verify_copy(q, tmp.path(), "Verificació")?;

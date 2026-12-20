@@ -62,6 +62,7 @@ pub fn apply(
         stamp(&path)? == expected,
         "El fitxer ha canviat des de l’auditoria; torna’l a inspeccionar"
     );
+    let _budget_lock = crate::staging_budget::lock()?;
     let src = fs::File::open(&path)?;
     let locks = crate::config::base("STATE")?.join("metadata-locks");
     crate::config::mkdir(&locks)?;
@@ -138,10 +139,18 @@ pub fn apply(
     if edits.is_empty() && title.is_none() {
         return Ok(json!({"file":file,"status":"unchanged"}));
     }
+    let cfg = crate::config::load()?;
+    let budget = crate::staging_budget::Budget::from_config(&cfg)?;
+    let required = stat
+        .len()
+        .checked_add(crate::staging_budget::bound(stat.len())?)
+        .context("Reserva temporal fora de rang")?;
+    let _lease = budget.acquire(required, None)?;
     let parent = path.parent().context("Falta carpeta")?;
     let work = tempfile::Builder::new()
         .prefix(".alchemy-metadata-")
         .tempdir_in(parent)?;
+    crate::staging_budget::track(work.path())?;
     let backup = work
         .path()
         .join(path.file_name().context("Falta nom de fitxer")?);
@@ -157,7 +166,7 @@ pub fn apply(
     } else {
         candidate
     };
-    fs::copy(&path, &backup)?;
+    crate::storage::transfer(None, &path, &backup)?;
     fs::File::open(&backup)?.sync_all()?;
     ensure!(
         signature(&path)? == signature(&backup)? && stamp(&path)? == expected,
@@ -180,6 +189,7 @@ pub fn apply(
         json!({"target":path,"original":backup,"candidate":candidate})
     )?;
     receipt.sync_all()?;
+    crate::storage::sync(&recovery)?;
     fs::rename(&candidate, &path).with_context(|| {
         format!(
             "No s’ha pogut substituir; còpia original a {}",
@@ -198,7 +208,19 @@ pub fn apply(
             backup.display()
         );
     }
-    Ok(json!({"file":file,"status":"verified","backup":backup,"stamp":stamp(&path)?}))
+    crate::storage::sync(parent)?;
+    let cleanup = (|| -> std::io::Result<()> {
+        fs::remove_file(&backup)?;
+        fs::remove_file(recovery.join("restore.json"))?;
+        fs::remove_dir(&recovery)
+    })();
+    let (backup, error) = match cleanup {
+        Ok(()) => (None, None),
+        Err(e) => (backup.exists().then_some(backup), Some(e.to_string())),
+    };
+    Ok(
+        json!({"file":file,"status":"verified","backup":backup,"cleanup_error":error,"stamp":stamp(&path)?}),
+    )
 }
 
 pub fn apply_plan(path: &Path) -> Result<()> {

@@ -357,6 +357,10 @@ struct Work {
     original_size: Option<u64>,
     remux: Option<tempfile::TempDir>,
     stamp: Option<String>,
+    budget: Option<crate::staging_budget::Lease>,
+    ceiling: u64,
+    cleanup: Vec<crate::staging_cleanup::Staged>,
+    delivered_stamp: Option<String>,
 }
 impl Work {
     fn new(job: V) -> Self {
@@ -370,6 +374,10 @@ impl Work {
             original_size: None,
             remux: None,
             stamp: None,
+            budget: None,
+            ceiling: 0,
+            cleanup: vec![],
+            delivered_stamp: None,
         }
     }
     fn begin(&self, q: &Shared, cfg: &V, batch: &str) -> crate::diagnostics::Scope {
@@ -386,6 +394,47 @@ impl Work {
         row["progress"] = json!(0);
         row["transfer"] = V::Null;
         row["eta"] = json!("");
+    }
+    fn reserve(
+        &mut self,
+        q: &Shared,
+        budget: &std::sync::Arc<crate::staging_budget::Budget>,
+    ) -> Result<()> {
+        let source = path(&self.job)?;
+        let bytes = if source.is_dir() {
+            crate::staging_budget::bytes(&source)?
+        } else {
+            source.metadata()?.len()
+        };
+        self.ceiling = crate::staging_budget::bound(bytes)?;
+        let mut size = 0u64;
+        let mut add = |n| -> Result<()> {
+            size = size
+                .checked_add(n)
+                .context("Reserva temporal fora de rang")?;
+            Ok(())
+        };
+        if self.job["disc"].is_object() {
+            add(self.ceiling)?;
+        } else if self.job["import"] == true {
+            add(bytes)?;
+        }
+        if self.job["convert"] == true {
+            add(self.ceiling)?;
+        }
+        if self.job["load"] == true && self.job["direct"] != true {
+            add(
+                if self.job["convert"] == true || self.job["disc"].is_object() {
+                    self.ceiling
+                } else {
+                    bytes
+                },
+            )?;
+        }
+        if size != 0 {
+            self.budget = Some(budget.acquire(size, Some(q))?);
+        }
+        Ok(())
     }
     fn prepare(&mut self, q: &Shared, cfg: &V, scope: &Path) -> Result<()> {
         let j = &self.job;
@@ -406,14 +455,24 @@ impl Work {
             )?;
             config::mkdir(&stage)?;
             let tmp = tempfile::tempdir_in(stage)?;
+            crate::staging_budget::track(tmp.path())?;
             self.src = tmp.path().join("remux.mkv");
-            crate::disc::remux(q, &src, &j["disc"], &self.src)?;
+            crate::disc::remux(q, &src, &j["disc"], &self.src, self.ceiling)?;
             path(j)?;
             self.remux = Some(tmp);
         } else if j["import"] == true {
             phase(q, "extract")?;
             self.src = storage::target(&root(cfg, "tmp_staging", c, scope)?, &self.rel)?;
             delivery::deliver(Some(q), &src, &self.src)?;
+            self.cleanup
+                .push(crate::staging_cleanup::Staged::record(&self.src)?);
+        } else if j["load"] == true && j["convert"] != true && j["direct"] != true {
+            // A send-only job is planned from the managed .processed directory.
+            if let Some(input) = crate::staging_cleanup::input_for(&self.src)? {
+                self.cleanup.push(input);
+            }
+            self.cleanup
+                .push(crate::staging_cleanup::Staged::record(&self.src)?);
         }
         self.stamp = Some(storage::stamp(&self.src)?);
         if j["import"] == true || j["disc"].is_object() {
@@ -478,9 +537,10 @@ impl Work {
                         &mono,
                         &j["audio_labels"],
                         j["editorial_title"].as_str(),
+                        Some(self.ceiling),
                     )
                 } else {
-                    engine::music(q, &src, temp)
+                    engine::music(q, &src, temp, Some(self.ceiling))
                 }
             };
             if j["overwrite"] == true {
@@ -493,6 +553,13 @@ impl Work {
             } else {
                 verify::publish(q, &src, &out, &order, &mono, encode)?;
             }
+        }
+        if j["direct"] != true && j["overwrite"] != true {
+            if let Some(input) = self.cleanup.first() {
+                crate::staging_cleanup::remember_input(&out, input)?;
+            }
+            self.cleanup
+                .push(crate::staging_cleanup::Staged::record(&out)?);
         }
         self.src = out;
         self.rel = rel;
@@ -515,6 +582,7 @@ impl Work {
         let c = self.job["category"].as_str().context("Categoria")?;
         let library = storage::target(&root(cfg, "plex_destination", c, scope)?, &self.rel)?;
         delivery::deliver(Some(q), &self.src, &library)?;
+        self.delivered_stamp = Some(storage::stamp(&library)?);
         self.src = library;
         increment(q, "load_done");
         Ok(())
@@ -550,6 +618,8 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             .all(|id| state.catalog[id]["replacement_target"].is_string()),
         "Substitució no autoritzada"
     );
+    let budget_lock = crate::staging_budget::lock()?;
+    let budget = crate::staging_budget::Budget::from_config(&cfg)?;
     let mut files = vec![];
     for (id, j) in state.catalog.as_object_mut().unwrap() {
         j["overwrite"] = json!(overwrite.contains(id));
@@ -655,6 +725,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
     drop(state);
     let q = q.clone();
     std::thread::spawn(move || {
+        let _budget_lock = budget_lock;
         let _batch_log = crate::diagnostics::begin(&cfg, &batch, V::Null);
         crate::diagnostics::log(
             2,
@@ -668,6 +739,9 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                 src,
                 before,
                 original_size,
+                cleanup,
+                budget: _lease,
+                delivered_stamp,
                 ..
             } = work;
             let out = result.map(|_| src);
@@ -696,7 +770,74 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
             } else {
                 Ok(false)
             };
+            // A pending multi-file pack already has a durable per-member delivery proof.
+            // Keeping its bytes until the last member would deadlock packs larger than staging.
+            let confirmed_for_cleanup = action.is_ok()
+                || action.as_ref().err().is_some_and(|e| {
+                    let reason = e.to_string();
+                    reason.starts_with("Lot pendent:")
+                        || reason
+                            .starts_with("Torrent no identificat inequívocament per ruta i mida")
+                });
+            let cleaning: Result<()> = (|| {
+                if let Ok(published) = &out
+                    && confirmed_for_cleanup
+                    && j["load"] == true
+                    && j["direct"] != true
+                    && !cleanup.is_empty()
+                {
+                    let stage = checked(
+                        &scope,
+                        "tmp_staging",
+                        cfg["paths"]["tmp_staging"]
+                            .as_str()
+                            .context("Falta staging")?,
+                    )?;
+                    let library = checked(
+                        &scope,
+                        "plex_destination",
+                        cfg["paths"]["plex_destination"]
+                            .as_str()
+                            .context("Falta biblioteca")?,
+                    )?;
+                    // If the operator pointed the two roles at intersecting trees, refuse deletion.
+                    ensure!(
+                        !stage.starts_with(&library) && !library.starts_with(&stage),
+                        "La biblioteca i el staging se solapen; temporals conservats"
+                    );
+                    if let Some(torrent) = cfg["paths"]["torrent_base"]
+                        .as_str()
+                        .filter(|v| !v.is_empty())
+                    {
+                        let source = Path::new(torrent).canonicalize()?;
+                        ensure!(
+                            !stage.starts_with(&source) && !source.starts_with(&stage),
+                            "La font de descàrregues i el staging se solapen; temporals conservats"
+                        );
+                    }
+                    let original = if j["import"] == true || j["convert"] == true {
+                        Some(Path::new(j["path"].as_str().context("Falta origen")?))
+                    } else {
+                        None
+                    };
+                    let published_stamp = delivered_stamp
+                        .as_deref()
+                        .context("Falta comprovant del lliurament")?;
+                    for entry in &cleanup {
+                        entry.remove(&stage, original, published, published_stamp)?;
+                    }
+                    crate::staging_cleanup::forget(&local)?;
+                }
+                Ok(())
+            })();
+            let cleanup_error = cleaning.err().map(|e| e.to_string());
+            if let Some(error) = &cleanup_error {
+                crate::diagnostics::log(1, "staging.cleanup_failed", json!({"error":error}));
+            }
             let mut s = q.lock().unwrap();
+            if let Some(error) = &cleanup_error {
+                s.status["last_error"] = json!(error);
+            }
             if !matches!(action, Ok(false)) {
                 crate::diagnostics::log(
                     if action.is_ok() { 2 } else { 1 },
@@ -736,7 +877,7 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     }
                 }
             }
-            rows.lock().unwrap().push(json!({"row":j["row"],"file_id":j["id"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":bytes,"output_path":out.ok()}));
+            rows.lock().unwrap().push(json!({"row":j["row"],"file_id":j["id"],"name":j["name"],"category":j["category"],"media_type":if j["music"]==true{"audio"}else{"video"},"success":out.is_ok(),"path":j["path"],"error":err,"duration_seconds":before.elapsed().as_secs_f64(),"original_size":original_size,"output_size":bytes,"cleanup_error":cleanup_error,"output_path":out.ok()}));
         };
         // Unbounded channels carry descriptors, not media. A blocked send cannot stall extraction.
         std::thread::scope(|pool| {
@@ -816,7 +957,9 @@ pub fn start(q: &Shared, cfg: V, scope: PathBuf, body: V) -> Result<V> {
                     "job.settings",
                     json!({"preset":j["preset"]["PresetName"],"quality":j["preset"]["VideoQualitySlider"],"tracks":j["selected_tracks"],"manual_change":j["override"],"mono":j["mono_vo"],"playlist":j["disc"]["playlist"]}),
                 );
-                let result = work.prepare(q, cfg, scope);
+                let result = work
+                    .reserve(q, &budget)
+                    .and_then(|_| work.prepare(q, cfg, scope));
                 if result.is_ok() && work.job["convert"] == true {
                     let tx = if !serial && work.job["music"] == true {
                         &audio_tx

@@ -27,6 +27,7 @@ export interface ArrServiceConfig {
 
 export interface ApiConfig {
   local_staging?: boolean;
+  staging_limit_gib?: number;
   diagnostics?: {level:string; days:number};
   concurrency?: { video: number; audio: number; serial: boolean };
   video?: { preset_movies: string; preset_series: string };
